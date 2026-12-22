@@ -2,6 +2,7 @@ name: try it on testnet
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ["web/**", "deployments/**", ".github/workflows/network.yml"]
 permissions:
   contents: read
@@ -21,6 +22,8 @@ jobs:
       - run: npm run test:network
   app:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 15
     defaults:
       run:
@@ -31,11 +34,11 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
       - run: npm run test:app
-      - uses: actions/upload-artifact@v4
+      - name: Keep the pictures on their own branch
         if: always()
-        with:
-          name: pictures
-          path: |
-            web/pictures
-            web/test-results
-          retention-days: 5
+        run: |
+          mkdir -p pictures && cd pictures
+          cp ../test-results/*/error-context.md . 2>/dev/null || true
+          git init -q -b pictures && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of the app"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pictures
