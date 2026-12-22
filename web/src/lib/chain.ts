@@ -6,7 +6,26 @@ import addresses from "../../../deployments/testnet.json";
 export { addresses };
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const NETWORK = Networks.TESTNET;
-export const server = new rpc.Server(RPC_URL);
+export const server = new (class extends rpc.Server {
+  // The public server sometimes has too much to do. Asking again a moment later works.
+  override simulateTransaction = patient(super.simulateTransaction.bind(this));
+  override getAccount = patient(super.getAccount.bind(this));
+  override getLedgerEntries = patient(super.getLedgerEntries.bind(this));
+})(RPC_URL);
+
+function patient<Args extends unknown[], T>(ask: (...args: Args) => Promise<T>, tries = 5): (...args: Args) => Promise<T> {
+  return async (...args) => {
+    for (let left = tries; ; left--) {
+      try {
+        return await ask(...args);
+      } catch (error) {
+        const text = error instanceof Error ? error.message : JSON.stringify(error);
+        if (left <= 1 || !/queue full|retry later|too many|\b(429|502|503|504)\b|failed to fetch/i.test(text)) throw error;
+        await new Promise((done) => setTimeout(done, (tries - left + 1) * 1_000));
+      }
+    }
+  };
+}
 
 /** Dollars, XLM and prices all have 7 decimals. A price is dollars for one XLM. */
 export const ONE = 10_000_000n;

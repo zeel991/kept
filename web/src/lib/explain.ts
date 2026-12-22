@@ -17,7 +17,7 @@ const PAYMENT_ERRORS: Record<number, string> = {
 };
 
 export function explain(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
+  const text = error instanceof Error ? error.message : JSON.stringify(error);
   console.error(error);
   // These come from the token contract, whose error numbers overlap with ours.
   if (/trustline entry is missing/i.test(text)) {
@@ -28,6 +28,7 @@ export function explain(error: unknown): string {
   if (code && PAYMENT_ERRORS[Number(code)]) return PAYMENT_ERRORS[Number(code)];
   if (/InvalidAction|HostError|Simulation/i.test(text))
     return "The network turned this down, most likely because XLM's price just moved. Try again.";
+  if (/queue full|retry later/i.test(text)) return "The test network is busy. Try again in a moment.";
   if (/fetch|network|timeout/i.test(text)) return "The test network didn't answer. Check your connection and try again.";
   return text;
 }
