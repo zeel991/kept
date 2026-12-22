@@ -3,8 +3,9 @@ import * as format from "../lib/format";
 import type { Trade } from "../lib/trades";
 import { Amount, Coin, Line } from "./bits";
 
-export const Gain = ({ value, children }: { value: bigint; children?: string }) => (
-  <span className={value < 0n ? "down" : "up"}>{children ?? format.gain(value)}</span>
+/** Green for more and red for less, unless it rounds to nothing. */
+export const Gain = ({ value, children = format.gain(value) }: { value: bigint; children?: string }) => (
+  <span className={/^\d|^\$/.test(children) ? undefined : value < 0n ? "down" : "up"}>{children}</span>
 );
 
 export const tradeName = ({ isBuy, xlm }: Trade) => `${isBuy ? "Bought" : "Sold"} ${format.xlm(BigInt(xlm))}`;

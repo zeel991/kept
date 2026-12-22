@@ -81,8 +81,8 @@ export const EVENT_NAMES: Record<What, string> = {
   paid: "Paid",
   received: "Received",
   collected: "Collected",
-  cleared: "Paid off, and all the XLM came back",
-  sold: "Settled with XLM, and the rest came back",
-  changed: "Selling prices changed",
+  cleared: "Paid off",
+  sold: "Settled with XLM",
+  changed: "Prices changed",
   returned: "Came back to you",
 };

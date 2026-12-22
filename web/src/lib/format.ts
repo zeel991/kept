@@ -12,12 +12,14 @@ export const xlm = (value: bigint, digits = 1) => `${coins(digits).format(number
 export const price = (value: bigint) => `$${number(value).toFixed(number(value) < 1 ? 3 : 2)}`;
 /** A price where small moves count. */
 export const rate = (value: bigint) => `$${number(value).toFixed(number(value) < 1 ? 4 : 2)}`;
+const signed = (text: string, isDown: boolean) => (/[1-9]/.test(text) ? (isDown ? "−" : "+") + text : text);
 /** A profit or a loss, with its sign. */
-export const gain = (value: bigint) => `${value < 0n ? "−" : "+"}${usd.format(Math.abs(number(value)))}`;
+export const gain = (value: bigint) => signed(usd.format(Math.abs(number(value))), value < 0n);
 export const percent = (from: bigint, to: bigint) => {
-  const change = from ? (Number(to) / Number(from) - 1) * 100 : 0;
-  return `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)}%`;
+  const change = (Number(to) / Number(from) - 1) * 100;
+  return signed(`${Math.abs(change).toFixed(1)}%`, change < 0);
 };
+export const fee = (value: bigint) => (value < ONE ? "Under 1 XLM" : `Up to ${xlm(value, 0)}`);
 /** What some XLM is worth, in dollars. */
 export const worth = (amount: bigint, at: bigint) => dollars((amount * at) / ONE);
 

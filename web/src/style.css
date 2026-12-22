@@ -1011,12 +1011,12 @@ section > header svg {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-top: auto;
+  padding: 2px 0 12px;
 }
 .shares button {
-  height: 40px;
-  border-radius: 20px;
-  background: var(--mist);
+  height: 38px;
+  border-radius: 19px;
+  background: #fff;
   font-weight: 600;
   text-align: center;
 }
@@ -1155,8 +1155,10 @@ section > header svg {
 .slip .line {
   min-height: 72px;
 }
-.slip > * + * {
+.slip a {
   display: block;
+}
+.slip > * + * {
   border-top: 1px solid var(--line);
 }
 .paid footer {

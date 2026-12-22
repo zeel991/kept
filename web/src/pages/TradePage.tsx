@@ -62,7 +62,7 @@ export function TradePage() {
           )}
           {trades.length > 0 && (
             <>
-              <dt>Profit already taken</dt>
+              <dt>{booked < 0n ? "Loss" : "Profit"} already taken</dt>
               <dd>
                 <Gain value={booked} />
               </dd>
