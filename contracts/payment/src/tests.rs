@@ -137,9 +137,9 @@ fn the_shop_is_paid_at_once_and_the_xlm_is_kept() {
 fn the_low_limit_sells_only_what_the_loan_needs() {
     let scene = Scene::new();
     let payment = scene.pay_shop();
-    refused!(payment.try_settle(&scene.helper), Error::WithinLimits);
+    refused!(payment.try_settle(&scene.helper, &(100 * ONE)), Error::WithinLimits);
     scene.market.set_price(LIMITS.low);
-    payment.settle(&scene.helper);
+    payment.settle(&scene.helper, &(100 * ONE));
     // $40 at $0.18 is 222.2 XLM, and the helper gets 0.5% more.
     let sold = 40 * ONE * 100 / 18 * 1005 / 1000;
     assert!(near(scene.xlm(&scene.helper), sold, 20));
@@ -147,7 +147,7 @@ fn the_low_limit_sells_only_what_the_loan_needs() {
     assert!(near(scene.dollars(&scene.helper), 960 * ONE, 2));
     assert_eq!(scene.dollars(&scene.payer), 100 * ONE);
     scene.assert_empty(&payment.address);
-    refused!(payment.try_settle(&scene.helper), Error::NoLoan);
+    refused!(payment.try_settle(&scene.helper, &(100 * ONE)), Error::NoLoan);
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn the_high_limit_costs_less_xlm_than_selling_at_first() {
     let payment = scene.pay_shop();
     scene.market.wait_days(3);
     scene.market.set_price(LIMITS.high);
-    payment.settle(&scene.helper);
+    payment.settle(&scene.helper, &(100 * ONE));
     let spent = 1_000 * ONE - scene.xlm(&scene.payer);
     // Selling at $0.25 would have taken 160 XLM. At $0.40, with interest, it takes about 100.6.
     assert!(spent < 101 * ONE, "{spent}");
@@ -168,7 +168,7 @@ fn after_a_crash_the_helper_gets_no_more_than_there_is() {
     let scene = Scene::new();
     let payment = scene.pay_shop();
     scene.market.set_price(ONE / 10);
-    payment.settle(&scene.helper);
+    payment.settle(&scene.helper, &(100 * ONE));
     assert!(near(scene.xlm(&scene.helper), 300 * ONE, 2));
     assert_eq!(scene.xlm(&scene.payer), 700 * ONE);
     scene.assert_empty(&payment.address);
@@ -182,7 +182,7 @@ fn a_loan_that_grew_too_large_can_be_settled_between_the_limits() {
     scene.market.crowd();
     scene.market.wait_days(365);
     scene.market.set_price(ONE * 177 / 1000);
-    payment.settle(&scene.helper);
+    payment.settle(&scene.helper, &(100 * ONE));
     scene.assert_empty(&payment.address);
 }
 
@@ -191,12 +191,23 @@ fn the_payer_can_pay_off_the_loan_and_keep_all_the_xlm() {
     let scene = Scene::new();
     let payment = scene.pay_shop();
     scene.market.wait_days(30);
-    payment.close();
+    payment.close(&(100 * ONE));
     let interest = 60 * ONE - scene.dollars(&scene.payer);
     assert!(interest > 0 && interest < ONE / 10, "{interest}");
     assert!(scene.xlm(&scene.payer) >= 1_000 * ONE - 2);
     scene.assert_empty(&payment.address);
-    refused!(payment.try_close(), Error::NoLoan);
+    refused!(payment.try_close(&(100 * ONE)), Error::NoLoan);
+}
+
+#[test]
+fn nobody_brings_more_dollars_than_they_signed_for() {
+    let scene = Scene::new();
+    let payment = scene.pay_shop();
+    scene.market.wait_days(1);
+    refused!(payment.try_close(&(40 * ONE)), Error::MoreDollars);
+    let owed = payment.loan().unwrap().owed;
+    payment.close(&owed);
+    assert_eq!(scene.dollars(&scene.payer), 100 * ONE - owed);
 }
 
 #[test]
@@ -232,7 +243,7 @@ fn an_old_price_settles_nothing() {
     let payment = scene.pay_shop();
     scene.market.set_price(LIMITS.low);
     scene.market.wait_days(1);
-    refused!(payment.try_settle(&scene.helper), Error::NoPrice);
+    refused!(payment.try_settle(&scene.helper, &(100 * ONE)), Error::NoPrice);
 }
 
 // Paying an inbox.
@@ -247,7 +258,7 @@ fn one_email_collects_the_dollars_once() {
     assert_eq!(scene.dollars(&scene.shop), 40 * ONE);
     refused!(payment.try_claim(&scene.shop, &mail, &None), Error::NothingWaiting);
     scene.market.wait_days(8);
-    refused!(payment.try_take_back(&scene.payer), Error::NothingWaiting);
+    refused!(payment.try_take_back(&scene.payer, &(100 * ONE)), Error::NothingWaiting);
 }
 
 #[test]
@@ -286,7 +297,7 @@ fn borrowed_dollars_wait_even_if_xlm_crashes() {
     let payment = scene.pay_ana(Some(KEEP));
     assert_eq!(scene.dollars(&scene.payer), 100 * ONE);
     scene.market.set_price(ONE / 100);
-    payment.settle(&scene.helper);
+    payment.settle(&scene.helper, &(100 * ONE));
     assert!(payment.is_waiting() && payment.loan().is_none());
     let mail = scene.letter("ana@gmail.com", &payment.address, &scene.shop);
     payment.claim(&scene.shop, &mail, &None);
@@ -301,7 +312,7 @@ fn the_loan_goes_on_after_the_dollars_are_collected() {
     let mail = scene.letter("ana@gmail.com", &payment.address, &scene.shop);
     payment.claim(&scene.shop, &mail, &None);
     assert!(payment.loan().is_some());
-    payment.close();
+    payment.close(&(100 * ONE));
     assert!(scene.xlm(&scene.payer) >= 1_000 * ONE - 2);
     scene.assert_empty(&payment.address);
 }
@@ -312,9 +323,9 @@ fn the_loan_goes_on_after_the_dollars_are_collected() {
 fn unclaimed_dollars_go_back_after_the_expiry() {
     let scene = Scene::new();
     let payment = scene.pay_ana(None);
-    refused!(payment.try_take_back(&scene.payer), Error::StillWaiting);
+    refused!(payment.try_take_back(&scene.payer, &(100 * ONE)), Error::StillWaiting);
     scene.market.wait_days(7);
-    payment.take_back(&scene.helper);
+    payment.take_back(&scene.helper, &(100 * ONE));
     assert_eq!(scene.dollars(&scene.payer), 100 * ONE);
     scene.assert_empty(&payment.address);
     let mail = scene.letter("ana@gmail.com", &payment.address, &scene.shop);
@@ -327,7 +338,7 @@ fn unclaimed_borrowed_dollars_pay_off_their_own_loan() {
     let payment = scene.pay_ana(Some(KEEP));
     scene.market.wait_days(7);
     scene.market.set_price(PRICE);
-    payment.take_back(&scene.helper);
+    payment.take_back(&scene.helper, &(100 * ONE));
     let interest = 1_000 * ONE - scene.dollars(&scene.helper);
     assert!(interest > 0 && interest < ONE / 20, "{interest}");
     let cost = 1_000 * ONE - scene.xlm(&scene.payer);
@@ -340,9 +351,9 @@ fn unclaimed_borrowed_dollars_pay_off_their_own_loan() {
 fn unclaimed_dollars_go_back_as_dollars_once_the_loan_is_gone() {
     let scene = Scene::new();
     let payment = scene.pay_ana(Some(KEEP));
-    payment.close();
+    payment.close(&(100 * ONE));
     scene.market.wait_days(7);
-    payment.take_back(&scene.helper);
+    payment.take_back(&scene.helper, &(100 * ONE));
     assert!(near(scene.dollars(&scene.payer), 100 * ONE, 2));
     assert_eq!(scene.dollars(&scene.helper), 1_000 * ONE);
     scene.assert_empty(&payment.address);

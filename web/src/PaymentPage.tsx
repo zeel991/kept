@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { topUp, useAccount } from "./account";
-import { close, ONE, readPayment, setLimits, setPrice, settle, takeBack, type Loan, type PaymentView } from "./lib/chain";
+import { close, readPayment, setLimits, setPrice, settle, takeBack, withRoom, type Loan, type PaymentView } from "./lib/chain";
 import { explain } from "./lib/explain";
 import * as format from "./lib/format";
 import { addEvent, useHistory } from "./lib/history";
@@ -87,14 +87,14 @@ function Delivery({ view, isMine, refresh }: { view: PaymentView; isMine: boolea
   const isExpired = Number(terms.expires) * 1000 < Date.now();
   const back = () =>
     task.run("Taking the dollars back", async (say) => {
-      const missing = loan ? loan.owed - terms.amount : 0n;
+      const missing = loan && loan.owed > terms.amount ? loan.owed - terms.amount : 0n;
       let helper = key;
       if (missing > 0n) {
         say("Finding someone to cover the interest");
-        helper = await newHelper(missing + ONE);
+        helper = await newHelper(withRoom(missing));
         say("Taking the dollars back");
       }
-      const { hash } = await takeBack(id, helper);
+      const { hash } = await takeBack(id, helper, missing);
       addEvent(id, loan ? "Taken back, and the XLM returned" : "Taken back", hash);
       await refresh();
     });
@@ -149,9 +149,9 @@ function LoanPanel({ id, loan, isWaiting, isMine, refresh }: {
       await account.refresh();
       if (at(now) <= loan.limits.low || at(now) >= loan.limits.high) {
         say(`XLM reached ${format.price(at(now))}. Finding someone with dollars to pay off the loan`);
-        const helper = await newHelper(loan.owed + ONE);
+        const helper = await newHelper(withRoom(loan.owed));
         say("Selling just enough XLM");
-        const { hash } = await settle(id, helper);
+        const { hash } = await settle(id, helper, loan.owed);
         addEvent(id, `Loan paid off with XLM at ${format.price(at(now))}`, hash);
         await setPrice(key, 100);
         await refresh();
@@ -161,11 +161,11 @@ function LoanPanel({ id, loan, isWaiting, isMine, refresh }: {
   };
   const payOff = () =>
     task.run("Paying off the loan", async (say) => {
-      const owed = loan.owed + ONE / 100n;
+      const owed = withRoom(loan.owed);
       if (account.balances.dollars < owed) say("Getting test dollars");
       await topUp(account, owed);
       say("Paying off the loan");
-      const { hash } = await close(id, key);
+      const { hash } = await close(id, key, loan.owed);
       addEvent(id, "Loan paid off, and all the XLM returned", hash);
       await refresh();
     });

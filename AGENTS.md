@@ -1,0 +1,14 @@
+# For coding agents
+
+Run the app with `npm start`. It needs Node 22.12+ and nothing else: no keys, no `.env`, no wallet.
+It uses contracts that are already on Stellar's test network (`deployments/testnet.json`).
+
+Check your work with `npm test`, which also needs Rust and the Stellar CLI 30. The build has to run
+before the Rust tests, because `contracts/desk/tests` loads the compiled payment contract.
+
+- `contracts/` has the Soroban contracts, and `crates/` what they share. Start at
+  `contracts/payment/src/lib.rs`.
+- `web/src/lib/chain.ts` is the only file that talks to the network. `web/src/mail/` rebuilds the bytes
+  that an email provider signed.
+- `web/src/mail/address.ts` and `crates/dkim/src/address.rs` have to follow the same rules.
+- `scripts/deploy.sh` deploys everything with a new throwaway key.

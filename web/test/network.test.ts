@@ -13,8 +13,11 @@ import { Provider } from "./provider";
 
 const { ONE } = chain;
 const [mailer, x] = [new Provider("example.com"), new Provider("x.com")];
-const note = (step: string, sent: { hash: string }) =>
-  console.log(`${step}: https://stellar.expert/explorer/testnet/tx/${sent.hash}`);
+const note = async (step: string, { hash }: { hash: string }) => {
+  const done = await chain.server.getTransaction(hash);
+  const fee = "resultXdr" in done ? Number(done.resultXdr.feeCharged) / 1e7 : NaN;
+  console.log(`${step}: https://stellar.expert/explorer/testnet/tx/${hash} (fee ${fee.toFixed(1)} XLM)`);
+};
 const near = (a: bigint, b: bigint) => (a > b ? a - b : b - a) < ONE / 10n;
 const later = (seconds: number) => BigInt(Math.floor(Date.now() / 1000) + seconds);
 
@@ -33,16 +36,16 @@ test("pays a shop, keeps the XLM, and settles at the low limit", async () => {
   const before = await chain.readBalances(payer.publicKey());
   const recipient = { tag: "Address", values: [shop.publicKey()] } as const;
   const paid = await chain.pay(payer, { recipient, amount: 40n * ONE, keep, expires: 0n });
-  note("paid the shop", paid);
+  await note("paid the shop", paid);
   const { id } = paid;
   const after = await chain.readBalances(payer.publicKey());
   console.log(`fee: ${Number(before.xlm - after.xlm - keep.xlm) / 1e7} XLM`);
   expect((await chain.readBalances(shop.publicKey())).dollars).toBe(40n * ONE);
   expect(near((await chain.readPayment(id)).loan!.owed, 40n * ONE)).toBe(true);
-  await expect(chain.settle(id, helper)).rejects.toThrow();
+  await expect(chain.settle(id, helper, 40n * ONE)).rejects.toThrow();
 
-  note("moved the price", await chain.setPrice(payer, 70));
-  note("settled", await chain.settle(id, helper));
+  await note("moved the price", await chain.setPrice(payer, 70));
+  await note("settled", await chain.settle(id, helper, 40n * ONE));
   const view = await chain.readPayment(id);
   expect([view.loan, view.isWaiting]).toEqual([undefined, false]);
   const returned = (await chain.readBalances(payer.publicKey())).xlm - after.xlm;
@@ -54,7 +57,7 @@ test("pays a shop, keeps the XLM, and settles at the low limit", async () => {
 test("borrows for an inbox, which collects with one signed email", async () => {
   const inbox = { owner: await sha256("ana@example.com"), keys: [(await mailer.key()).id] };
   const paid = await chain.pay(payer, { recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(3600) });
-  note("paid the inbox", paid);
+  await note("paid the inbox", paid);
   const { id } = paid;
   expect((await chain.readPayment(id)).isWaiting).toBe(true);
   const [to, stranger] = await Promise.all([newAccount(), newAccount()]);
@@ -63,11 +66,11 @@ test("borrows for an inbox, which collects with one signed email", async () => {
     () => mailer.key(),
   );
   await expect(chain.claim(id, stranger, stranger.publicKey(), mail)).rejects.toThrow();
-  note("collected", await chain.claim(id, stranger, to.publicKey(), mail));
+  await note("collected", await chain.claim(id, stranger, to.publicKey(), mail));
   expect((await chain.readBalances(to.publicKey())).dollars).toBe(40n * ONE);
 
   await giveDollars(payer.publicKey(), 41n * ONE);
-  note("paid off the loan", await chain.close(id, payer));
+  await note("paid off the loan", await chain.close(id, payer, 40n * ONE));
   expect((await chain.readPayment(id)).loan).toBeUndefined();
 });
 
@@ -75,7 +78,7 @@ test("pays a handle on X, whose owner collects with two signed emails", async ()
   await giveDollars(payer.publicKey(), 10n * ONE);
   const handle = { name: await sha256("ana_01"), x_keys: [(await x.key()).id], mail_keys: [(await mailer.key()).id] };
   const paid = await chain.pay(payer, { recipient: { tag: "Handle", values: [handle] }, amount: 10n * ONE, expires: later(3600) });
-  note("paid the handle", paid);
+  await note("paid the handle", paid);
   const to = await newAccount();
   const body = `${"<p>private</p>".repeat(1500)}\r\n<span> We sent this email to @Ana_01 </span>\r\n</html>\r\n--b--\r\n`;
   const notice = await readNotice(x.send("X <verify@x.com>", "ana@example.com", "New login to X", body), () => x.key());
@@ -83,17 +86,17 @@ test("pays a handle on X, whose owner collects with two signed emails", async ()
     readMessage(mailer.send("ana@example.com", "claims@example.org", subjectFor(paid.id, to.publicKey()), "")),
     () => mailer.key(),
   );
-  note("collected", await chain.claim(paid.id, to, to.publicKey(), mail, notice));
+  await note("collected", await chain.claim(paid.id, to, to.publicKey(), mail, notice));
   expect((await chain.readBalances(to.publicKey())).dollars).toBe(10n * ONE);
 });
 
 test("takes back what nobody collected", async () => {
   const inbox = { owner: await sha256("nobody@example.com"), keys: [(await mailer.key()).id] };
   const paid = await chain.pay(payer, { recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(25) });
-  note("paid an inbox that never answers", paid);
-  await expect(chain.takeBack(paid.id, helper)).rejects.toThrow();
+  await note("paid an inbox that never answers", paid);
+  await expect(chain.takeBack(paid.id, helper, 0n)).rejects.toThrow();
   await new Promise((resolve) => setTimeout(resolve, 30_000));
-  note("taken back", await chain.takeBack(paid.id, helper));
+  await note("taken back", await chain.takeBack(paid.id, helper, 0n));
   const view = await chain.readPayment(paid.id);
   expect([view.loan, view.isWaiting]).toEqual([undefined, false]);
 });

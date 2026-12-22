@@ -13,7 +13,7 @@ mod payment {
     trait Payment {
         fn terms(env: soroban_sdk::Env) -> shared::Terms;
         fn is_waiting(env: soroban_sdk::Env) -> bool;
-        fn close(env: soroban_sdk::Env);
+        fn close(env: soroban_sdk::Env, most: i128);
     }
 }
 
@@ -52,7 +52,7 @@ fn one_signature_pays_the_shop_and_keeps_the_xlm() {
     assert_eq!(market.dollars.balance(&shop), 40 * ONE);
     let payment = payment::Client::new(&market.env, &address);
     assert_eq!((payment.terms().payer, payment.is_waiting()), (payer.clone(), false));
-    payment.close();
+    payment.close(&(50 * ONE));
     assert!(market.xlm.balance(&payer) >= 1_000 * ONE - 2);
 }
 

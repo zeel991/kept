@@ -1,0 +1,8 @@
+{
+  "name": "kept",
+  "private": true,
+  "scripts": {
+    "start": "npm --prefix web ci && npm --prefix web start",
+    "test": "npm --prefix web ci && npm --prefix web test && stellar contract build && cargo test --workspace"
+  }
+}

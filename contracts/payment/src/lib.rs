@@ -72,6 +72,8 @@ pub enum Error {
     NoticeNeeded = 12,
     /// The email from X is for another handle or inbox, isn't signed by X, or is too old.
     Notice = 13,
+    /// The loan needs more dollars than `most`.
+    MoreDollars = 14,
 }
 
 #[contractevent]
@@ -139,7 +141,10 @@ impl Payment {
     /// Pays off the loan once the price reaches a limit. Anyone can do it: `helper` brings the
     /// dollars owed and gets XLM worth 0.5% more. The rest of the XLM goes back to the payer.
     /// Dollars that wait for the recipient stay where they are.
-    pub fn settle(env: Env, helper: Address) {
+    ///
+    /// Interest grows with every ledger, so nobody can sign for the exact amount in advance.
+    /// `most` is what the helper signs for, here and below. What isn't needed goes straight back.
+    pub fn settle(env: Env, helper: Address, most: i128) {
         helper.require_auth();
         let (setup, terms) = agreed(&env);
         let loan = the_loan(&env, &setup);
@@ -148,7 +153,7 @@ impl Payment {
         let is_time = price <= limits.low || price >= limits.high || !loan.is_covered_at(price, 102);
         require(&env, is_time, Error::WithinLimits);
 
-        TokenClient::new(&env, &setup.dollars).transfer(&helper, env.current_contract_address(), &loan.owed);
+        bring_dollars(&env, &setup, &helper, loan.owed, most);
         let xlm = loan::pay_off(&env, &setup, &loan);
         let sold = sell(&env, &setup, &helper, loan.owed, price, xlm);
         give_xlm(&env, &setup, &terms.payer, xlm - sold);
@@ -156,11 +161,11 @@ impl Payment {
     }
 
     /// The payer pays off the loan with their own dollars and gets all the XLM back.
-    pub fn close(env: Env) {
+    pub fn close(env: Env, most: i128) {
         let (setup, terms) = agreed(&env);
         terms.payer.require_auth();
         let loan = the_loan(&env, &setup);
-        TokenClient::new(&env, &setup.dollars).transfer(&terms.payer, env.current_contract_address(), &loan.owed);
+        bring_dollars(&env, &setup, &terms.payer, loan.owed, most);
         let xlm = loan::pay_off(&env, &setup, &loan);
         give_xlm(&env, &setup, &terms.payer, xlm);
         Closed { owed: loan.owed, returned: xlm }.publish(&env);
@@ -189,7 +194,7 @@ impl Payment {
     /// After the expiry, sends dollars that nobody collected back to the payer. If they were
     /// borrowed, they pay off the loan and the payer gets the XLM back. Only the interest is
     /// missing then: `helper` brings it, and gets XLM worth 0.5% more.
-    pub fn take_back(env: Env, helper: Address) {
+    pub fn take_back(env: Env, helper: Address, most: i128) {
         let (setup, terms) = agreed(&env);
         take_waiting(&env);
         require(&env, env.ledger().timestamp() >= terms.expires, Error::StillWaiting);
@@ -200,7 +205,7 @@ impl Payment {
             let missing = (loan.owed - terms.amount).max(0);
             if missing > 0 {
                 helper.require_auth();
-                dollars.transfer(&helper, &this, &missing);
+                bring_dollars(&env, &setup, &helper, missing, most);
             }
             let xlm = loan::pay_off(&env, &setup, &loan);
             if missing > 0 {
@@ -261,6 +266,16 @@ fn take_waiting(env: &Env) {
     let storage = env.storage().instance();
     require(env, storage.get(&Key::Waiting).unwrap(), Error::NothingWaiting);
     storage.set(&Key::Waiting, &false);
+}
+
+/// Takes `most` dollars from someone who signed for them, and returns all but `amount`.
+fn bring_dollars(env: &Env, setup: &Setup, from: &Address, amount: i128, most: i128) {
+    require(env, most >= amount, Error::MoreDollars);
+    let (dollars, this) = (TokenClient::new(env, &setup.dollars), env.current_contract_address());
+    dollars.transfer(from, &this, &most);
+    if most > amount {
+        dollars.transfer(&this, from, &(most - amount));
+    }
 }
 
 /// Gives `helper` XLM for `dollars`, plus the reward, up to all there is. Returns how much.

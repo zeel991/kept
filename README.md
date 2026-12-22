@@ -1,0 +1,115 @@
+# Kept
+
+Pay anyone from XLM that you keep.
+
+You hold XLM and owe someone $40. Selling means giving up the XLM. With Kept you set some of it
+aside, and [Blend](https://blend.capital) lends the dollars against it and pays them straight away.
+You choose two prices. If XLM falls to the low one or rises to the high one, just enough of it is
+sold to pay off the loan, and the rest comes back to you.
+
+You can pay three kinds of people:
+
+- **A Stellar address**, such as a shop. It gets the dollars in the same transaction.
+- **An email address.** The owner collects by sending one email. They need no app and no account.
+- **A handle on X.** The owner collects with one email of their own and one that X sent them.
+
+No server, company or signer decides who may collect. The contract checks the signature that Gmail,
+Outlook, iCloud or X already puts on every email (DKIM), and pays the address in the email's subject.
+
+It runs on Stellar's test network.
+
+## How to run
+
+You need Node 22.12 or newer.
+
+```sh
+npm start
+```
+
+The app opens in your browser and makes a practice account with 10,000 test XLM. There is nothing to
+sign up for, and no key or wallet to add. Then:
+
+1. Press **Use a practice shop**, then **Pay $40.00**. The shop is paid and your XLM is set aside.
+2. Drag the black mark to the left, past the low price. This moves the XLM price for your payments
+   only. Someone else pays off the loan, and the rest of your XLM comes back.
+3. Pay your own Gmail address, open the link, and send the email that it shows. The dollars arrive
+   about a minute later.
+
+To run the tests, you also need Rust and the
+[Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30:
+
+```sh
+npm test                                # contracts and email reading, on your computer
+npm --prefix web run test:network       # every kind of payment, on the test network
+npm --prefix web run test:app           # the app itself, in Chrome
+```
+
+## How it works
+
+```
+            pay                        new contract for this payment
+  payer ───────────▶ desk ───────────▶ payment ──── XLM set aside ────▶ Blend pool
+                                          │  ◀───── dollars lent ────────┘
+                                          │
+              address: paid at once ◀─────┤
+        email or X: waits here until ◀────┘──── reads the email ────▶ mail
+```
+
+| Contract | What it does |
+| --- | --- |
+| [`desk`](contracts/desk) | Opens payments. Holds nothing, has no owner, can't be changed. |
+| [`payment`](contracts/payment) | One per payment. Holds the loan, the two prices and any dollars that wait. |
+| [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
+| [`practice-price`](contracts/practice-price) | Only for trying the app: Reflector's XLM price, times a percentage you set for yourself. |
+
+**The recipient never depends on the price of XLM.** Dollars are borrowed when the payment opens. If
+XLM crashes before the owner of an inbox collects, the loan is paid off from the XLM and the dollars
+stay where they are.
+
+**Anyone can do the work, nobody can redirect it.** Once a price is reached, anyone may bring the
+dollars that are owed. They get XLM worth 0.5% more, and the payer gets the rest. Anyone may deliver
+an email too, because it can only do what its subject says: `Claim <payment> to <address>`.
+
+**If nobody collects in time**, the waiting dollars pay off the loan they came from, and the payer gets
+the XLM back less the interest.
+
+### Reading email in a contract
+
+Stellar has no built-in check for RSA signatures, so [`crates/dkim`](crates/dkim) does it in Rust. One
+check takes about 31 million instructions, 8% of what a transaction may use.
+
+The payer looks up the provider's public keys in DNS and fixes them in the payment. So a key that
+changes hands later, or a false DNS answer in the future, can't redirect the money.
+
+For a handle on X, the proof is an email such as "New login to X", which X sends from
+`verify@x.com` and which ends with "We sent this email to @handle". It has to be newer than the
+payment, since handles change hands. That email also holds private links. So the app hashes the
+private part on your device and sends only the hash's state and the last lines
+([`sha256.rs`](crates/dkim/src/sha256.rs)).
+
+## On the test network
+
+The addresses are in [`deployments/testnet.json`](deployments/testnet.json).
+
+<!-- transactions -->
+
+## What to know before trusting it
+
+- It has had no audit and has never held real money.
+- **Email addresses become public.** The signed headers of a claim go on chain: sender, recipient,
+  subject and date. Before a claim, the chain holds only a hash, which anyone can test guesses against.
+- **An email provider could collect its users' payments**, because it can sign as them. So could
+  someone who breaks into the inbox.
+- **Providers change their keys.** If one does before the owner collects, that email no longer
+  matches, and the payer takes the money back after the time is up.
+- **A fast crash can cost more than the low price suggests.** The contract asks for 5% more XLM than
+  Blend needs at the low price. If XLM falls through that before anyone acts, Blend can sell it.
+- **Dollars count as $1.** The contract doesn't watch the price of USDC.
+- The test inbox (maildrop.cc) is public. A real deployment would run its own. It can't take money,
+  only delay an email, and you can also hand over a saved email yourself.
+- The practice price, the practice accounts and the person who pays off your loan are there for the
+  test network. The rest of the code is what would run for real.
+
+## License
+
+MIT. `vendor/blend` holds Blend's compiled contracts, also MIT, for the tests.

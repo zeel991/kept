@@ -13,6 +13,7 @@ const PAYMENT_ERRORS: Record<number, string> = {
   11: "That email isn't from the address that this payment is for.",
   12: "This payment also needs an email from X.",
   13: "That email from X is for another handle, or X sent it before this payment was made.",
+  14: "The interest grew past what was set apart for it. Try again.",
 };
 
 export function explain(error: unknown): string {

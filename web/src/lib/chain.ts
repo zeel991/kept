@@ -73,11 +73,11 @@ interface Payment {
   is_waiting(): Call<boolean>;
   loan(): Call<Loan | undefined>;
   price(): Call<bigint>;
-  settle(args: { helper: string }): Call<void>;
-  close(): Call<void>;
+  settle(args: { helper: string; most: bigint }): Call<void>;
+  close(args: { most: bigint }): Call<void>;
   set_limits(args: { limits: Limits }): Call<void>;
   claim(args: { to: string; mail: SignedMail; notice: readonly [SignedMail, Ending] | undefined }): Call<void>;
-  take_back(args: { helper: string }): Call<void>;
+  take_back(args: { helper: string; most: bigint }): Call<void>;
 }
 interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
@@ -127,7 +127,9 @@ export interface Sent {
 
 async function send(call: Call<unknown>): Promise<Sent> {
   const sent = await (await call).signAndSend();
-  return { hash: sent.sendTransactionResponse!.hash };
+  const hash = sent.sendTransactionResponse!.hash;
+  if (sent.getTransactionResponse?.status !== "SUCCESS") throw new Error(`Transaction ${hash} failed on the network.`);
+  return { hash };
 }
 const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
 
@@ -165,13 +167,17 @@ export async function readPayment(id: string): Promise<PaymentView> {
   return { id, terms, isWaiting, loan };
 }
 
-export const settle = async (id: string, helper: Keypair) =>
-  send((await payment(id, helper)).settle({ helper: helper.publicKey() }));
-export const close = async (id: string, payer: Keypair) => send((await payment(id, payer)).close());
+/** Interest grows between signing and arriving. This leaves room for it, and what's left comes back. */
+export const withRoom = (owed: bigint) => owed + owed / 1000n + ONE / 100n;
+
+export const settle = async (id: string, helper: Keypair, owed: bigint) =>
+  send((await payment(id, helper)).settle({ helper: helper.publicKey(), most: withRoom(owed) }));
+export const close = async (id: string, payer: Keypair, owed: bigint) =>
+  send((await payment(id, payer)).close({ most: withRoom(owed) }));
 export const setLimits = async (id: string, payer: Keypair, limits: Limits) =>
   send((await payment(id, payer)).set_limits({ limits }));
-export const takeBack = async (id: string, helper: Keypair) =>
-  send((await payment(id, helper)).take_back({ helper: helper.publicKey() }));
+export const takeBack = async (id: string, helper: Keypair, missing: bigint) =>
+  send((await payment(id, helper)).take_back({ helper: helper.publicKey(), most: withRoom(missing) }));
 export const claim = async (id: string, sender: Keypair, to: string, mail: SignedMail, notice?: [SignedMail, Ending]) =>
   send((await payment(id, sender)).claim({ to, mail, notice }));
 
