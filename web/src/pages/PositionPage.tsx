@@ -24,8 +24,8 @@ export function PositionPage({ number }: { number: number }) {
   const trade = openTrades.find((one) => one.number === number);
   const past = useFollows().filter((follow) => follow.number === number);
   const worth = useWorth(trade);
-  const shown = useSmooth(worth ?? 0n);
-  const price = useSmooth(board[trade?.market ?? ""]?.price ?? 0n);
+  const shown = useSmooth(worth);
+  const price = useSmooth(board[trade?.market ?? ""]?.price ?? null);
   if (!trade) return past.length ? <Over number={number} /> : <MissingPage text="You have no trade with this number." />;
 
   const { market: symbol, is_up: isUp, dollars, price: start, opened } = trade;
@@ -44,7 +44,7 @@ export function PositionPage({ number }: { number: number }) {
         }
       />
       <main className="page trade">
-        {worth === null ? (
+        {worth === null || shown === null ? (
           <p className="quiet">Its price feed is quiet right now. You can close this trade once it is back.</p>
         ) : (
           <>
