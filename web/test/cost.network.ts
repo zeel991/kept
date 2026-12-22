@@ -10,12 +10,9 @@ const show = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" 
 test("cost", async () => {
   for (const name of ["configSettingContractLedgerCostV0", "configSettingContractLedgerCostExtV0", "configSettingStateArchival", "configSettingLiveSorobanStateSizeWindow"]) {
     try {
-      const id = (xdr.ConfigSettingId as any)[name]();
-      const key = (xdr.LedgerKey as any).configSetting(new (xdr as any).LedgerKeyConfigSetting({ configSettingId: id }));
+      const key = (xdr as any).LedgerKey.configSetting(new (xdr as any).LedgerKeyConfigSetting({ configSettingId: (xdr as any).ConfigSettingId[name] }));
       const { entries } = await chain.server.getLedgerEntries(key);
-      const s = (entries[0].val as any).configSetting();
-      const inner = s.value();
-      console.log("CFG", name, Array.isArray(inner) ? inner.map(String).join() : show(Object.fromEntries(Object.entries(inner._attributes ?? inner).map(([k, v]: any) => [k, v?.toString?.() ?? v]))));
+      console.log("CFG", name, show(entries[0].val));
     } catch (e) { console.log("CFG", name, "failed", String(e).slice(0, 200)); }
   }
   const payer = await newAccount(), shop = await newAccount();
