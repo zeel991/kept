@@ -47,7 +47,7 @@ test("pays a shop, keeps the XLM, and settles at the low limit", async () => {
   await note("moved the price", await chain.setPrice(payer, 70));
   await note("settled", await chain.settle(id, helper, 40n * ONE));
   const view = await chain.readPayment(id);
-  expect([view.loan, view.isWaiting]).toEqual([undefined, false]);
+  expect([view.loan, view.isWaiting]).toEqual([null, false]);
   const returned = (await chain.readBalances(payer.publicKey())).xlm - after.xlm;
   console.log(`kept ${Number(keep.xlm) / 1e7} XLM, got back ${Number(returned) / 1e7}`);
   expect(returned > 0n).toBe(true);
@@ -71,7 +71,7 @@ test("borrows for an inbox, which collects with one signed email", async () => {
 
   await giveDollars(payer.publicKey(), 41n * ONE);
   await note("paid off the loan", await chain.close(id, payer, 40n * ONE));
-  expect((await chain.readPayment(id)).loan).toBeUndefined();
+  expect((await chain.readPayment(id)).loan).toBeNull();
 });
 
 test("pays a handle on X, whose owner collects with two signed emails", async () => {
@@ -98,5 +98,5 @@ test("takes back what nobody collected", async () => {
   await new Promise((resolve) => setTimeout(resolve, 30_000));
   await note("taken back", await chain.takeBack(paid.id, helper, 0n));
   const view = await chain.readPayment(paid.id);
-  expect([view.loan, view.isWaiting]).toEqual([undefined, false]);
+  expect([view.loan, view.isWaiting]).toEqual([null, false]);
 });

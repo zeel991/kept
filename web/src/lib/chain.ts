@@ -71,7 +71,7 @@ interface Desk {
 interface Payment {
   terms(): Call<Terms>;
   is_waiting(): Call<boolean>;
-  loan(): Call<Loan | undefined>;
+  loan(): Call<Loan | null>;
   price(): Call<bigint>;
   settle(args: { helper: string; most: bigint }): Call<void>;
   close(args: { most: bigint }): Call<void>;
@@ -81,7 +81,7 @@ interface Payment {
 }
 interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
-  lastprice(args: { asset: Enum<"Stellar", string> }): Call<{ price: bigint } | undefined>;
+  lastprice(args: { asset: Enum<"Stellar", string> }): Call<{ price: bigint } | null>;
 }
 interface Token {
   balance(args: { id: string }): Call<bigint>;
@@ -158,7 +158,7 @@ export interface PaymentView {
   id: string;
   terms: Terms;
   isWaiting: boolean;
-  loan: Loan | undefined;
+  loan: Loan | null;
 }
 
 export async function readPayment(id: string): Promise<PaymentView> {
