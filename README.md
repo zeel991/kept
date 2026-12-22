@@ -1,8 +1,8 @@
-# Kept
+# Pata
 
-Pay anyone from XLM that you keep.
+Pay any address, and keep your XLM. *Pata* (पता) is Hindi for address.
 
-You hold XLM and owe someone $40. Selling means giving up the XLM. With Kept you set some of it
+You hold XLM and owe someone $40. Selling means giving up the XLM. With Pata you set some of it
 aside, and [Blend](https://blend.capital) lends the dollars against it and pays them straight away.
 You choose two prices. If XLM falls to the low one or rises to the high one, just enough of it is
 sold to pay off the loan, and the rest comes back to you.
@@ -29,11 +29,13 @@ npm start
 The app opens in your browser and makes a practice account with 10,000 test XLM. There is nothing to
 sign up for, and no key or wallet to add. Then:
 
-1. Press **Use a practice shop**, then **Pay $40.00**. The shop is paid and your XLM is set aside.
-2. Drag the black mark to the left, past the low price. This moves the XLM price for your payments
-   only. Someone else pays off the loan, and the rest of your XLM comes back.
-3. Pay your own Gmail address, open the link, and send the email that it shows. The dollars arrive
-   about a minute later.
+1. Press **Pay**, pick **A practice shop**, type 40 and slide to pay. The shop has its dollars, and
+   your XLM is set aside.
+2. Drag **Try another price** down past the price that sells. It stands beside the app, or under
+   **Account** on a phone, and moves XLM for your payments only. Just enough XLM is sold to pay off
+   the loan, and the rest comes back.
+3. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
+   dollars arrive about a minute later.
 
 To run the tests, you also need Rust and the
 [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30:

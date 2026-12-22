@@ -4,7 +4,9 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "test",
   testMatch: "app.spec.ts",
-  timeout: 240_000,
+  timeout: 360_000,
+  fullyParallel: true,
+  workers: 2,
   expect: { timeout: 90_000 },
   reporter: "list",
   use: { channel: "chrome", baseURL: "http://localhost:4173", trace: "retain-on-failure" },

@@ -1,5 +1,5 @@
 {
-  "name": "kept",
+  "name": "pata",
   "private": true,
   "scripts": {
     "start": "npm --prefix web ci && npm --prefix web start",
