@@ -3,13 +3,16 @@ import { useState } from "react";
 import { useAccount } from "../account";
 import * as format from "../lib/format";
 import { stateOf, useHistory, type Entry } from "../lib/history";
+import { useTrades, type Trade } from "../lib/trades";
 import { EntryLine } from "../parts/EntryLine";
+import { TradeLine, tradeName } from "../parts/TradeLine";
 
-const FILTERS = ["All", "Sent", "Received", "Waiting", "Kept"] as const;
+const FILTERS = ["All", "Sent", "Received", "Trades", "Waiting", "Kept"] as const;
 
 export function HistoryPage() {
   const { payments } = useAccount();
   const entries = useHistory();
+  const { trades } = useTrades();
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
 
@@ -23,9 +26,22 @@ export function HistoryPage() {
           ? Boolean(payments[entry.id]?.loan)
           : state === filter.toLowerCase());
     const words = `${entry.person} ${format.readPerson(entry.person)?.name} ${entry.note} ${format.dollars(BigInt(entry.amount))}`;
-    return isInFilter && words.toLowerCase().includes(text.trim().toLowerCase());
+    return isInFilter && has(words);
   };
-  const days = Map.groupBy(entries.filter(matches), (entry) => format.day(entry.events[0].time));
+  const has = (words: string) => words.toLowerCase().includes(text.trim().toLowerCase());
+  const paid = new Set(entries.flatMap(({ events }) => events.map(({ hash }) => hash)));
+  // Everyone sees a sale that paid someone as that payment. Only the trades list has it as a sale.
+  const isShown = (trade: Trade) =>
+    (filter === "Trades" || (filter === "All" && !paid.has(trade.hash))) &&
+    has(`${tradeName(trade)} ${format.dollars(BigInt(trade.dollars))}`);
+  const lines = [
+    ...entries.filter(matches).map((entry) => ({
+      time: entry.events[0].time,
+      line: <EntryLine key={entry.id + entry.isReceived} entry={entry} view={payments[entry.id]} />,
+    })),
+    ...trades.filter(isShown).map((trade) => ({ time: trade.time, line: <TradeLine key={trade.hash} trade={trade} /> })),
+  ].sort((a, b) => b.time - a.time);
+  const days = Map.groupBy(lines, ({ time }) => format.day(time));
 
   const thisMonth = new Date().setDate(1);
   const monthStart = new Date(thisMonth).setHours(0, 0, 0, 0) / 1000;
@@ -37,7 +53,7 @@ export function HistoryPage() {
   return (
     <main className="page tab history">
       <h1>History</h1>
-      {entries.length ? (
+      {entries.length || trades.length ? (
         <>
           <label className="search">
             <MagnifyingGlass />
@@ -45,7 +61,7 @@ export function HistoryPage() {
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder="People, notes or amounts"
-              aria-label="Search payments"
+              aria-label="Search"
             />
           </label>
           <div className="filters">
@@ -68,15 +84,13 @@ export function HistoryPage() {
           {[...days].map(([day, list]) => (
             <section key={day}>
               <h2>{day}</h2>
-              {list.map((entry) => (
-                <EntryLine key={entry.id + entry.isReceived} entry={entry} view={payments[entry.id]} />
-              ))}
+              {list.map(({ line }) => line)}
             </section>
           ))}
           {!days.size && <p className="quiet">Nothing here matches.</p>}
         </>
       ) : (
-        <p className="quiet">Payments that you make or collect in this browser show here.</p>
+        <p className="quiet">Your payments and trades in this browser show here.</p>
       )}
     </main>
   );

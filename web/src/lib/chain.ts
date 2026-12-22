@@ -107,8 +107,11 @@ interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
   lastprice(args: { asset: Enum<"Stellar", string> }): Call<{ price: bigint } | null>;
 }
-interface Bank {
-  give(args: { to: string; amount: bigint }): Call<void>;
+interface Market {
+  buy(args: { person: string; dollars: bigint; least: bigint }): Call<bigint>;
+  sell(args: { person: string; xlm: bigint; least: bigint }): Call<bigint>;
+  sell_and_pay(args: { person: string; to: string; dollars: bigint; most: bigint }): Call<bigint>;
+  give(args: { to: string; dollars: bigint }): Call<void>;
 }
 interface Oracle {
   last_timestamp(): Call<bigint>;
@@ -149,6 +152,7 @@ async function connect<T>(contractId: string, signer?: Keypair, code = contractI
 const desk = (signer?: Keypair) => connect<Desk>(addresses.desk, signer);
 const feed = (signer?: Keypair) => connect<Feed>(addresses.feed, signer);
 const pool = (signer?: Keypair) => connect<Pool>(addresses.pool, signer);
+const market = (signer?: Keypair) => connect<Market>(addresses.market, signer);
 const token = (id: string, signer?: Keypair) => connect<Token>(id, signer);
 /** A payment's id is its contract and its number there, as in `C…-3`. */
 async function payment(id: string, signer?: Keypair) {
@@ -188,7 +192,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 /** The network took the transaction and undid all of it, except for the fee. */
 class FailedOnNetwork extends Error {}
 
-async function finish(ready: contract.AssembledTransaction<unknown>): Promise<Sent> {
+async function finish<T>(ready: contract.AssembledTransaction<T>): Promise<Sent & { result: T }> {
   sentCount++;
   const sent = await ready.signAndSend();
   const hash = sent.sendTransactionResponse!.hash;
@@ -199,10 +203,10 @@ async function finish(ready: contract.AssembledTransaction<unknown>): Promise<Se
     }
     throw new Error(`Transaction ${hash} didn't arrive on the network in time.`);
   }
-  return { hash };
+  return { hash, result: sent.result };
 }
 
-const send = (start: () => Call<unknown>): Promise<Sent> =>
+const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> =>
   inTurn(async () => {
     const ready = await start();
     addRoom(ready);
@@ -223,7 +227,7 @@ export interface Order {
 export interface Prepared {
   /** The most that the network can charge for it, in XLM. */
   fee: bigint;
-  /** Dollars that go straight to an address have no id. */
+  /** Money that goes straight to an address has no id. */
   send: () => Promise<Sent & { id: string | null }>;
 }
 
@@ -241,7 +245,8 @@ async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | nu
       let ready = count === sentCount ? first : await tryOut();
       for (let triesLeft = 2; ; triesLeft--) {
         try {
-          return { ...(await finish(ready)), id: idOf(ready.result) };
+          const { hash, result } = await finish(ready);
+          return { hash, id: idOf(result) };
         } catch (error) {
           // Someone else may have taken the same free contract a moment before. Nothing was paid then.
           if (!(error instanceof FailedOnNetwork) || !triesLeft) throw error;
@@ -375,11 +380,43 @@ function borrowRate({ config, data }: Reserve): number {
   return (base + one * share(0, target) + two * share(target, 0.95)) * modifier + three * share(0.95, 1);
 }
 
-/** Test dollars from the contract that gives them away. Anyone may ask for them. */
-export const takePracticeDollars = async (to: string, amount: bigint, signer: Keypair) => {
-  const client = await connect<Bank>(addresses.bank, signer);
-  return send(() => client.give({ to, amount }));
+export const giveXlm = async (to: string, amount: bigint, from: Keypair) => {
+  const client = await token(addresses.xlm, from);
+  return send(() => client.transfer({ from: from.publicKey(), to, amount }));
 };
+
+/** Test dollars from the practice market. Anyone may ask for them. */
+export const takePracticeDollars = async (to: string, dollars: bigint, signer: Keypair) => {
+  const client = await market(signer);
+  return send(() => client.give({ to, dollars }));
+};
+
+// Trading. The practice market swaps at this account's price, less `SWAP_FEE` thousandths.
+
+export const SWAP_FEE = 3n;
+/** The most that one swap moves. */
+export const MOST_SWAP = 1_000n * ONE;
+/** A swap may end up this much worse than what the person saw, in thousandths. */
+const SLIP = 10n;
+
+/** Buys XLM with `dollars`. `expected` is what the person was shown, here and below. */
+export const buyXlm = async (person: Keypair, dollars: bigint, expected: bigint) => {
+  const client = await market(person);
+  return send(() => client.buy({ person: person.publicKey(), dollars, least: (expected * (1000n - SLIP)) / 1000n }));
+};
+export const sellXlm = async (person: Keypair, xlm: bigint, expected: bigint) => {
+  const client = await market(person);
+  return send(() => client.sell({ person: person.publicKey(), xlm, least: (expected * (1000n - SLIP)) / 1000n }));
+};
+/** Sells just enough XLM for `to` to get `dollars`, in one transaction. */
+export async function prepareSale(person: Keypair, to: string, dollars: bigint, expected: bigint): Promise<Prepared> {
+  const client = await market(person);
+  const most = (expected * (1000n + SLIP)) / 1000n;
+  return prepare(
+    () => client.sell_and_pay({ person: person.publicKey(), to, dollars, most }),
+    () => null,
+  );
+}
 
 /** Sets aside XLM at Blend and sends the dollars that it lends to `to`. */
 export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrower: Keypair): Promise<Sent> {

@@ -10,11 +10,20 @@ const coins = (digits: number) =>
 export const dollars = (value: bigint) => usd.format(number(value));
 export const xlm = (value: bigint, digits = 1) => `${coins(digits).format(number(value))} XLM`;
 export const price = (value: bigint) => `$${number(value).toFixed(number(value) < 1 ? 3 : 2)}`;
+/** A price where small moves count. */
+export const rate = (value: bigint) => `$${number(value).toFixed(number(value) < 1 ? 4 : 2)}`;
+/** A profit or a loss, with its sign. */
+export const gain = (value: bigint) => `${value < 0n ? "−" : "+"}${usd.format(Math.abs(number(value)))}`;
+export const percent = (from: bigint, to: bigint) => {
+  const change = from ? (Number(to) / Number(from) - 1) * 100 : 0;
+  return `${change < 0 ? "−" : "+"}${Math.abs(change).toFixed(1)}%`;
+};
 /** What some XLM is worth, in dollars. */
 export const worth = (amount: bigint, at: bigint) => dollars((amount * at) / ONE);
 
 const inMs = (seconds: bigint | number) => new Date(Number(seconds) * 1000);
-export const date = (seconds: bigint | number) => inMs(seconds).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+export const date = (seconds: bigint | number) =>
+  inMs(seconds).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 export const time = (seconds: bigint | number) =>
   inMs(seconds).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 export function day(seconds: number): string {

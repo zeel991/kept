@@ -11,11 +11,13 @@ import {
   readPrice,
   type Balances,
   type LendingTerms,
+  type Loan,
   type PaymentView,
 } from "./lib/chain";
 import { explain } from "./lib/explain";
-import { isOpen, readHistory } from "./lib/history";
+import { isOpen, readHistory, useHistory, type Entry } from "./lib/history";
 import { giveDollars, newAccount } from "./lib/practice";
+import { startBook, useTrades } from "./lib/trades";
 import { Wordmark } from "./parts/Mark";
 
 interface AccountState {
@@ -58,6 +60,7 @@ async function readAll(): Promise<Omit<AccountState, "refresh">> {
         .map(({ id }) => readPayment(id)),
     ),
   ]);
+  startBook(price);
   return {
     key,
     address,
@@ -105,7 +108,34 @@ export function useAccount(): AccountState {
   return use(Account)!;
 }
 
+export interface Position {
+  /** All of this person's XLM, and the part of it that stands behind payments. */
+  held: bigint;
+  kept: bigint;
+  /** What one XLM cost, on average. */
+  cost: bigint;
+  loans: { entry: Entry; loan: Loan }[];
+}
+
+export function usePosition(): Position {
+  const { balances, payments } = useAccount();
+  const { cost } = useTrades();
+  const loans = useHistory()
+    .filter(isOpen)
+    .flatMap((entry) => {
+      const loan = payments[entry.id]?.loan;
+      return loan ? [{ entry, loan }] : [];
+    });
+  const kept = loans.reduce((sum, { loan }) => sum + loan.xlm, 0n);
+  return { held: balances.xlm + kept, kept, cost: BigInt(cost!), loans };
+}
+
 /** Makes sure that the account has `amount` dollars. Test dollars are free. */
 export async function topUp({ key, balances }: AccountState, amount: bigint) {
-  if (balances.dollars < amount) await giveDollars(key.publicKey(), amount - balances.dollars);
+  if (balances.dollars >= amount) return;
+  await giveDollars(key.publicKey(), amount - balances.dollars);
+  // The next question may go to a server that is a moment behind.
+  for (let tries = 0; tries < 10 && (await readBalances(key.publicKey())).dollars < amount; tries++) {
+    await new Promise((done) => setTimeout(done, 1_000));
+  }
 }

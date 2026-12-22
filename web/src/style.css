@@ -7,6 +7,7 @@
   --green-4: #04261c;
   --action: #0a4a37;
   --in: #0b8a5e;
+  --loss: #a8382b;
   --gold: #c39a55;
   --gold-text: #7d5d1d;
   --gold-light: #e4c384;
@@ -39,7 +40,9 @@ body {
   overflow: hidden;
   background: #fff;
   color: var(--ink);
-  font: 400 15px/1.35 "Figtree Variable", sans-serif;
+  font:
+    400 15px/1.35 "Figtree Variable",
+    sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -312,6 +315,12 @@ svg {
 }
 .amount.in b {
   color: var(--in);
+}
+.up {
+  color: var(--in);
+}
+.down {
+  color: var(--loss);
 }
 .amount .waiting,
 .amount .kept {
@@ -824,8 +833,10 @@ input[type="range"]::-moz-range-thumb {
 .most span {
   color: #ffffff94;
 }
-.most em {
-  font-style: normal;
+.most a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-weight: 500;
   color: var(--gold-light);
 }
@@ -977,6 +988,47 @@ section > header svg {
 .keys svg {
   width: 28px;
   height: 28px;
+}
+.gets {
+  min-height: 21px;
+  margin-top: 4px;
+  text-align: center;
+  color: var(--soft);
+}
+.swap .sum {
+  margin-top: clamp(8px, 4vh, 40px);
+}
+.swap .source {
+  margin-top: auto;
+}
+.swap .sum::after {
+  height: 62px;
+}
+.swap .sum {
+  font-size: 80px;
+}
+.shares {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: auto;
+}
+.shares button {
+  height: 40px;
+  border-radius: 20px;
+  background: var(--mist);
+  font-weight: 600;
+  text-align: center;
+}
+.shares button:disabled {
+  color: #97a29c;
+}
+.swap dl {
+  padding: 0 4px 14px;
+  gap: 6px 16px;
+}
+.swap .problem {
+  margin-bottom: 14px;
 }
 .review {
   display: grid;
@@ -1154,7 +1206,7 @@ section > header svg {
 .holding p {
   color: var(--soft);
 }
-.chart > div {
+.chart {
   position: relative;
 }
 .chart svg {
@@ -1172,13 +1224,62 @@ section > header svg {
   font-weight: 500;
   color: var(--gold-text);
 }
-.chart figcaption {
+.chart .cost {
+  right: auto;
+  left: 0;
+  padding: 3px 0;
+  background: none;
+  color: var(--soft);
+}
+.chart .cost.over {
+  transform: translateY(-100%);
+}
+.chart .cost.under {
+  transform: none;
+}
+.trade .chart svg {
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.ticker {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+  color: var(--soft);
+}
+.ticker h1 {
+  font-size: 17px;
+  color: var(--ink);
+}
+.ticker strong {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  font-size: 46px;
+  line-height: 1.12;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.ticker p {
+  grid-column: 1 / -1;
+  min-height: 20px;
+}
+.position .line b {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.trade section .panel {
+  margin-top: 10px;
+}
+figcaption {
   margin-top: 12px;
   text-align: center;
   font-size: 14px;
   color: var(--soft);
 }
-.chart b {
+figcaption b {
   color: var(--ink);
 }
 .total {

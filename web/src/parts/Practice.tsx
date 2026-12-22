@@ -7,6 +7,7 @@ import * as format from "../lib/format";
 import { addEvent } from "../lib/history";
 import { newHelper } from "../lib/practice";
 import { xlmToSell } from "../lib/terms";
+import { rememberSale } from "../lib/trades";
 import { Problem } from "./bits";
 import { useTask } from "./useTask";
 
@@ -34,7 +35,11 @@ export function Practice() {
         const { hash } = await settle(id, helper, loan.owed);
         addEvent(id, "sold", hash);
         const sold = xlmToSell(loan.owed, now);
-        setResult(`${format.xlm(sold)} was sold, and ${format.xlm(loan.xlm - sold)} came back to you.`);
+        const profit = rememberSale(sold, loan.owed, hash);
+        setResult(
+          `${format.xlm(sold)} was sold, for a ${profit < 0n ? "loss" : "profit"} of ${format.dollars(profit < 0n ? -profit : profit)}. ` +
+            `${format.xlm(loan.xlm - sold)} came back to you.`,
+        );
         await refresh();
       }
     });
@@ -43,7 +48,7 @@ export function Practice() {
   return (
     <section className="practice" aria-label="Practice price">
       <h2>Try another price</h2>
-      <p>Move XLM past one of your prices and see what comes back. Only your payments see this price.</p>
+      <p>See your profit change, and what comes back if XLM passes a price that sells. Only your account sees this price.</p>
       <output>{format.price(at)}</output>
       <input
         type="range"

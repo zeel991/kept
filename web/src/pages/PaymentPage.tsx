@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { topUp, useAccount } from "../account";
-import { close, setLimits, takeBack, withRoom, type Limits, type Loan } from "../lib/chain";
+import { topUp, useAccount, usePosition } from "../account";
+import { close, ONE, setLimits, takeBack, withRoom, type Limits, type Loan } from "../lib/chain";
 import * as format from "../lib/format";
 import { addEvent, EVENT_NAMES, stateOf, STATE_NAMES, useHistory } from "../lib/history";
 import { newHelper } from "../lib/practice";
+import { profitOn } from "../lib/trades";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
-import { PastDay } from "../parts/PastDay";
+import { PriceChart, usePastDay } from "../parts/PriceChart";
 import { PriceSliders } from "../parts/PriceRange";
 import { Sheet } from "../parts/Sheet";
+import { Gain } from "../parts/TradeLine";
 import { useShare } from "../parts/useShare";
 import { useTask } from "../parts/useTask";
 import { MissingPage } from "./MissingPage";
@@ -18,6 +20,8 @@ export function PaymentPage({ id }: { id: string }) {
   const { key, price, payments, refresh } = account;
   const entry = useHistory().find((one) => one.id === id && !one.isReceived);
   const view = payments[id];
+  const { cost } = usePosition();
+  const past = usePastDay();
   const task = useTask();
   const share = useShare();
   const [isEditing, setIsEditing] = useState(false);
@@ -60,7 +64,24 @@ export function PaymentPage({ id }: { id: string }) {
               <h1>{format.xlm(loan.xlm)}</h1>
               <p>{format.worth(loan.xlm, price)} today, and still yours</p>
             </div>
-            <PastDay limits={loan.limits} price={price} />
+            <figure>
+              <PriceChart
+                past={past}
+                price={price}
+                marks={[
+                  { price: loan.limits.high, label: "Sells at" },
+                  { price: loan.limits.low, label: "Sells at" },
+                ]}
+              />
+              <figcaption>
+                XLM is at <b>{format.price(price)}</b>
+                {past?.length && (
+                  <>
+                    , <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain> since yesterday
+                  </>
+                )}
+              </figcaption>
+            </figure>
           </>
         )}
         <div className="panel">
@@ -76,7 +97,13 @@ export function PaymentPage({ id }: { id: string }) {
               <dd>{format.dollars(loan.owed)}</dd>
               <dt>Interest so far</dt>
               <dd>
-                {loan.owed - BigInt(entry.amount) < 50_000n ? "Under a cent" : format.dollars(loan.owed - BigInt(entry.amount))}
+                {loan.owed - BigInt(entry.amount) < 50_000n
+                  ? "Under a cent"
+                  : format.dollars(loan.owed - BigInt(entry.amount))}
+              </dd>
+              <dt>Profit on this XLM</dt>
+              <dd>
+                <Gain value={profitOn(loan.xlm, (loan.xlm * price) / ONE, cost)} />
               </dd>
               <dt>XLM you'd get back</dt>
               <dd>All {format.xlm(loan.xlm)}</dd>

@@ -19,6 +19,8 @@ export class Provider {
     const tags = `v=1; a=rsa-sha256; c=relaxed/relaxed; d=${this.domain}; s=test; t=${time}; h=from:to:subject; bh=${hash}; b=`;
     const signed = `from:${from}\r\nto:${to}\r\nsubject:${subject}\r\ndkim-signature:${tags}`;
     const signature = createSign("sha256").update(signed).sign(this.keys.privateKey, "base64");
-    return Buffer.from(`DKIM-Signature: ${tags}${signature}\r\nFrom: ${from}\r\nTo: ${to}\r\nSubject: ${subject}\r\n\r\n${body}`);
+    return Buffer.from(
+      `DKIM-Signature: ${tags}${signature}\r\nFrom: ${from}\r\nTo: ${to}\r\nSubject: ${subject}\r\n\r\n${body}`,
+    );
   }
 }

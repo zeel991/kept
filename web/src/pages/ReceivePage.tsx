@@ -13,7 +13,14 @@ export function ReceivePage() {
       <TopBar title="Receive" />
       <main className="page receive">
         <div className="code">
-          <QRCodeSVG value={link} size={232} level="M" fgColor="#04261c" bgColor="#f4f6f5" title="Code that pays this account" />
+          <QRCodeSVG
+            value={link}
+            size={232}
+            level="M"
+            fgColor="#04261c"
+            bgColor="#f4f6f5"
+            title="Code that pays this account"
+          />
           <b>{format.short(address)}</b>
           <small>Practice account on Stellar</small>
         </div>

@@ -1,16 +1,27 @@
-import { Backspace, CaretUpDown, MagnifyingGlass, Scan, SlidersHorizontal, Storefront } from "@phosphor-icons/react";
+import { CaretUpDown, MagnifyingGlass, Scan, SlidersHorizontal, Storefront } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import { topUp, useAccount } from "../account";
-import { preparePayment, prepareTransfer, type Limits, type Prepared, type Recipient } from "../lib/chain";
+import { topUp, useAccount, usePosition } from "../account";
+import {
+  MOST_SWAP,
+  preparePayment,
+  prepareSale,
+  prepareTransfer,
+  type Limits,
+  type Prepared,
+  type Recipient,
+} from "../lib/chain";
 import { toEmail, toHandle } from "../lib/claim";
 import * as format from "../lib/format";
 import { remember } from "../lib/history";
-import { newAccount } from "../lib/practice";
-import { xlmToKeep, xlmToSell } from "../lib/terms";
-import { Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
+import { newAccount, withFullMarket } from "../lib/practice";
+import { xlmToGet, xlmToKeep, xlmToSell } from "../lib/terms";
+import { profitOn, rememberSale } from "../lib/trades";
+import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
+import { Keypad, Sum } from "../parts/Keypad";
 import { PriceRange, PriceSliders } from "../parts/PriceRange";
 import { Sheet } from "../parts/Sheet";
 import { Slide } from "../parts/Slide";
+import { Gain } from "../parts/TradeLine";
 import { useTask } from "../parts/useTask";
 import { payLink, recentPeople } from "./HomePage";
 
@@ -18,17 +29,23 @@ import { payLink, recentPeople } from "./HomePage";
 export const STANDARD = { low: 75n, high: 130n };
 const WAITS = { "10 minutes": 600, "1 day": 86_400, "7 days": 604_800, "30 days": 2_592_000 };
 type Wait = keyof typeof WAITS;
+/** What the dollars come from: a loan against XLM, a sale of it, or the person's own. */
+type Source = "keep" | "sell" | "dollars";
 
 export function PayPage({ query }: { query: URLSearchParams }) {
   const to = query.get("to") ?? "";
+  const from = query.get("from") === "dollars" ? "dollars" : "keep";
   const person = format.readPerson(to);
-  return person ? <AmountStep key={person.value} person={person} start={query.get("amount") ?? ""} /> : <PersonStep start={to} />;
+  if (!person) return <PersonStep start={to} from={from} />;
+  return <AmountStep key={person.value} person={person} start={query.get("amount") ?? ""} from={from} />;
 }
 
-function PersonStep({ start }: { start: string }) {
+function PersonStep({ start, from }: { start: string; from: Source }) {
   const [text, setText] = useState(start);
   const person = format.readPerson(text);
-  const people = recentPeople().filter(({ name, value }) => `${name} ${value}`.toLowerCase().includes(text.trim().toLowerCase()));
+  const people = recentPeople().filter(({ name, value }) =>
+    `${name} ${value}`.toLowerCase().includes(text.trim().toLowerCase()),
+  );
   return (
     <>
       <TopBar title="Pay">
@@ -41,7 +58,7 @@ function PersonStep({ start }: { start: string }) {
           className="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (person) location.hash = payLink(person);
+            if (person) location.hash = payLink(person, from);
           }}
         >
           <MagnifyingGlass />
@@ -57,17 +74,17 @@ function PersonStep({ start }: { start: string }) {
           />
         </form>
         {person ? (
-          <a href={payLink(person)}>
+          <a href={payLink(person, from)}>
             <Line icon={<Avatar person={person} />} title={person.name} detail={EXPLAINED[person.kind]} />
           </a>
         ) : (
           <>
             {people.map((one) => (
-              <a key={one.value} href={payLink(one)}>
+              <a key={one.value} href={payLink(one, from)}>
                 <Line icon={<Avatar person={one} />} title={one.name} detail={one.detail} />
               </a>
             ))}
-            {!text && <PracticeShop />}
+            {!text && <PracticeShop from={from} />}
             {text && !people.length && (
               <p className="quiet">Type a whole email address, an X handle with its @, or a Stellar address.</p>
             )}
@@ -79,13 +96,13 @@ function PersonStep({ start }: { start: string }) {
 }
 
 /** Someone to pay for whoever only wants to try the app. */
-export function PracticeShop() {
+export function PracticeShop({ from }: { from?: Source }) {
   const task = useTask();
   const open = () =>
     task.run("Opening a shop on the test network", async () => {
       const address = (await newAccount()).publicKey();
       format.addPracticeShop(address);
-      location.hash = `#/pay?to=${address}`;
+      location.hash = payLink(format.readPerson(address)!, from);
     });
   return (
     <>
@@ -111,41 +128,48 @@ const EXPLAINED = {
   address: "Gets the dollars at once",
 };
 
-function AmountStep({ person, start }: { person: format.Person; start: string }) {
+function AmountStep({ person, start, from }: { person: format.Person; start: string; from: Source }) {
   const { balances, price, lending } = useAccount();
   const [text, setText] = useState(start);
   const [note, setNote] = useState("");
-  const [isKeeping, setIsKeeping] = useState(true);
+  const [source, setSource] = useState<Source>(from);
   const [open, setOpen] = useState<"" | "source" | "review">("");
   const [limits, setLimits] = useState<Limits>({ low: (price * STANDARD.low) / 100n, high: (price * STANDARD.high) / 100n });
 
   const amount = format.readDollars(text);
   const kept = amount && xlmToKeep(amount, limits.low, lending.lends);
-  const isTooMuch = isKeeping && kept !== null && kept > balances.xlm;
+  const sold = amount && xlmToGet(amount, price);
+  const needed = source === "keep" ? kept : source === "sell" ? sold : null;
+  const problem =
+    needed && needed > balances.xlm
+      ? `That needs ${format.xlm(needed)}, more than you have`
+      : source === "sell" && amount && amount > MOST_SWAP
+        ? `One sale can be up to ${format.dollars(MOST_SWAP)}`
+        : "";
 
-  const press = (key: string) =>
-    setText((old) => {
-      if (key === "back") return old.slice(0, -1);
-      const next = key === "." && !old ? "0." : old === "0" && key !== "." ? key : old + key;
-      return /^\d{1,6}(\.\d{0,2})?$/.test(next) ? next : old;
-    });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (open || event.metaKey || event.ctrlKey || event.target instanceof HTMLInputElement) return;
-      if (/^[\d.]$/.test(event.key)) press(event.key);
-      else if (event.key === "Backspace") press("back");
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [open]);
-
-  const source = isKeeping
-    ? {
-        of: "xlm" as const,
-        title: "Keep my XLM",
-        detail: kept && !isTooMuch ? `${format.xlm(kept)} set aside` : `You have ${format.xlm(balances.xlm)}`,
-      }
-    : { of: "dollars" as const, title: "Dollars", detail: `You have ${format.dollars(balances.dollars)}` };
+  const have = `You have ${format.xlm(balances.xlm)}`;
+  const sources: Record<Source, { of: "xlm" | "dollars"; title: string; detail: string; about: string }> = {
+    keep: {
+      of: "xlm",
+      title: "Keep my XLM",
+      detail: kept ? `${format.xlm(kept)} set aside` : have,
+      about: `Blend lends the dollars against it, at ${(lending.interest * 100).toFixed(0)}% a year today`,
+    },
+    sell: {
+      of: "xlm",
+      title: "Sell just enough XLM",
+      detail: sold ? `${format.xlm(sold)} sold` : have,
+      about: "Takes your profit or loss on that part, and leaves no loan",
+    },
+    dollars: {
+      of: "dollars",
+      title: "Dollars",
+      detail: `You have ${format.dollars(balances.dollars)}`,
+      about: balances.dollars ? `You have ${format.dollars(balances.dollars)}` : "The app gets you free test dollars",
+    },
+  };
+  // A sale pays out at once, so it can't wait for someone to collect.
+  const choices = (Object.keys(sources) as Source[]).filter((one) => one !== "sell" || person.kind === "address");
   return (
     <div className="paying">
       <TopBar
@@ -153,10 +177,7 @@ function AmountStep({ person, start }: { person: format.Person; start: string })
         title={<Line icon={<Avatar person={person} size={36} />} title={person.name} detail={person.detail} />}
       />
       <main>
-        <output className={text ? "sum" : "sum empty"} aria-label="Amount">
-          <sup>$</sup>
-          {text || "0"}
-        </output>
+        <Sum text={text} />
         <input
           className="note"
           value={note}
@@ -167,60 +188,42 @@ function AmountStep({ person, start }: { person: format.Person; start: string })
         />
         <button className="source" onClick={() => setOpen("source")}>
           <Line
-            icon={<Coin of={source.of} />}
-            title={source.title}
-            detail={isTooMuch ? `That needs ${format.xlm(kept!)}, more than you have` : source.detail}
+            icon={<Coin of={sources[source].of} />}
+            title={sources[source].title}
+            detail={problem || sources[source].detail}
             end={<CaretUpDown />}
           />
         </button>
-        <div className="keys">
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"].map((key) => (
-            <button key={key} onClick={() => press(key)}>
-              {key}
-            </button>
-          ))}
-          <button aria-label="Delete" onClick={() => press("back")}>
-            <Backspace weight="light" />
-          </button>
-        </div>
-        <button className="button" disabled={!amount || isTooMuch} onClick={() => setOpen("review")}>
+        <Keypad onChange={setText} isOff={open !== ""} />
+        <button className="button" disabled={!amount || problem !== ""} onClick={() => setOpen("review")}>
           Review
         </button>
       </main>
       {open === "source" && (
         <Sheet label="Pay with" onClose={() => setOpen("")}>
           <h2>Pay with</h2>
-          {[true, false].map((keeps) => (
+          {choices.map((one) => (
             <button
-              key={String(keeps)}
+              key={one}
               className="option"
-              aria-pressed={keeps === isKeeping}
+              aria-pressed={one === source}
               onClick={() => {
-                setIsKeeping(keeps);
+                setSource(one);
                 setOpen("");
               }}
             >
-              <Line
-                icon={<Coin of={keeps ? "xlm" : "dollars"} />}
-                title={keeps ? "Keep my XLM" : "Dollars"}
-                detail={
-                  keeps
-                    ? `Blend lends the dollars against it, at ${(lending.interest * 100).toFixed(0)}% a year today`
-                    : balances.dollars
-                      ? `You have ${format.dollars(balances.dollars)}`
-                      : "The app gets you free test dollars"
-                }
-              />
+              <Line icon={<Coin of={sources[one].of} />} title={sources[one].title} detail={sources[one].about} />
             </button>
           ))}
         </Sheet>
       )}
-      {open === "review" && amount && kept && (
+      {open === "review" && amount && (
         <Review
           person={person}
           amount={amount}
           note={note}
-          kept={isKeeping ? kept : null}
+          kept={source === "keep" ? kept : null}
+          sold={source === "sell" ? sold : null}
           limits={limits}
           onLimits={setLimits}
           onClose={() => setOpen("")}
@@ -242,6 +245,7 @@ function Review({
   amount,
   note,
   kept,
+  sold,
   limits,
   onLimits,
   onClose,
@@ -249,16 +253,18 @@ function Review({
   person: format.Person;
   amount: bigint;
   note: string;
-  /** XLM to set aside, or `null` to pay with dollars. */
+  /** XLM to set aside or to sell. Without either, this pays with dollars. */
   kept: bigint | null;
+  sold: bigint | null;
   limits: Limits;
   onLimits: (limits: Limits) => void;
   onClose: () => void;
 }) {
   const account = useAccount();
   const { price, lending } = account;
-  const trial = useTask();
-  const paying = useTask();
+  const { cost } = usePosition();
+  const trial = useTask(sold !== null);
+  const paying = useTask(sold !== null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [wait, setWait] = useState<Wait>("30 days");
   const [isEditing, setIsEditing] = useState(false);
@@ -273,6 +279,11 @@ function Review({
     trial.run("Checking with the network", async () => {
       await Promise.resolve();
       if (isStale) return;
+      if (sold !== null) {
+        const sale = await withFullMarket(() => prepareSale(account.key, person.value, amount, sold));
+        if (!isStale) setPrepared(sale);
+        return;
+      }
       if (kept === null) await topUp(account, amount);
       const expires = BigInt(Math.floor(Date.now() / 1000) + WAITS[wait]);
       const next =
@@ -287,7 +298,7 @@ function Review({
       if (!isStale) setPrepared(next);
     });
     return () => void (isStale = true);
-  }, [isEditing, wait]);
+  }, [isEditing, wait, sold]);
 
   const submit = () =>
     paying.run("Paying", async () => {
@@ -304,6 +315,7 @@ function Review({
         },
         hash,
       );
+      if (sold !== null) rememberSale(sold, amount, hash);
       await account.refresh().catch(() => {});
       location.hash = `#/paid/${id ?? hash}`;
     });
@@ -343,6 +355,16 @@ function Review({
             <span>{back(limits.low)}</span>
             <span>{back(limits.high)}</span>
           </div>
+        </div>
+      )}
+      {sold !== null && (
+        <div className="panel">
+          <Line
+            icon={<Coin of="xlm" size={34} />}
+            title={`${format.xlm(sold)} sold`}
+            detail={`At ${format.rate(price)}, less 0.3% for the market`}
+            end={<Amount value={<Gain value={profitOn(sold, amount, cost)} />} detail="taken" />}
+          />
         </div>
       )}
       <dl>

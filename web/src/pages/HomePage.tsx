@@ -1,8 +1,10 @@
-import { Bell, MagnifyingGlass, PaperPlaneTilt, QrCode, TrayArrowDown } from "@phosphor-icons/react";
-import { useAccount } from "../account";
+import { Bell, CaretRight, MagnifyingGlass, PaperPlaneTilt, QrCode, TrayArrowDown } from "@phosphor-icons/react";
+import { useAccount, usePosition } from "../account";
 import * as format from "../lib/format";
-import { isOpen, readHistory, useHistory } from "../lib/history";
+import { readHistory, useHistory } from "../lib/history";
+import { ONE } from "../lib/chain";
 import { mostDollars } from "../lib/terms";
+import { profitOn } from "../lib/trades";
 import { Amount, Avatar, Coin, Line } from "../parts/bits";
 import { EntryLine } from "../parts/EntryLine";
 import { Lines, Wordmark } from "../parts/Mark";
@@ -24,11 +26,9 @@ export function HomePage() {
   const history = useHistory();
   const people = recentPeople().slice(0, 5);
   const most = format.dollars(mostDollars(balances.xlm, (price * STANDARD.low) / 100n, lending.lends)).split(".");
-  const kept = history.filter(isOpen).flatMap((entry) => {
-    const loan = payments[entry.id]?.loan;
-    return loan ? [{ entry, loan }] : [];
-  });
-  const first = kept[0];
+  const { held, cost, loans } = usePosition();
+  const profit = profitOn(held, (held * price) / ONE, cost);
+  const first = loans[0];
   return (
     <>
       <div className="hero">
@@ -48,7 +48,10 @@ export function HomePage() {
             {most[0]}
             <span>.{most[1]}</span>
           </strong>
-          <em>{format.xlm(balances.xlm, 2)} stays yours</em>
+          <a href="#/trade">
+            {format.xlm(held)} stays yours, {profit < 0n ? "down" : "up"} {format.dollars(profit < 0n ? -profit : profit)}
+            <CaretRight />
+          </a>
         </p>
         <nav aria-label="Actions">
           <a className="main" href="#/pay">
@@ -96,7 +99,9 @@ export function HomePage() {
               icon={<Coin of="xlm" />}
               title={`${format.xlm(first.loan.xlm)} kept`}
               detail={`For ${format.dollars(BigInt(first.entry.amount))} to ${format.readPerson(first.entry.person)?.name}`}
-              end={<Amount value={format.worth(first.loan.xlm, price)} detail={kept.length > 1 && `1 of ${kept.length}`} />}
+              end={
+                <Amount value={format.worth(first.loan.xlm, price)} detail={loans.length > 1 && `1 of ${loans.length}`} />
+              }
             />
             <PriceRange limits={first.loan.limits} price={price} />
           </a>
@@ -117,5 +122,5 @@ export function HomePage() {
   );
 }
 
-export const payLink = (person: format.Person) =>
-  `#/pay?to=${encodeURIComponent(person.kind === "handle" ? person.name : person.value)}`;
+export const payLink = (person: format.Person, from?: string) =>
+  `#/pay?to=${encodeURIComponent(person.kind === "handle" ? person.name : person.value)}${from ? `&from=${from}` : ""}`;

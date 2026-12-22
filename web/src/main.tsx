@@ -1,5 +1,5 @@
 import "@fontsource-variable/figtree";
-import { ClockCounterClockwise, House, LockKey, Scan, User, type Icon } from "@phosphor-icons/react";
+import { ChartLineUp, ClockCounterClockwise, House, Scan, User, type Icon } from "@phosphor-icons/react";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AccountProvider } from "./account";
@@ -8,12 +8,14 @@ import { ActivityPage } from "./pages/ActivityPage";
 import { CollectPage, CollectStart } from "./pages/CollectPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { HomePage } from "./pages/HomePage";
-import { KeptPage } from "./pages/KeptPage";
 import { PaidPage } from "./pages/PaidPage";
 import { PaymentPage } from "./pages/PaymentPage";
 import { PayPage } from "./pages/PayPage";
 import { ReceivePage } from "./pages/ReceivePage";
 import { ScanPage } from "./pages/ScanPage";
+import { SwapPage } from "./pages/SwapPage";
+import { TradedPage } from "./pages/TradedPage";
+import { TradePage } from "./pages/TradePage";
 import { Practice } from "./parts/Practice";
 import { Lines, Wordmark } from "./parts/Mark";
 import "./style.css";
@@ -32,7 +34,7 @@ function useRoute() {
 
 const TABS: [string, string, Icon][] = [
   ["", "Home", House],
-  ["kept", "Kept", LockKey],
+  ["trade", "Trade", ChartLineUp],
   ["scan", "Scan", Scan],
   ["history", "History", ClockCounterClockwise],
   ["account", "Account", User],
@@ -52,8 +54,10 @@ function Page({ page, id, query }: ReturnType<typeof useRoute>) {
       return <ReceivePage />;
     case "scan":
       return <ScanPage />;
-    case "kept":
-      return <KeptPage />;
+    case "trade":
+      return id ? <SwapPage key={id} isBuy={id === "buy"} /> : <TradePage />;
+    case "traded":
+      return <TradedPage hash={id} />;
     case "history":
       return <HistoryPage />;
     case "activity":
@@ -68,7 +72,7 @@ function Page({ page, id, query }: ReturnType<typeof useRoute>) {
 function App() {
   const route = useRoute();
   const screen = useRef<HTMLDivElement>(null);
-  const isTab = route.page !== "scan" && TABS.some(([page]) => page === route.page);
+  const isTab = route.page !== "scan" && !route.id && TABS.some(([page]) => page === route.page);
   useEffect(() => void screen.current?.scrollTo(0, 0), [route.page, route.id]);
   return (
     <>
@@ -76,9 +80,9 @@ function App() {
         <Lines x={300} y={200} />
         <Wordmark size={54} />
         <p>
-          Pay any email, @handle on X or Stellar address.
+          Trade XLM, and pay from your position.
           <br />
-          Keep the XLM you pay with.
+          Any email, @handle on X or Stellar address will do.
         </p>
         <Practice />
         <small>This is Stellar's test network. Nothing here has any value.</small>

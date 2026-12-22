@@ -1,7 +1,7 @@
 // Gets the test network ready for people who try the app. `npm run ready`
 //
 // The network keeps contracts for a week unless someone pays for longer, and a new borrower at Blend
-// costs more to store than all the rest of a payment. So this fills the practice dollars, opens and
+// costs more to store than all the rest of a payment. So this fills the practice market, opens and
 // pays off some payments, which leaves their contracts free to be used again, and then pays for
 // everything to be kept until `UNTIL`. The code itself costs more: see `scripts/keep-code.sh`.
 
@@ -18,7 +18,8 @@ import { Provider } from "./provider";
 const { ONE, server } = chain;
 const UNTIL = new Date(process.env.UNTIL ?? "2027-02-10");
 const CONTRACTS = Number(process.env.CONTRACTS ?? 10);
-const DOLLARS = BigInt(process.env.DOLLARS ?? 700);
+/** What the practice market should have at least. */
+const FILL = { dollars: BigInt(process.env.DOLLARS ?? 6_000) * ONE, xlm: BigInt(process.env.XLM ?? 60_000) * ONE };
 /** What one transaction may spend here, a little under what the network allows. */
 const MOST = 400n * ONE;
 const LEDGER_SECONDS = 5;
@@ -40,11 +41,21 @@ server.simulateTransaction = async (...args) => {
 };
 const xlm = (amount: bigint) => `${(Number(amount) / 1e7).toFixed(1)} XLM`;
 
-test("fills the practice dollars", async () => {
-  const giver = Keypair.random();
-  await server.fundAddress(giver.publicKey());
-  await chain.borrowFor(chain.addresses.bank, DOLLARS * ONE, 9_400n * ONE, giver);
-  console.log(`practice dollars: ${Number((await chain.readBalances(chain.addresses.bank)).dollars) / 1e7}`);
+test("fills the practice market", async () => {
+  const { market } = chain.addresses;
+  for (;;) {
+    const { xlm, dollars } = await chain.readBalances(market);
+    console.log(`the practice market has ${Number(xlm) / 1e7} XLM and ${Number(dollars) / 1e7} dollars`);
+    if (xlm >= FILL.xlm && dollars >= FILL.dollars) break;
+    const giver = Keypair.random();
+    await server.fundAddress(giver.publicKey());
+    if (dollars < FILL.dollars) await chain.borrowFor(market, 600n * ONE, 9_400n * ONE, giver);
+    else await chain.giveXlm(market, 9_900n * ONE, giver);
+  }
+  // One trade, so that everything it touches is among what gets kept.
+  const trader = await newAccount();
+  await giveDollars(trader.publicKey(), ONE);
+  await chain.buyXlm(trader, ONE, 0n);
 });
 
 test("leaves contracts that can be used again", async () => {

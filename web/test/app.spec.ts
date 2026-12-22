@@ -35,7 +35,48 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await expect(page.getByText("You can pay up to")).toBeVisible();
     await picture("home-new");
 
-    // A shop, from XLM that is kept.
+    // Buying and selling.
+    const swap = async (verb: "Buy" | "Sell", keys: string) => {
+      await page.getByRole("link", { name: verb, exact: true }).click();
+      const gift = page.getByRole("button", { name: /500 of test dollars/ });
+      if (verb === "Buy" && (await gift.isVisible())) {
+        await picture("buy-empty");
+        await gift.click();
+        await expect(page.getByRole("button", { name: "Max" })).toBeVisible();
+      }
+      for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
+      await picture(verb.toLowerCase());
+      await page.getByRole("button", { name: `Slide to ${verb.toLowerCase()}` }).press("Enter");
+      await expect(page.getByRole("heading", { name: verb === "Buy" ? /^Bought for/ : /^For / })).toBeVisible();
+      await picture(`${verb.toLowerCase()}-done`);
+      await page.getByRole("link", { name: "Done" }).click();
+    };
+    const slider = page.getByRole("slider", { name: "Practice price of XLM" });
+    const move = async (percent: number) => {
+      await slider.fill(String(percent + 1));
+      await slider.press("ArrowLeft");
+      await expect(page.getByText(/Moving XLM/)).toBeHidden();
+    };
+    await page.goto("/#/trade");
+    await expect(page.getByText("since yesterday")).toBeVisible();
+    await picture("trade-new");
+    await swap("Buy", "100");
+    await move(112);
+    await picture("trade-up");
+    await swap("Sell", "60");
+    await expect(page.getByText("Profit already taken")).toBeVisible();
+    await page.getByRole("button", { name: /Back to the real price/ }).click();
+    await expect(page.getByText(/Moving XLM/)).toBeHidden();
+
+    // A shop, from XLM that is sold, and another one from XLM that is kept.
+    await page.goto("/#/pay");
+    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await page.getByRole("button", { name: /Keep my XLM/ }).click();
+    await picture("source-shop");
+    await page.getByRole("button", { name: /^Sell just enough/ }).click();
+    await pay("15");
+    await expect(page.getByText("on what it cost you")).toBeVisible();
+    await page.goto("/#/");
     await page.getByRole("link", { name: "Pay", exact: true }).click();
     await picture("who");
     await page.getByRole("button", { name: /A practice shop/ }).click();
@@ -46,10 +87,8 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await picture("payment");
 
     // XLM falls past the low price, so just enough of it is sold.
-    if (size === "phone") await page.goto("/#/account");
-    const slider = page.getByRole("slider", { name: "Practice price of XLM" });
-    await slider.fill("73");
-    await slider.press("ArrowLeft");
+    if (size === "phone") await page.goto("/#/trade");
+    await move(72);
     await expect(page.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
     await picture("sold");
     await page.getByRole("button", { name: /Back to the real price/ }).click();
@@ -69,13 +108,15 @@ for (const [size, viewport] of Object.entries(sizes)) {
 
     await page.goto("/#/");
     await picture("home");
-    await page.goto("/#/kept");
-    await picture("kept");
+    await page.goto("/#/trade");
+    await picture("trade");
     await page.goto("/#/history");
     await expect(page.getByText("Meera", { exact: true })).toBeVisible();
     await picture("history");
     await page.getByRole("button", { name: "Waiting", exact: true }).click();
     await expect(page.getByText("Practice shop", { exact: true })).toBeHidden();
+    await page.getByRole("button", { name: "Trades", exact: true }).click();
+    await picture("trades");
     await page.goto("/#/activity");
     await picture("activity");
     await page.goto("/#/receive");
