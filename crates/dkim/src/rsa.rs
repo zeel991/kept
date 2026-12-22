@@ -11,10 +11,8 @@ const LIMBS: usize = KEY_BYTES / 4;
 type Number = [u32; LIMBS];
 
 /// The DER header that says "a SHA-256 digest follows".
-const SHA256_PREFIX: [u8; 19] = [
-    0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05,
-    0x00, 0x04, 0x20,
-];
+const SHA256_PREFIX: [u8; 19] =
+    [0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20];
 
 /// Whether `signature` is the key holder's signature of `digest`.
 pub fn verify(modulus: &[u8; KEY_BYTES], signature: &[u8; KEY_BYTES], digest: &[u8; 32]) -> bool {
@@ -90,13 +88,9 @@ fn montgomery_multiply(a: &Number, b: &Number, n: &Number, n_inverse: u32) -> Nu
         let reduced = (low as u32 as u64).wrapping_add(m.wrapping_mul(n[0] as u64));
         let (mut carry_a, mut carry_n) = (low >> 32, reduced >> 32);
         for j in 1..LIMBS {
-            let sum = (t[j] as u64)
-                .wrapping_add(limb.wrapping_mul(b[j] as u64))
-                .wrapping_add(carry_a);
+            let sum = (t[j] as u64).wrapping_add(limb.wrapping_mul(b[j] as u64)).wrapping_add(carry_a);
             carry_a = sum >> 32;
-            let sum = (sum as u32 as u64)
-                .wrapping_add(m.wrapping_mul(n[j] as u64))
-                .wrapping_add(carry_n);
+            let sum = (sum as u32 as u64).wrapping_add(m.wrapping_mul(n[j] as u64)).wrapping_add(carry_n);
             carry_n = sum >> 32;
             t[j - 1] = sum as u32;
         }
@@ -140,7 +134,12 @@ fn from_be_bytes(bytes: &[u8; KEY_BYTES]) -> Number {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ::rsa::{pkcs1v15::SigningKey, signature::{SignatureEncoding, Signer}, traits::PublicKeyParts, RsaPrivateKey};
+    use ::rsa::{
+        pkcs1v15::SigningKey,
+        signature::{SignatureEncoding, Signer},
+        traits::PublicKeyParts,
+        RsaPrivateKey,
+    };
     use sha2::{Digest, Sha256};
 
     fn signed(message: &[u8]) -> ([u8; 256], [u8; 256], [u8; 32]) {

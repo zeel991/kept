@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/dkim"]
+members = ["contracts/*", "crates/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,7 +10,9 @@ publish = false
 
 [workspace.dependencies]
 soroban-sdk = "30.0.0"
-dkim = { path = "contracts/dkim" }
+dkim = { path = "crates/dkim" }
+shared = { path = "crates/shared" }
+testkit = { path = "crates/testkit" }
 
 [profile.release]
 opt-level = 3
@@ -21,3 +23,7 @@ debug-assertions = false
 panic = "abort"
 codegen-units = 1
 lto = true
+
+# Making RSA keys in tests is slow without this.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3

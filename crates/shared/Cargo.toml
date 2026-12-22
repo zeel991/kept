@@ -1,0 +1,11 @@
+[package]
+name = "shared"
+description = "The types and interfaces that the contracts share."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+soroban-sdk = { workspace = true }
+

@@ -1,0 +1,21 @@
+[package]
+name = "payment"
+description = "One payment: the money, the XLM kept behind it, and the rules for both."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+shared = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+testkit = { workspace = true }
+mail = { path = "../mail" }
+practice-price = { path = "../practice-price" }

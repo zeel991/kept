@@ -103,7 +103,13 @@ mod tests {
 
     #[test]
     fn reads_the_two_usual_shapes() {
-        for value in ["ana@example.com", "<ana@example.com>", "Ana <ana@example.com>", "\"Ana (work), Lda.\" <Ana@Example.com>", "=?UTF-8?Q?Jos=C3=A9?= <ana@example.com>"] {
+        for value in [
+            "ana@example.com",
+            "<ana@example.com>",
+            "Ana <ana@example.com>",
+            "\"Ana (work), Lda.\" <Ana@Example.com>",
+            "=?UTF-8?Q?Jos=C3=A9?= <ana@example.com>",
+        ] {
             assert_eq!(read(value).as_deref(), Ok("ana@example.com"), "{value}");
         }
         assert_eq!(Mailbox::parse(b"a@mail.example.com").unwrap().domain(), b"mail.example.com");

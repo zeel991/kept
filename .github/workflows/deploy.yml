@@ -1,0 +1,36 @@
+name: deploy to testnet
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/deploy.yml", "scripts/deploy.sh"]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Stellar CLI
+        run: |
+          curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
+      - name: Build
+        run: stellar contract build && ls -l target/wasm32v1-none/release/*.wasm
+      - name: Prices
+        if: always()
+        run: |
+          stellar keys generate probe --fund --network testnet
+          q() { stellar contract invoke --source probe --network testnet --send=no "$@"; }
+          date +%s
+          q --id CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63 -- lastprice --asset '{"Other":"XLM"}'
+          q --id CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63 -- decimals
+          q --id CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI -- lastprice --asset '{"Stellar":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"}'
+          q --id CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI -- lastprice --asset '{"Stellar":"CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"}'
+          q --id CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI -- decimals
+      - name: Test inbox
+        if: always()
+        run: |
+          curl -sS -i -H 'Origin: https://example.github.io' -H 'Content-Type: application/json' https://api.maildrop.cc/graphql -d '{"query":"query { inbox(mailbox:\"kept-probe-1\") { id headerfrom subject date } }"}'
+          curl -sS -i -X OPTIONS -H 'Origin: https://example.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type' https://api.maildrop.cc/graphql
+      - name: Deploy
+        run: bash scripts/deploy.sh

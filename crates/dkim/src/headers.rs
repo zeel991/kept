@@ -29,11 +29,7 @@ pub struct Tags<'a> {
 
 impl<'a> Headers<'a> {
     pub fn parse(signed: &'a [u8]) -> Result<Self, Error> {
-        let start = signed
-            .windows(2)
-            .rposition(|pair| pair == b"\r\n")
-            .map(|at| at + 2)
-            .ok_or(Error::Malformed)?;
+        let start = signed.windows(2).rposition(|pair| pair == b"\r\n").map(|at| at + 2).ok_or(Error::Malformed)?;
         let (lines, last) = signed.split_at(start);
         let (name, value) = split_header(last)?;
         if name != SIGNATURE {
@@ -117,8 +113,7 @@ fn split_lines(lines: &[u8]) -> impl Iterator<Item = &[u8]> {
 fn split_header(line: &[u8]) -> Result<(&[u8], &[u8]), Error> {
     let at = line.iter().position(|&byte| byte == b':').ok_or(Error::Malformed)?;
     let (name, value) = (&line[..at], &line[at + 1..]);
-    let is_name = !name.is_empty()
-        && name.iter().all(|byte| byte.is_ascii_graphic() && !byte.is_ascii_uppercase());
+    let is_name = !name.is_empty() && name.iter().all(|byte| byte.is_ascii_graphic() && !byte.is_ascii_uppercase());
     let is_single_line = !value.iter().any(|&byte| byte == b'\r' || byte == b'\n');
     if is_name && is_single_line {
         Ok((name, value))
@@ -187,7 +182,9 @@ mod tests {
         format!("{lines}dkim-signature:{tags}").into_bytes()
     }
     fn usual() -> String {
-        format!("v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20251104; t=1797940000; h=from:subject; bh={BH}; b=")
+        format!(
+            "v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20251104; t=1797940000; h=from:subject; bh={BH}; b="
+        )
     }
 
     #[test]
@@ -229,7 +226,9 @@ mod tests {
 
     #[test]
     fn refuses_lines_that_were_not_joined() {
-        for lines in ["", "from:a@x.com", "from:a\rb\r\n", "from:a\nto:b\r\n", "From:a\r\n", ":a\r\n", "from\r\n", " x:y\r\n"] {
+        for lines in
+            ["", "from:a@x.com", "from:a\rb\r\n", "from:a\nto:b\r\n", "From:a\r\n", ":a\r\n", "from\r\n", " x:y\r\n"]
+        {
             assert!(Headers::parse(&signed(lines, &usual())).is_err(), "{lines:?}");
         }
         assert!(Headers::parse(b"from:a@x.com\r\n").is_err());
