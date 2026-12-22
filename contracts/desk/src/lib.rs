@@ -65,10 +65,10 @@ impl Desk {
         let mut seed = payer.clone().to_xdr(&env);
         seed.append(salt.as_ref());
         let terms = Terms { payer: payer.clone(), recipient, amount, expires };
-        let payment = env
-            .deployer()
-            .with_current_contract(env.crypto().sha256(&seed))
-            .deploy_contract(ContractExecutable::Wasm(code), (Self::setup(env.clone()), terms, keep));
+        let payment = env.deployer().with_current_contract(env.crypto().sha256(&seed)).deploy_contract(
+            ContractExecutable::Wasm(code),
+            (env.current_contract_address(), Self::setup(env.clone()), terms, keep),
+        );
         Opened { payer, payment: payment.clone(), amount }.publish(&env);
         payment
     }

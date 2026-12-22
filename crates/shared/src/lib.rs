@@ -142,6 +142,12 @@ pub trait Mail {
     fn read_x(env: Env, mail: SignedMail, ending: Ending) -> Notice;
 }
 
+/// Where a payment finds its setup.
+#[contractclient(name = "DeskClient")]
+pub trait Desk {
+    fn setup(env: Env) -> Setup;
+}
+
 /// SEP-40's name for an asset.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]

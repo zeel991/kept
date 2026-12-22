@@ -13,7 +13,7 @@ mod claim;
 mod loan;
 
 use loan::Loan;
-use shared::{Ending, Keep, Limits, Recipient, Setup, SignedMail, Terms, ONE};
+use shared::{DeskClient, Ending, Keep, Limits, Recipient, Setup, SignedMail, Terms, ONE};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient, Address,
     Env,
@@ -24,7 +24,7 @@ const REWARD: i128 = 5;
 
 #[contracttype]
 enum Key {
-    Setup,
+    Desk,
     Terms,
     Opened,
     Limits,
@@ -109,7 +109,10 @@ pub struct Payment;
 #[contractimpl]
 impl Payment {
     /// Takes the payer's money or opens their loan, and pays. The desk calls this.
-    pub fn __constructor(env: Env, setup: Setup, terms: Terms, keep: Option<Keep>) {
+    ///
+    /// A payment keeps the address of its desk and asks it for the setup, which can't change. Its
+    /// own copy would double what the payment costs to store.
+    pub fn __constructor(env: Env, desk: Address, setup: Setup, terms: Terms, keep: Option<Keep>) {
         let is_waiting = !matches!(terms.recipient, Recipient::Address(_));
         require(&env, terms.amount > 0, Error::Amount);
         require(&env, !is_waiting || terms.expires > env.ledger().timestamp(), Error::Expiry);
@@ -127,7 +130,7 @@ impl Payment {
             TokenClient::new(&env, &setup.dollars).transfer(&terms.payer, &to, &terms.amount);
         }
         let storage = env.storage().instance();
-        storage.set(&Key::Setup, &setup);
+        storage.set(&Key::Desk, &desk);
         storage.set(&Key::Terms, &terms);
         storage.set(&Key::Opened, &env.ledger().timestamp());
         storage.set(&Key::Waiting, &is_waiting);
@@ -215,7 +218,7 @@ impl Payment {
     }
 
     pub fn terms(env: Env) -> Terms {
-        agreed(&env).1
+        env.storage().instance().get(&Key::Terms).unwrap()
     }
 
     /// Whether the dollars are still here for the recipient.
@@ -239,7 +242,8 @@ impl Payment {
 
 fn agreed(env: &Env) -> (Setup, Terms) {
     let storage = env.storage().instance();
-    (storage.get(&Key::Setup).unwrap(), storage.get(&Key::Terms).unwrap())
+    let desk = DeskClient::new(env, &storage.get(&Key::Desk).unwrap());
+    (desk.setup(), storage.get(&Key::Terms).unwrap())
 }
 
 fn the_loan(env: &Env, setup: &Setup) -> Loan {

@@ -2,7 +2,7 @@ extern crate std;
 
 use crate::{Error, Payment, PaymentClient};
 use shared::{Asset, Ending, Handle, Inbox, Keep, Limits, PriceOf, Recipient, Setup, SignedMail, Terms, ONE};
-use soroban_sdk::{vec, Address, Env};
+use soroban_sdk::{vec, Address, BytesN, Env};
 use std::{format, string::String, sync::LazyLock};
 use testkit::{ending, fingerprint, Market, Provider, NOW};
 
@@ -16,6 +16,7 @@ static X: LazyLock<Provider> = LazyLock::new(|| Provider::new("x.com", 2));
 struct Scene<'a> {
     market: Market<'a>,
     setup: Setup,
+    desk: Address,
     payer: Address,
     shop: Address,
     helper: Address,
@@ -37,7 +38,9 @@ impl Scene<'_> {
             mail: env.register(mail::Mail, ()),
         };
         let (payer, shop, helper) = (market.person(1_000, 100), market.person(0, 0), market.person(0, 1_000));
-        Self { market, setup, payer, shop, helper }
+        // This desk only answers for the setup. The desk's own tests open payments through it.
+        let desk = env.register(desk::Desk, (&setup, BytesN::from_array(&env, &[0; 32])));
+        Self { market, setup, desk, payer, shop, helper }
     }
 
     fn env(&self) -> &Env {
@@ -49,7 +52,7 @@ impl Scene<'_> {
         // On the network, the payer signs for the desk's call and what follows from it. Here there
         // is no desk, so the token transfers inside have nothing to follow from.
         self.env().mock_all_auths_allowing_non_root_auth();
-        let payment = self.env().register(Payment, (&self.setup, terms, keep));
+        let payment = self.env().register(Payment, (&self.desk, &self.setup, terms, keep));
         self.env().mock_all_auths();
         PaymentClient::new(self.env(), &payment)
     }
