@@ -9,7 +9,7 @@ import { claimAddress, findClaim } from "../src/lib/inbox";
 import { giveDollars, newAccount } from "../src/lib/practice";
 import { contract, Networks } from "@stellar/stellar-sdk";
 import addresses from "../../deployments/testnet.json";
-import { findKey, findKeys, keyId, PROVIDERS } from "../src/mail/keys";
+import { findKeys, keyId, PROVIDERS } from "../src/mail/keys";
 import { readMessage } from "../src/mail/message";
 
 const { STEP, OWNER = "", DOMAIN = "", PAYMENT = "" } = process.env;
@@ -17,12 +17,8 @@ const AMOUNT = 10n * chain.ONE;
 
 test.runIf(STEP === "open")("opens a payment to a real inbox", async () => {
   expect(OWNER).toMatch(/^[0-9a-f]{64}$/);
-  const found = [];
-  for (const selector of ["20260707", "20251104"]) {
-    const key = await findKey(DOMAIN, selector).catch(() => null);
-    console.log(`key ${selector}: ${key ? "found" : "none"}`);
-    if (key) found.push(key.id);
-  }
+  const found = (await findKeys(DOMAIN)).map((key) => key.id);
+  console.log(`${found.length} keys`);
   expect(found.length).toBeGreaterThan(0);
   const [payer, to] = await Promise.all([newAccount(), newAccount()]);
   await giveDollars(payer.publicKey(), 20n * chain.ONE);
