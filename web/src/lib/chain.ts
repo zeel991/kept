@@ -1,6 +1,6 @@
 // Everything that this app asks of the contracts, or tells them.
 
-import { contract, Keypair, Networks, rpc } from "@stellar/stellar-sdk";
+import { contract, Keypair, Networks, rpc, SorobanDataBuilder } from "@stellar/stellar-sdk";
 import addresses from "../../../deployments/testnet.json";
 
 export { addresses };
@@ -125,8 +125,21 @@ export interface Sent {
   hash: string;
 }
 
+/** The trial run may read fewer bytes or take fewer steps than the real one, a few seconds later. */
+function addRoom({ simulationData }: contract.AssembledTransaction<unknown>) {
+  const data = simulationData.transactionData;
+  const { instructions, diskReadBytes, writeBytes } = data.resources;
+  const more = (used: number) => Math.ceil(used * 1.15) + 1000;
+  const roomy = new SorobanDataBuilder(data)
+    .setResources(more(instructions), more(diskReadBytes), more(writeBytes))
+    .setResourceFee((BigInt(data.resourceFee) * 6n) / 5n);
+  Object.assign(data, roomy.build());
+}
+
 async function send(call: Call<unknown>): Promise<Sent> {
-  const sent = await (await call).signAndSend();
+  const ready = await call;
+  addRoom(ready);
+  const sent = await ready.signAndSend();
   const hash = sent.sendTransactionResponse!.hash;
   const done = sent.getTransactionResponse;
   if (done?.status !== "SUCCESS") {
