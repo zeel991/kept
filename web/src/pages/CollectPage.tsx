@@ -137,7 +137,8 @@ export function CollectPage({ id }: { id: string }) {
         <div className="gift">
           <h1>{format.dollars(view.terms.amount)}</h1>
           <p>
-            is waiting for your {isForHandle ? "handle on X" : "email address"} until {format.date(view.terms.expires)}
+            is waiting for your {isForHandle ? "handle on X" : "email address"} until {format.date(view.terms.expires)}.
+            These are practice dollars, worth nothing.
           </p>
         </div>
         <button className="panel" onClick={() => setIsChoosing(true)}>
