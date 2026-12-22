@@ -5,6 +5,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   addresses,
+  openFeePayer,
   readBalances,
   readLendingTerms,
   readPayment,
@@ -78,6 +79,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => setState(await readAll()), []);
 
   useEffect(() => {
+    openFeePayer().catch(() => {}); // Opens again when it is needed.
     refresh().catch((error) => {
       opening = undefined;
       setProblem(explain(error));
@@ -112,14 +114,15 @@ export interface Position {
   /** All of this person's XLM, and the part of it that stands behind payments. */
   held: bigint;
   kept: bigint;
-  /** What one XLM cost, on average. */
+  /** What one XLM cost on average, and what the live price was then. */
   cost: bigint;
+  fair: bigint;
   loans: { entry: Entry; loan: Loan }[];
 }
 
 export function usePosition(): Position {
   const { balances, payments } = useAccount();
-  const { cost } = useTrades();
+  const { cost, fair } = useTrades();
   const loans = useHistory()
     .filter(isOpen)
     .flatMap((entry) => {
@@ -127,7 +130,7 @@ export function usePosition(): Position {
       return loan ? [{ entry, loan }] : [];
     });
   const kept = loans.reduce((sum, { loan }) => sum + loan.xlm, 0n);
-  return { held: balances.xlm + kept, kept, cost: BigInt(cost!), loans };
+  return { held: balances.xlm + kept, kept, cost: BigInt(cost!), fair: BigInt(fair!), loans };
 }
 
 /** Makes sure that the account has `amount` dollars. Test dollars are free. */

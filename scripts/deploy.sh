@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 POOL=CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF      # Blend, TestnetV2
 DOLLARS=CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU   # Blend's test USDC
 XLM=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
+SOROSWAP=CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD  # its router, from soroswap/core
 REFLECTOR=CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63 # prices from exchanges
 
 export STELLAR_NETWORK=testnet
@@ -21,12 +22,13 @@ deploy() {
 
 MAIL=$(deploy mail)
 FEED=$(deploy practice_price -- --feed "$REFLECTOR" --asset '{"Other":"XLM"}')
+SELLER=$(deploy seller -- --router "$SOROSWAP" --xlm "$XLM" --dollars "$DOLLARS")
 MARKET=$(deploy practice_market -- --dollars "$DOLLARS" --xlm "$XLM" --feed "$FEED")
 PAYMENT_CODE=$(code payment)
 DESK=$(deploy desk -- --payment "$PAYMENT_CODE" --setup "{
   \"pool\": \"$POOL\", \"dollars\": \"$DOLLARS\", \"xlm\": \"$XLM\",
   \"feed\": \"$FEED\", \"price_of\": \"Payer\", \"mail\": \"$MAIL\" }")
 
-jq -n --arg desk "$DESK" --arg mail "$MAIL" --arg feed "$FEED" --arg market "$MARKET" --arg paymentCode "$PAYMENT_CODE" \
+jq -n --arg desk "$DESK" --arg mail "$MAIL" --arg feed "$FEED" --arg soroswap "$SOROSWAP" --arg seller "$SELLER" --arg market "$MARKET" --arg paymentCode "$PAYMENT_CODE" \
   --arg pool "$POOL" --arg dollars "$DOLLARS" --arg xlm "$XLM" --arg reflector "$REFLECTOR" \
-  '{$desk, $mail, $feed, $market, $paymentCode, $pool, $dollars, $xlm, $reflector}'
+  '{$desk, $mail, $feed, $soroswap, $seller, $market, $paymentCode, $pool, $dollars, $xlm, $reflector}'

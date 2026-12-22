@@ -17,9 +17,12 @@ const PAYMENT_ERRORS: Record<number, string> = {
   15: "This payment is over.",
 };
 
+const MOVED = "The price moved while you were deciding. Look at the new one and try again.";
 const MARKET_ERRORS: Record<number, string> = {
-  1: "One swap can move up to $1,000.",
-  2: "The price moved while you were deciding. Look at the new one and try again.",
+  1: "One trade can be up to $500.",
+  2: MOVED,
+  507: MOVED,
+  508: MOVED,
   3: "There is no recent XLM price. Try again in a few minutes.",
   4: "The practice market has run out. Try a smaller amount.",
 };
@@ -27,7 +30,7 @@ const MARKET_ERRORS: Record<number, string> = {
 /** Whether the practice market had too little of what someone wanted. */
 export const isRunOut = (error: unknown) => String(error instanceof Error ? error.message : error).includes("Contract, #4)");
 
-/** `ofMarket` is for the calls that go to the practice market, whose error numbers overlap with the payment's. */
+/** `ofMarket` is for trades, whose error numbers overlap with the payment's. */
 export function explain(error: unknown, ofMarket = false): string {
   const text = error instanceof Error ? error.message : JSON.stringify(error);
   console.error(error);

@@ -2,9 +2,9 @@ import { CaretUpDown, MagnifyingGlass, Scan, SlidersHorizontal, Storefront } fro
 import { useEffect, useState } from "react";
 import { topUp, useAccount, usePosition } from "../account";
 import {
+  atMost,
   MOST_SWAP,
   preparePayment,
-  prepareSale,
   prepareTransfer,
   type Limits,
   type Prepared,
@@ -13,8 +13,9 @@ import {
 import { toEmail, toHandle } from "../lib/claim";
 import * as format from "../lib/format";
 import { remember } from "../lib/history";
-import { newAccount, withFullMarket } from "../lib/practice";
-import { xlmToGet, xlmToKeep, xlmToSell } from "../lib/terms";
+import { paySelling, type Quote } from "../lib/market";
+import { newAccount } from "../lib/practice";
+import { SPARE, xlmToKeep, xlmToSell } from "../lib/terms";
 import { profitOn, rememberSale } from "../lib/trades";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
 import { Keypad, Sum } from "../parts/Keypad";
@@ -22,6 +23,7 @@ import { PriceRange, PriceSliders } from "../parts/PriceRange";
 import { Sheet } from "../parts/Sheet";
 import { Slide } from "../parts/Slide";
 import { Gain } from "../parts/TradeLine";
+import { useQuote } from "../parts/useQuote";
 import { useTask } from "../parts/useTask";
 import { payLink, recentPeople } from "./HomePage";
 
@@ -138,8 +140,8 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
 
   const amount = format.readDollars(text);
   const kept = amount && xlmToKeep(amount, limits.low, lending.lends);
-  const sold = amount && xlmToGet(amount, price);
-  const needed = source === "keep" ? kept : source === "sell" ? sold : null;
+  const quote = useQuote(false, source === "sell" ? amount : null);
+  const needed = source === "keep" ? kept : source === "sell" ? quote && atMost(quote.xlm) + SPARE : null;
   const problem =
     needed && needed > balances.xlm
       ? `That needs ${format.xlm(needed)}, more than you have`
@@ -158,7 +160,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
     sell: {
       of: "xlm",
       title: "Sell just enough XLM",
-      detail: sold ? `${format.xlm(sold)} sold` : have,
+      detail: quote ? `${format.xlm(quote.xlm)} sold on ${quote.venue}` : have,
       about: "Takes your profit or loss on that part, and leaves no loan",
     },
     dollars: {
@@ -195,7 +197,11 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
           />
         </button>
         <Keypad onChange={setText} isOff={open !== ""} />
-        <button className="button" disabled={!amount || problem !== ""} onClick={() => setOpen("review")}>
+        <button
+          className="button"
+          disabled={!amount || problem !== "" || (source === "sell" && !quote)}
+          onClick={() => setOpen("review")}
+        >
           Review
         </button>
       </main>
@@ -223,7 +229,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
           amount={amount}
           note={note}
           kept={source === "keep" ? kept : null}
-          sold={source === "sell" ? sold : null}
+          quote={quote}
           limits={limits}
           onLimits={setLimits}
           onClose={() => setOpen("")}
@@ -245,7 +251,7 @@ function Review({
   amount,
   note,
   kept,
-  sold,
+  quote,
   limits,
   onLimits,
   onClose,
@@ -253,9 +259,9 @@ function Review({
   person: format.Person;
   amount: bigint;
   note: string;
-  /** XLM to set aside or to sell. Without either, this pays with dollars. */
+  /** XLM to set aside, or a quote for selling it. Without either, this pays with dollars. */
   kept: bigint | null;
-  sold: bigint | null;
+  quote: Quote | null;
   limits: Limits;
   onLimits: (limits: Limits) => void;
   onClose: () => void;
@@ -263,8 +269,8 @@ function Review({
   const account = useAccount();
   const { price, lending } = account;
   const { cost } = usePosition();
-  const trial = useTask(sold !== null);
-  const paying = useTask(sold !== null);
+  const trial = useTask(quote !== null);
+  const paying = useTask(quote !== null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [wait, setWait] = useState<Wait>("30 days");
   const [isEditing, setIsEditing] = useState(false);
@@ -279,8 +285,8 @@ function Review({
     trial.run("Checking with the network", async () => {
       await Promise.resolve();
       if (isStale) return;
-      if (sold !== null) {
-        const sale = await withFullMarket(() => prepareSale(account.key, person.value, amount, sold));
+      if (quote) {
+        const sale = await paySelling(account.key, person.value, quote);
         if (!isStale) setPrepared(sale);
         return;
       }
@@ -298,7 +304,7 @@ function Review({
       if (!isStale) setPrepared(next);
     });
     return () => void (isStale = true);
-  }, [isEditing, wait, sold]);
+  }, [isEditing, wait, quote]);
 
   const submit = () =>
     paying.run("Paying", async () => {
@@ -315,7 +321,7 @@ function Review({
         },
         hash,
       );
-      if (sold !== null) rememberSale(sold, amount, hash);
+      if (quote) rememberSale({ ...quote, hash, place: quote.venue });
       await account.refresh().catch(() => {});
       location.hash = `#/paid/${id ?? hash}`;
     });
@@ -357,13 +363,13 @@ function Review({
           </div>
         </div>
       )}
-      {sold !== null && (
+      {quote && (
         <div className="panel">
           <Line
             icon={<Coin of="xlm" size={34} />}
-            title={`${format.xlm(sold)} sold`}
-            detail={`At ${format.rate(price)}, with a 0.3% fee`}
-            end={<Amount value={<Gain value={profitOn(sold, amount, cost)} />} detail="taken" />}
+            title={`${format.xlm(quote.xlm)} sold`}
+            detail={`${quote.venue} pays ${format.rate(quote.rate)}`}
+            end={<Amount value={<Gain value={profitOn(quote.xlm, amount, cost)} />} detail="taken" />}
           />
         </div>
       )}
@@ -374,8 +380,16 @@ function Review({
             <dd>About {format.dollars(BigInt(Math.round((Number(amount) * lending.interest) / 12)))} a month</dd>
           </>
         )}
+        {quote && (
+          <>
+            <dt>That price is</dt>
+            <dd>{format.gap(quote.gap)}, with the fee</dd>
+            <dt>Sells at most</dt>
+            <dd>{format.xlm(atMost(quote.xlm))}</dd>
+          </>
+        )}
         <dt>Network fee</dt>
-        <dd>{prepared ? `${format.fee(prepared.fee)} on testnet` : trial.problem ? "Unknown" : "Checking…"}</dd>
+        <dd>Paid for you on testnet</dd>
         {isWaiting && (
           <>
             <dt>If {first} doesn't collect</dt>

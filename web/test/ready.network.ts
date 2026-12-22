@@ -55,7 +55,7 @@ test("fills the practice market", async () => {
   // One trade, so that everything it touches is among what gets kept.
   const trader = await newAccount();
   await giveDollars(trader.publicKey(), ONE);
-  await chain.buyXlm(trader, ONE, 0n);
+  await chain.swapInPractice(trader, true, ONE, 0n);
 });
 
 test("leaves contracts that can be used again", async () => {
@@ -75,9 +75,9 @@ test("leaves contracts that can be used again", async () => {
   const ids: string[] = [];
   try {
     for (let i = 0; i < CONTRACTS + before; i++) {
-      const { fee, send } = await chain.preparePayment(payer, { recipient, amount: ONE, keep, expires });
+      const { send } = await chain.preparePayment(payer, { recipient, amount: ONE, keep, expires });
       ids.push((await send()).id!);
-      console.log(`opened ${ids.at(-1)}, for up to ${xlm(fee)}`);
+      console.log(`opened ${ids.at(-1)}`);
     }
   } finally {
     for (const id of ids) {

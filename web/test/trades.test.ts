@@ -19,10 +19,12 @@ test("what the XLM cost is an average, and only buying changes it", async () => 
   const { startBook, rememberBuy, rememberSale } = await import("../src/lib/trades");
   startBook(usd(0.1));
   startBook(usd(0.5)); // Too late to change it.
-  rememberBuy(1_000n * ONE, 1_000n * ONE, usd(200), "a");
+  const place = "Soroswap";
+  rememberBuy(1_000n * ONE, usd(0.22), { xlm: 1_000n * ONE, dollars: usd(200), hash: "a", place });
   expect(BigInt(readBook().cost)).toBe(usd(0.15));
-  expect(rememberSale(400n * ONE, usd(80), "b")).toBe(usd(20));
-  expect(rememberSale(400n * ONE, usd(40), "c")).toBe(usd(-20));
+  expect(BigInt(readBook().fair)).toBe(usd(0.16)); // It was bought under the live price.
+  expect(rememberSale({ xlm: 400n * ONE, dollars: usd(80), hash: "b", place })).toBe(usd(20));
+  expect(rememberSale({ xlm: 400n * ONE, dollars: usd(40), hash: "c", place })).toBe(usd(-20));
   expect(BigInt(readBook().cost)).toBe(usd(0.15));
   expect(readBook().trades.map((trade: { hash: string }) => trade.hash)).toEqual(["c", "b", "a"]);
 });

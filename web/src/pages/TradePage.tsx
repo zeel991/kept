@@ -12,12 +12,14 @@ import { Gain, TradeLine } from "../parts/TradeLine";
 
 export function TradePage() {
   const { balances, price } = useAccount();
-  const { held, kept, cost, loans } = usePosition();
+  const { held, kept, cost, fair, loans } = usePosition();
   const { trades } = useTrades();
   const past = usePastDay();
   const [picked, setPicked] = useState<number | null>(null);
   const shown = (picked !== null && past?.[picked]) || price;
   const profit = profitOn(held, (held * price) / ONE, cost);
+  // Part of the profit was there from the start, or missing, because of the price that a trade got.
+  const headStart = (held * (fair - cost)) / ONE;
   const booked = trades.reduce((sum, trade) => sum + BigInt(trade.profit ?? 0), 0n);
   return (
     <main className="page tab trade">
@@ -52,6 +54,18 @@ export function TradePage() {
         <dl>
           <dt>You paid, on average</dt>
           <dd>{format.rate(cost)}</dd>
+          {(headStart > ONE / 200n || headStart < -ONE / 200n) && (
+            <>
+              <dt>From buying {headStart > 0n ? "under" : "over"} the live price</dt>
+              <dd>
+                <Gain value={headStart} />
+              </dd>
+              <dt>From XLM moving since</dt>
+              <dd>
+                <Gain value={profit - headStart} />
+              </dd>
+            </>
+          )}
           {kept > 0n && (
             <>
               <dt>Free to sell</dt>
@@ -127,8 +141,9 @@ export function TradePage() {
         <Practice />
       </div>
       <p className="small">
-        The price is Reflector's, which follows real exchanges. Nobody trades XLM for these dollars on the test network, so
-        our own practice market takes the other side, for 0.3% of each trade.
+        Trades go to Soroswap, an exchange on the test network. Its price can differ from the live one above, which is
+        Reflector's and follows real exchanges. When you try another price, or Soroswap can't fill a trade, our own practice
+        market takes the other side.
       </p>
     </main>
   );
