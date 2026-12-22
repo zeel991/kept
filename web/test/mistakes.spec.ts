@@ -1,6 +1,7 @@
 // What people do that a walk through the app doesn't: two tabs, double taps, bad links, lost connections.
 
 import { expect, test, type Page } from "@playwright/test";
+import { addFreighter, newShop } from "./freighter";
 
 test.use({ viewport: { width: 390, height: 844 } });
 const NETWORK = "https://soroban-testnet.stellar.org/**";
@@ -94,4 +95,28 @@ test("wrong links and amounts lead nowhere, and say so", async ({ page }) => {
     expect((await page.getByLabel("Amount").innerText()).replace(/\s/g, "")).toBe(shown);
     expect(await page.getByRole("button", { name: "Review" }).isEnabled()).toBe(isRight);
   }
+});
+
+test("someone who connects a wallet pays from it, and finds the practice account again afterwards", async ({ page }) => {
+  const [wallet, shop] = await Promise.all([addFreighter(page), newShop()]);
+  await start(page);
+  await review(page, shop, "7");
+  await slide(page).press("Enter");
+  await isPaid(page);
+  await page.goto("/#/account");
+  await page.getByRole("button", { name: /Freighter/ }).click();
+  await expect(page.getByText("You can pay up to")).toBeVisible();
+  await expect(page.getByText("$7.00")).toBeHidden(); // Another account, another history.
+
+  // Keeping XLM, then dollars that the app gets for free. The wallet signs each once, and pays no fee.
+  const asked = wallet.asked;
+  await review(page, shop, "8");
+  await slide(page).press("Enter");
+  await isPaid(page);
+  await page.goto("/#/account");
+  await expect(page.getByText(/^9,9\d\d\.\d+ XLM$/)).toBeVisible();
+  expect(wallet.asked).toBe(asked + 1);
+  await page.getByRole("button", { name: /Disconnect/ }).click();
+  await expect(page.getByText("$7.00")).toBeVisible();
+  await expect(page.getByText("$8.00")).toBeHidden();
 });
