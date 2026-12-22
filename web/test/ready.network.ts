@@ -30,9 +30,11 @@ const { ONE, server } = chain;
 const UNTIL = new Date(process.env.UNTIL ?? "2027-02-10");
 const CONTRACTS = Number(process.env.CONTRACTS ?? 10);
 /** What the practice market should have at least. */
-const FILL = { dollars: BigInt(process.env.DOLLARS ?? 6_000) * ONE, xlm: BigInt(process.env.XLM ?? 60_000) * ONE };
+const FILL = { dollars: BigInt(process.env.DOLLARS ?? 12_000) * ONE, xlm: BigInt(process.env.XLM ?? 60_000) * ONE };
 /** What the pool for trades should have at least. */
 const POOL = BigInt(process.env.POOL ?? 5_000) * ONE;
+/** The most of Blend's test dollars that should be lent out. Over 95%, nobody can open a loan. */
+const MOST_LENT = 0.88;
 /** Gives each new account 1,000 of the dollars that Blend lends on the test network. */
 const FAUCET = "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets?userId=";
 /** What one transaction may spend here, a little under what the network allows. */
@@ -56,8 +58,8 @@ server.simulateTransaction = async (...args) => {
 };
 const xlm = (amount: bigint) => `${(Number(amount) / 1e7).toFixed(1)} XLM`;
 
-/** Sends 1,000 test dollars from Blend to one of our contracts, through a throwaway account. */
-async function fill(contract: string) {
+/** A throwaway account with 1,000 test dollars from Blend. */
+async function newGiver(): Promise<Keypair> {
   const giver = Keypair.random(); // The gift itself accepts the dollars. An account that did so before gets none.
   await server.fundAddress(giver.publicKey());
   const answer = await fetch(FAUCET + giver.publicKey());
@@ -66,8 +68,9 @@ async function fill(contract: string) {
   gift.sign(giver);
   const { hash } = await server.sendTransaction(gift);
   expect((await server.pollTransaction(hash, { attempts: 30 })).status).toBe("SUCCESS");
-  await (await chain.prepareTransfer(giver, contract, 1_000n * ONE)).send();
+  return giver;
 }
+const fill = async (contract: string) => (await chain.prepareTransfer(await newGiver(), contract, 1_000n * ONE)).send();
 
 test("fills the practice market", async () => {
   const { market } = practice;
@@ -86,6 +89,15 @@ test("fills the practice market", async () => {
   const trader = await newAccount();
   await giveDollars(trader.publicKey(), ONE);
   await chain.swapInPractice(trader, true, ONE, 0n);
+});
+
+test("lends to Blend, so that others can borrow", async () => {
+  for (;;) {
+    const lent = await chain.readShareLent();
+    console.log(`${(lent * 100).toFixed(1)}% of Blend's test dollars are lent out`);
+    if (lent <= MOST_LENT) break;
+    await chain.lendDollars(await newGiver(), 1_000n * ONE);
+  }
 });
 
 test("fills the pool for trades", async () => {
