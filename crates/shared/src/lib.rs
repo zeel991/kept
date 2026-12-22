@@ -181,6 +181,15 @@ pub trait Router {
     ) -> Vec<i128>;
 }
 
+/// The part of an Aquarius pool that we use. A token is known by its place in `get_tokens`.
+#[contractclient(name = "PoolClient")]
+pub trait Pool {
+    fn get_tokens(env: Env) -> Vec<Address>;
+    /// How much to sell to get `out_amount`.
+    fn estimate_swap_strict_receive(env: Env, in_idx: u32, out_idx: u32, out_amount: u128) -> u128;
+    fn swap(env: Env, user: Address, in_idx: u32, out_idx: u32, in_amount: u128, out_min: u128) -> u128;
+}
+
 /// SEP-40's name for an asset.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
