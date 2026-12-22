@@ -11,7 +11,7 @@ test("what Blend costs a new borrower on the real network", { timeout: 240_000 }
   log("balance", (await (await open(XLM)).balance({ id: who })).result);
   const pool = await open(POOL);
   for (const amount of [50_000_000n, 60_000_000n]) {
-    const t = await pool.submit({ from: who, spender: who, to: who, requests: [{ request_type: 2, address: XLM, amount }] });
+    const t = await pool.submit({ from: who, spender: who, to: who, requests: [{ request_type: 2, address: XLM, amount: amount * 200n }, { request_type: 4, address: 'CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75', amount: 400_000_000n }] });
     const sim = t.simulation;
     log("error", sim.error?.slice(0, 600), "fee", sim.minResourceFee);
     if (sim.transactionData) {
