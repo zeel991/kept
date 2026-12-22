@@ -46,6 +46,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     const swap = async (verb: "Buy" | "Sell", keys: string, on: string) => {
       await page.getByRole("link", { name: verb, exact: true }).click();
       const gift = page.getByRole("button", { name: /500 of test dollars/ });
+      await expect(gift.or(page.getByRole("button", { name: "$100" }))).toBeVisible();
       if (verb === "Buy" && (await gift.isVisible())) {
         await picture("buy-empty");
         await gift.click();
@@ -107,6 +108,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
 
     // Dollars that earn until a shop gets them.
     await page.goto("/#/earn");
+    await expect(page.getByRole("button", { name: /^Earn on/ })).toBeVisible();
     await picture("earn-empty");
     await page.getByRole("button", { name: /^Earn on/ }).click();
     await expect(page.getByText("Done. See it on Stellar")).toBeVisible();
