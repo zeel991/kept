@@ -93,7 +93,7 @@ export function MarketPage({ market }: { market: Market }) {
           <Practice symbol={symbol} />
         </div>
         <p className="small">
-          You follow this price here, you don't own the real thing. Nothing is borrowed, so the most you can lose is what you
+          Here you follow the price. You don't own the real thing. Nothing is borrowed, so the most you can lose is what you
           put in, and the most you can win is as much again. Getting in costs {fee}%, and so does getting out. Reflector
           posts the price every five minutes, and the contract checks it itself.
         </p>

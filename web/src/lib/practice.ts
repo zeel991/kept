@@ -2,7 +2,7 @@
 
 import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { addresses, borrowFor, giveXlm, NETWORK, ONE, server, takePracticeDollars } from "./chain";
-import { isRunOut } from "./explain";
+import { isPoolFull, isRunOut } from "./explain";
 
 /** The issuer of the test dollars that Blend lends on the test network. */
 const DOLLARS = new Asset("USDC", "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56");
@@ -50,6 +50,19 @@ export async function withFullMarket<T>(swap: () => Promise<T>): Promise<T> {
     await borrowFor(addresses.market, 600n * ONE, 9_000n * ONE, borrower);
     await giveXlm(addresses.market, 9_000n * ONE, giver);
     return swap();
+  }
+}
+
+/** Opens a trade. If our pool can't cover it, a throwaway account adds borrowed dollars to the pool first. */
+export async function withFullPool<T>(open: () => Promise<T>): Promise<T> {
+  try {
+    return await open();
+  } catch (error) {
+    if (!isPoolFull(error)) throw error;
+    const borrower = Keypair.random();
+    await server.fundAddress(borrower.publicKey());
+    await borrowFor(addresses.trading, 600n * ONE, 9_000n * ONE, borrower);
+    return open();
   }
 }
 

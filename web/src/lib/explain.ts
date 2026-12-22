@@ -36,8 +36,12 @@ const TRADING_ERRORS: Record<number, string> = {
   7: "This trade is already closed.",
 };
 
+const hasCode = (error: unknown, code: number) =>
+  String(error instanceof Error ? error.message : error).includes(`Contract, #${code})`);
 /** Whether the practice market had too little of what someone wanted. */
-export const isRunOut = (error: unknown) => String(error instanceof Error ? error.message : error).includes("Contract, #4)");
+export const isRunOut = (error: unknown) => hasCode(error, 4);
+/** Whether our pool couldn't promise to pay one more trade. */
+export const isPoolFull = (error: unknown) => hasCode(error, 5);
 
 /** Which contract was asked. Their error numbers overlap. */
 export type Asked = "payment" | "market" | "trading";

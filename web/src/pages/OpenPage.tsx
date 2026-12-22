@@ -3,6 +3,7 @@ import { GIFT, topUp, useAccount } from "../account";
 import { ONE } from "../lib/chain";
 import { rememberFollow } from "../lib/follows";
 import * as format from "../lib/format";
+import { withFullPool } from "../lib/practice";
 import { mostIn, openTrade, withFee, worthOf, type Market } from "../lib/trading";
 import { Coin, Line, Problem, TopBar } from "../parts/bits";
 import { Keypad, Sum } from "../parts/Keypad";
@@ -45,7 +46,7 @@ export function OpenPage({ market, isUp }: { market: Market; isUp: boolean }) {
   const open = (dollars: bigint) =>
     task.run("Opening", async () => {
       try {
-        const { hash, result } = await openTrade(key, market, isUp, dollars, quote.price);
+        const { hash, result } = await withFullPool(() => openTrade(key, market, isUp, dollars, quote.price));
         rememberFollow({
           what: "opened",
           market: symbol,
