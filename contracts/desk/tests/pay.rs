@@ -11,9 +11,7 @@ mod payment {
     #[contractclient(name = "Client")]
     #[allow(dead_code)]
     trait Payment {
-        fn terms(env: soroban_sdk::Env) -> shared::Terms;
-        fn is_waiting(env: soroban_sdk::Env) -> bool;
-        fn close(env: soroban_sdk::Env, most: i128);
+        fn close(env: soroban_sdk::Env, number: u32, most: i128);
     }
 }
 
@@ -45,19 +43,18 @@ fn one_signature_pays_the_shop_and_keeps_the_xlm() {
     let desk = open_desk(&market);
     let (payer, shop) = (market.person(1_000, 100), market.person(0, 0));
     let to = Recipient::Address(shop.clone());
-    let address = desk.pay(&payer, &to, &(40 * ONE), &Some(KEEP), &0, &salt(&market.env));
+    let (address, number) = desk.pay(&payer, &to, &(40 * ONE), &Some(KEEP), &0, &salt(&market.env));
     // Exactly one person signed, once.
     let signed: std::vec::Vec<Address> = market.env.auths().into_iter().map(|(who, _)| who).collect();
     assert_eq!(signed.iter().filter(|who| **who == payer).count(), 1);
     assert_eq!(market.dollars.balance(&shop), 40 * ONE);
     let payment = payment::Client::new(&market.env, &address);
-    assert_eq!((payment.terms().payer, payment.is_waiting()), (payer.clone(), false));
-    payment.close(&(50 * ONE));
+    payment.close(&number, &(50 * ONE));
     assert!(market.xlm.balance(&payer) >= 1_000 * ONE - 2);
 }
 
 #[test]
-fn each_payment_has_its_own_address() {
+fn open_payments_have_their_own_contracts() {
     let market = Market::open(ONE / 4);
     let (env, desk) = (&market.env, open_desk(&market));
     let (ana, ben) = (market.person(0, 100), market.person(0, 100));
@@ -68,7 +65,29 @@ fn each_payment_has_its_own_address() {
     // Someone else's payment with the same salt lands elsewhere. The payer's own can't repeat.
     assert_ne!(pay(&ben).unwrap().unwrap(), first);
     assert!(pay(&ana).is_err());
-    assert_eq!(market.dollars.balance(&first), ONE);
+    assert_eq!(market.dollars.balance(&first.0), ONE);
+}
+
+#[test]
+fn a_contract_is_used_again_when_its_payment_is_over() {
+    let market = Market::open(ONE / 4);
+    let (env, desk) = (&market.env, open_desk(&market));
+    let (ana, ben, shop) = (market.person(1_000, 100), market.person(1_000, 0), market.person(0, 0));
+    let to = Recipient::Address(shop.clone());
+    let (first, _) = desk.pay(&ana, &to, &(40 * ONE), &Some(KEEP), &0, &salt(env));
+    payment::Client::new(env, &first).close(&1, &(50 * ONE));
+    assert_eq!(desk.count_free(), 1);
+    assert_eq!(desk.pay(&ben, &to, &(40 * ONE), &Some(KEEP), &0, &salt(env)), (first, 2));
+    assert_eq!(desk.count_free(), 0);
+    assert_eq!(market.dollars.balance(&shop), 80 * ONE);
+}
+
+#[test]
+fn only_contracts_that_the_desk_made_can_be_used_again() {
+    let market = Market::open(ONE / 4);
+    let desk = open_desk(&market);
+    let stranger = Address::generate(&market.env);
+    assert_eq!(desk.try_take_back(&stranger, &salt(&market.env)), Err(Ok(Error::NotOurs.into())));
 }
 
 #[test]

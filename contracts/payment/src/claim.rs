@@ -4,10 +4,12 @@ use crate::Error;
 use shared::{Ending, Inbox, MailClient, Recipient, SignedMail};
 use soroban_sdk::{Address, Bytes, Env};
 
+#[allow(clippy::too_many_arguments)]
 pub fn check(
     env: &Env,
     reader: &Address,
     recipient: &Recipient,
+    number: u32,
     opened: u64,
     to: &Address,
     mail: SignedMail,
@@ -33,17 +35,27 @@ pub fn check(
     if letter.from != inbox.owner || !inbox.keys.contains(&letter.key) {
         return Err(Error::Sender);
     }
-    if letter.subject != subject(env, to) {
+    if letter.subject != subject(env, number, to) {
         return Err(Error::Subject);
     }
     Ok(())
 }
 
-/// `Claim <this payment> to <the address>`. It names one payment, so it can't collect another.
-fn subject(env: &Env, to: &Address) -> Bytes {
+/// `Claim <this contract>-<number> to <the address>`. It names one payment, so it can't collect
+/// another.
+fn subject(env: &Env, number: u32, to: &Address) -> Bytes {
     let mut subject = Bytes::from_slice(env, b"Claim ");
     subject.append(&env.current_contract_address().to_string().to_bytes());
+    subject.push_back(b'-');
+    append_number(&mut subject, number);
     subject.extend_from_slice(b" to ");
     subject.append(&to.to_string().to_bytes());
     subject
+}
+
+fn append_number(text: &mut Bytes, number: u32) {
+    if number > 9 {
+        append_number(text, number / 10);
+    }
+    text.push_back(b'0' + (number % 10) as u8);
 }

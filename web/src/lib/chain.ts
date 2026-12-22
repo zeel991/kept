@@ -85,18 +85,22 @@ interface Desk {
     keep: Keep | undefined;
     expires: bigint;
     salt: Uint8Array;
-  }): Call<string>;
+  }): Call<readonly [string, number]>;
 }
+/** Finished contracts are used again, so every call names the payment that it means. */
 interface Payment {
-  terms(): Call<Terms>;
-  is_waiting(): Call<boolean>;
-  loan(): Call<Loan | null>;
-  price(): Call<bigint>;
-  settle(args: { helper: string; most: bigint }): Call<void>;
-  close(args: { most: bigint }): Call<void>;
-  set_limits(args: { limits: Limits }): Call<void>;
-  claim(args: { to: string; mail: SignedMail; notice: readonly [SignedMail, Ending] | undefined }): Call<void>;
-  take_back(args: { helper: string; most: bigint }): Call<void>;
+  status(args: { number: number }): Call<{ terms: Terms; is_waiting: boolean } | null>;
+  loan(args: { number: number }): Call<Loan | null>;
+  settle(args: { number: number; helper: string; most: bigint }): Call<void>;
+  close(args: { number: number; most: bigint }): Call<void>;
+  set_limits(args: { number: number; limits: Limits }): Call<void>;
+  claim(args: {
+    number: number;
+    to: string;
+    mail: SignedMail;
+    notice: readonly [SignedMail, Ending] | undefined;
+  }): Call<void>;
+  take_back(args: { number: number; helper: string; most: bigint }): Call<void>;
 }
 interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
@@ -142,11 +146,20 @@ const desk = (signer?: Keypair) => connect<Desk>(addresses.desk, signer);
 const feed = (signer?: Keypair) => connect<Feed>(addresses.feed, signer);
 const pool = (signer?: Keypair) => connect<Pool>(addresses.pool, signer);
 const token = (id: string, signer?: Keypair) => connect<Token>(id, signer);
-const payment = (id: string, signer?: Keypair) => connect<Payment>(id, signer, addresses.paymentCode);
+/** A payment's id is its contract and its number there, as in `C…-3`. */
+async function payment(id: string, signer?: Keypair) {
+  const [address, number] = id.split("-");
+  return { client: await connect<Payment>(address, signer, addresses.paymentCode), number: Number(number) };
+}
 
 export interface Sent {
   hash: string;
 }
+
+const smaller = (a: bigint, b: bigint) => (a < b ? a : b);
+
+/** A transaction can't offer more than this for what it stores, about 429 XLM. */
+const MOST_FEE = 2n ** 32n - 1n - 10n * BigInt(BASE_FEE);
 
 /** The trial run may read fewer bytes or take fewer steps than the real one, a few seconds later. */
 function addRoom({ simulationData }: contract.AssembledTransaction<unknown>) {
@@ -155,7 +168,7 @@ function addRoom({ simulationData }: contract.AssembledTransaction<unknown>) {
   const more = (used: number) => Math.ceil(used * 1.15) + 1000;
   const roomy = new SorobanDataBuilder(data)
     .setResources(more(instructions), more(diskReadBytes), more(writeBytes))
-    .setResourceFee((BigInt(data.resourceFee) * 6n) / 5n);
+    .setResourceFee(smaller((BigInt(data.resourceFee) * 6n) / 5n, MOST_FEE));
   Object.assign(data, roomy.build());
 }
 
@@ -168,14 +181,19 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return turn;
 }
 
+/** The network took the transaction and undid all of it, except for the fee. */
+class FailedOnNetwork extends Error {}
+
 async function finish(ready: contract.AssembledTransaction<unknown>): Promise<Sent> {
   sentCount++;
   const sent = await ready.signAndSend();
   const hash = sent.sendTransactionResponse!.hash;
   const done = sent.getTransactionResponse;
   if (done?.status !== "SUCCESS") {
-    const reason = done?.status === "FAILED" ? JSON.stringify(done.resultXdr.result) : "it didn't arrive in time";
-    throw new Error(`Transaction ${hash} failed on the network: ${reason}`);
+    if (done?.status === "FAILED") {
+      throw new FailedOnNetwork(`Transaction ${hash} failed on the network: ${JSON.stringify(done.resultXdr.result)}`);
+    }
+    throw new Error(`Transaction ${hash} didn't arrive on the network in time.`);
   }
   return { hash };
 }
@@ -199,11 +217,10 @@ export interface Order {
 
 /** A payment that has passed its trial run, and only has to be sent. */
 export interface Prepared {
-  /** The payment's contract. Dollars that go straight to an address have none. */
-  id: string | null;
   /** The most that the network can charge for it, in XLM. */
   fee: bigint;
-  send: () => Promise<Sent>;
+  /** Dollars that go straight to an address have no id. */
+  send: () => Promise<Sent & { id: string | null }>;
 }
 
 async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | null): Promise<Prepared> {
@@ -212,20 +229,31 @@ async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | nu
     addRoom(ready);
     return ready;
   };
-  const [ready, count] = await inTurn(async () => [await tryOut(), sentCount] as const);
-  const fee = BigInt(ready.simulationData.transactionData.resourceFee) + BigInt(BASE_FEE);
-  // If the account has sent something since then, the number of this transaction is taken.
-  const send = () => inTurn(async () => finish(count === sentCount ? ready : await tryOut()));
-  return { id: idOf(ready.result), fee, send };
+  const [first, count] = await inTurn(async () => [await tryOut(), sentCount] as const);
+  const fee = BigInt(first.simulationData.transactionData.resourceFee) + BigInt(BASE_FEE);
+  const send = () =>
+    inTurn(async () => {
+      // If the account has sent something since then, the number of this transaction is taken.
+      const ready = count === sentCount ? first : await tryOut();
+      try {
+        return { ...(await finish(ready)), id: idOf(ready.result) };
+      } catch (error) {
+        // Someone else may have taken the same free contract a moment before. Nothing was paid then.
+        if (!(error instanceof FailedOnNetwork)) throw error;
+        const again = await tryOut();
+        return { ...(await finish(again)), id: idOf(again.result) };
+      }
+    });
+  return { fee, send };
 }
 
-/** Opens a payment contract, which holds the loan and any dollars that wait. */
+/** Opens a payment in a contract to itself, which holds the loan and any dollars that wait. */
 export async function preparePayment(payer: Keypair, order: Order): Promise<Prepared> {
   const salt = crypto.getRandomValues(new Uint8Array(32));
   const client = await desk(payer);
   return prepare(
     () => client.pay({ payer: payer.publicKey(), keep: undefined, ...order, salt }),
-    (id) => id,
+    ([address, number]) => `${address}-${number}`,
   );
 }
 
@@ -245,34 +273,35 @@ export interface PaymentView {
   loan: Loan | null;
 }
 
-export async function readPayment(id: string): Promise<PaymentView> {
-  const client = await payment(id);
-  const [terms, isWaiting, loan] = await Promise.all([read(client.terms()), read(client.is_waiting()), read(client.loan())]);
-  return { id, terms, isWaiting, loan };
+/** `null` once the payment is over and its contract has moved on to another one. */
+export async function readPayment(id: string): Promise<PaymentView | null> {
+  const { client, number } = await payment(id);
+  const [status, loan] = await Promise.all([read(client.status({ number })), read(client.loan({ number }))]);
+  return status && { id, terms: status.terms, isWaiting: status.is_waiting, loan };
 }
 
 /** Interest grows between signing and arriving. This leaves room for it, and what's left comes back. */
 export const withRoom = (owed: bigint) => owed + owed / 1000n + ONE / 100n;
 
 export const settle = async (id: string, helper: Keypair, owed: bigint) => {
-  const client = await payment(id, helper);
-  return send(() => client.settle({ helper: helper.publicKey(), most: withRoom(owed) }));
+  const { client, number } = await payment(id, helper);
+  return send(() => client.settle({ number, helper: helper.publicKey(), most: withRoom(owed) }));
 };
 export const close = async (id: string, payer: Keypair, owed: bigint) => {
-  const client = await payment(id, payer);
-  return send(() => client.close({ most: withRoom(owed) }));
+  const { client, number } = await payment(id, payer);
+  return send(() => client.close({ number, most: withRoom(owed) }));
 };
 export const setLimits = async (id: string, payer: Keypair, limits: Limits) => {
-  const client = await payment(id, payer);
-  return send(() => client.set_limits({ limits }));
+  const { client, number } = await payment(id, payer);
+  return send(() => client.set_limits({ number, limits }));
 };
 export const takeBack = async (id: string, helper: Keypair, missing: bigint) => {
-  const client = await payment(id, helper);
-  return send(() => client.take_back({ helper: helper.publicKey(), most: withRoom(missing) }));
+  const { client, number } = await payment(id, helper);
+  return send(() => client.take_back({ number, helper: helper.publicKey(), most: withRoom(missing) }));
 };
 export const claim = async (id: string, sender: Keypair, to: string, mail: SignedMail, notice?: [SignedMail, Ending]) => {
-  const client = await payment(id, sender);
-  return send(() => client.claim({ to, mail, notice }));
+  const { client, number } = await payment(id, sender);
+  return send(() => client.claim({ number, to, mail, notice }));
 };
 
 // Prices and balances.

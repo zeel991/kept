@@ -8,7 +8,7 @@ import { payLink } from "./HomePage";
 /** Where a code or a pasted link leads in this app, or `null` if it's for something else. */
 export function followText(text: string): string | null {
   const value = text.trim();
-  const own = value.match(/#\/(?:pay\?\S+|collect\/C[A-Z2-7]{55})$/)?.[0];
+  const own = value.match(/#\/(?:pay\?\S+|collect\/C[A-Z2-7]{55}-\d+)$/)?.[0];
   if (own) return own;
   // Stellar wallets show codes in this form, which SEP-7 describes.
   const wallet = value.startsWith("web+stellar:pay?") && new URLSearchParams(value.split("?")[1]);

@@ -291,8 +291,7 @@ function Review({
 
   const submit = () =>
     paying.run("Paying", async () => {
-      const { id, send } = prepared!;
-      const { hash } = await send();
+      const { hash, id } = await prepared!.send();
       remember(
         {
           id: id ?? hash,

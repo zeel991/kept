@@ -26,7 +26,7 @@ interface AccountState {
   price: bigint;
   realPrice: bigint;
   lending: LendingTerms;
-  /** The payments that can still change, by their contract. */
+  /** The payments that can still change, by their id. */
   payments: Record<string, PaymentView>;
   refresh: () => Promise<void>;
 }
@@ -65,7 +65,7 @@ async function readAll(): Promise<Omit<AccountState, "refresh">> {
     price,
     realPrice,
     lending,
-    payments: Object.fromEntries(views.map((view) => [view.id, view])),
+    payments: Object.fromEntries(views.flatMap((view) => (view ? [[view.id, view]] : []))),
   };
 }
 
