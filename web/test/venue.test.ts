@@ -34,7 +34,7 @@ test("noether", { timeout: 280_000 }, async () => {
   await safe("shim", async () => (await (await at(ids.noeracleShim)).lastprice({ asset: "BTC" })).result);
   await safe("pool", async () => (await (await at(ids.vault)).get_pool_info()).result);
   const router = await at(ids.noetherRouter);
-  log("router", router.spec.funcs().map((f: any) => f.name().toString()).join(" "));
+  log("router", Object.keys(router).length);
   let name = "";
   await safe("usdc", async () => (name = (await (await at(ids.usdcToken)).name()).result));
   const [code, issuer] = name.split(":");
@@ -54,8 +54,7 @@ test("noether", { timeout: 280_000 }, async () => {
   // Does the call itself go through, up to the point where the dollars are missing?
   await safe("open without dollars", async () => {
     const person = await newAccount();
-    const all = JSON.parse(latest); const list = Array.isArray(all) ? all : all.attestations ?? all.prices ?? all.data ?? all.feeds ?? Object.values(all);
-    const btc = list.find((one: any) => one.tag === "BTCUSD" || one.asset === "BTC/USD");
+    const btc = JSON.parse(latest).assets["BTC/USD"];
     log("attestation", btc);
     const mine = await at(ids.noetherRouter, person.publicKey());
     const tx = await mine.open_with_price({ trader: person.publicKey(), collateral: 10n * chain.ONE, leverage: 1, direction: 0, acceptable_price: BigInt(btc.price) * 101n / 100n,
