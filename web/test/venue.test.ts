@@ -19,22 +19,21 @@ test("the real network", { timeout: 240_000 }, async () => {
     }
   };
   const USDC = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75", XLM = "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA";
-  for (const [name, backstop] of [["v2", "CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7"], ["v2.1", "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ"]]) {
-    const zone = await call(backstop, "reward_zone");
-    log(name, "pools", zone);
-    if (!Array.isArray(zone)) continue;
-    for (const pool of zone) {
-      const config = await call(pool, "get_config");
-      const list = await call(pool, "get_reserve_list");
-      log(name, pool, "config", config, "reserves", list);
-      if (Array.isArray(list) && list.includes(USDC) && list.includes(XLM)) {
-        for (const [asset, id] of [["USDC", USDC], ["XLM", XLM]]) log(asset, await call(pool, "get_reserve", { asset: id }));
-      }
-    }
+  const POOL = "CBAKAZUEJBAFA2DCGBRS2WKJT3FNIMJBHTFL76AY7XMAVEINQNNIQWAO", TEST = "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF";
+  for (const [name, id] of [["USDC", USDC], ["XLM", XLM]]) {
+    const { data, config, scalar } = (await call(POOL, "get_reserve", { asset: id })) as any;
+    const supplied = (Number(data.b_supply) * Number(data.b_rate)) / 1e12 / Number(scalar), lent = (Number(data.d_supply) * Number(data.d_rate)) / 1e12 / Number(scalar);
+    log(name, "supplied", supplied, "lent", lent, "cap", Number(config.supply_cap) / 1e7, "max_util", config.max_util, "factors", config.c_factor, config.l_factor);
   }
-  for (const [name, id] of [["coins", "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN"], ["currencies", "CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC"]]) {
-    log(name, "decimals", await call(id, "decimals"), "resolution", await call(id, "resolution"), "last", await call(id, "last_timestamp"), "now", Math.floor(Date.now() / 1000));
-    log(name, "assets", await call(id, "assets"));
-    log(name, "price", await call(id, "lastprice", { asset: { tag: "Other", values: [name === "coins" ? "XLM" : "XAU"] } }));
-  }
+  const shape = async (id: string, passphrase: string, rpcUrl: string) => {
+    const client: any = await contract.Client.from({ contractId: id, networkPassphrase: passphrase, rpcUrl });
+    return new Map<string, string>(client.spec.funcs().map((f: any) => [f.name.toString(), show({ i: f.inputs.map((x: any) => [x.name.toString(), show(x.type)]), o: f.outputs.map((x: any) => show(x)) })]));
+  };
+  const [real, trial] = [await shape(POOL, Networks.PUBLIC, url), await shape(TEST, Networks.TESTNET, "https://soroban-testnet.stellar.org")];
+  log("only real", [...real.keys()].filter((k) => !trial.has(k)), "only test", [...trial.keys()].filter((k) => !real.has(k)), "changed", [...real.keys()].filter((k) => trial.has(k) && trial.get(k) !== real.get(k)));
+  log("max positions etc", await call(TEST, "version").catch(String));
+  const ROUTER = "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH";
+  log("router", await call(ROUTER, "get_factory"));
+  for (const dollars of [10, 100, 500, 5000]) log("sell for", dollars, await call(ROUTER, "router_get_amounts_in", { amount_out: BigInt(dollars * 1e7), path: [XLM, USDC] }), "buy with", await call(ROUTER, "router_get_amounts_out", { amount_in: BigInt(dollars * 1e7), path: [USDC, XLM] }));
+  log("price", await call("CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN", "lastprice", { asset: { tag: "Other", values: ["XLM"] } }));
 });
