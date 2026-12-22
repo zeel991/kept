@@ -9,6 +9,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.setViewportSize(viewport);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => message.type() === "error" && console.log(message.text().slice(0, 1500)));
     const picture = async (name: string) => {
       await page.screenshot({ path: `pictures/${size}-${name}.png`, fullPage: true });
       const isTooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
