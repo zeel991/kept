@@ -59,7 +59,7 @@ server.simulateTransaction = async (...args) => {
 const xlm = (amount: bigint) => `${(Number(amount) / 1e7).toFixed(1)} XLM`;
 
 /** A throwaway account with 1,000 test dollars from Blend. */
-async function newGiver(): Promise<Keypair> {
+async function newGiver(tries = 4): Promise<Keypair> {
   const giver = Keypair.random(); // The gift itself accepts the dollars. An account that did so before gets none.
   await server.fundAddress(giver.publicKey());
   const answer = await fetch(FAUCET + giver.publicKey());
@@ -67,8 +67,10 @@ async function newGiver(): Promise<Keypair> {
   const gift = new Transaction((await answer.text()).replaceAll('"', ""), NETWORK);
   gift.sign(giver);
   const { hash } = await server.sendTransaction(gift);
-  expect((await server.pollTransaction(hash, { attempts: 30 })).status).toBe("SUCCESS");
-  return giver;
+  const { status } = await server.pollTransaction(hash, { attempts: 30 });
+  if (status === "SUCCESS") return giver;
+  if (!tries) throw new Error(`Blend's gift ended as ${status}`);
+  return newGiver(tries - 1); // Sometimes two gifts get in each other's way.
 }
 const fill = async (contract: string) => (await chain.prepareTransfer(await newGiver(), contract, 1_000n * ONE)).send();
 
