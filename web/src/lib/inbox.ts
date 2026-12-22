@@ -27,14 +27,19 @@ async function ask<T>(query: string, variables: Record<string, string>): Promise
   return (await response.json()).data;
 }
 
-/** The newest email that wants to collect `payment`, as it was sent. */
-export async function findClaim(payment: string): Promise<Uint8Array | null> {
+/** The newest email that wants to collect `payment`, as it was sent. Junk can arrive too: `isRight` tells. */
+export async function findClaim(
+  payment: string,
+  isRight: (raw: Uint8Array) => Promise<boolean>,
+): Promise<Uint8Array | null> {
   const mailbox = mailboxOf(payment);
   if (OWN) {
     const response = await fetch(`https://${OWN}/${mailbox}`);
-    if (response.status === 404) return null;
     if (!response.ok) throw new Error("The inbox didn't answer.");
-    return new Uint8Array(await response.arrayBuffer());
+    const mails: string[] = await response.json();
+    const raws = mails.map((mail) => Uint8Array.from(atob(mail), (char) => char.charCodeAt(0)));
+    for (const raw of raws) if (await isRight(raw)) return raw;
+    return raws[0] ?? null; // The newest. The page says what is wrong with it.
   }
   const { inbox } = await ask<{ inbox: { id: string; subject: string }[] }>(
     "query ($mailbox: String!) { inbox(mailbox: $mailbox) { id subject } }",

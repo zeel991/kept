@@ -2,7 +2,7 @@ import { CaretRight, Check, EnvelopeSimple, Eye } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account";
 import { claim, readPayment, type Ending, type PaymentView, type SignedMail } from "../lib/chain";
-import { checkKey, destinationIn, readNotice, signedMail, subjectFor } from "../lib/claim";
+import { canCollect, checkKey, destinationIn, readNotice, signedMail, subjectFor } from "../lib/claim";
 import { explain } from "../lib/explain";
 import * as format from "../lib/format";
 import { addEvent, remember } from "../lib/history";
@@ -94,17 +94,19 @@ export function CollectPage({ id }: { id: string }) {
       await account.refresh();
     });
 
+  const find = ({ terms }: PaymentView) => findClaim(id, (raw) => canCollect(raw, id, terms.recipient));
+
   // An email that was sent before this page was closed may be here by now.
   useEffect(() => {
     if (view?.isWaiting && view.terms.recipient.tag === "Email") {
-      findClaim(id).then((raw) => raw && setIsWaitingForMail(true), console.error);
+      find(view).then((raw) => raw && setIsWaitingForMail(true), console.error);
     }
   }, [id, view]);
 
   useEffect(() => {
     if (!isWaitingForMail || task.isBusy || task.problem || done) return;
     const timer = setInterval(async () => {
-      const raw = await findClaim(id).catch(() => null);
+      const raw = await find(view!).catch(() => null);
       if (raw) collect(raw);
     }, 5_000);
     return () => clearInterval(timer);

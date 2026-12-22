@@ -43,6 +43,23 @@ export async function checkKey(message: Message, mail: SignedMail, recipient: Re
   }
 }
 
+/** Whether an email could collect `payment`, as far as can be told without asking the contract. */
+export async function canCollect(raw: Uint8Array, payment: string, recipient: Recipient): Promise<boolean> {
+  try {
+    const message = readMessage(raw);
+    if (!destinationIn(message, payment)) return false;
+    const [to] = recipient.values;
+    if (typeof to !== "string" && "owner" in to) {
+      const sender = normalize(message.from.match(/[^<\s]+@[^@>\s]+(?=>?$)/)?.[0] ?? "");
+      if (!sender || to.owner.join() !== (await sha256(sender)).join()) return false;
+    }
+    await checkKey(message, await signedMail(message), recipient);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The parts of an account email from X that show who it was for. */
 export async function readNotice(raw: Uint8Array, find: FindKey = findKey): Promise<[SignedMail, Ending]> {
   const message = readMessage(raw);

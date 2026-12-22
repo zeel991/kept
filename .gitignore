@@ -6,3 +6,5 @@ dist/
 test_snapshots/
 pictures
 test-results
+dist-keeper/
+keeper.json
