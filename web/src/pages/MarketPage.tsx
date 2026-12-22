@@ -17,7 +17,7 @@ export function MarketPage({ market }: { market: Market }) {
   const [picked, setPicked] = useState<number | null>(null);
   const { symbol, name, fee } = market;
   const quote = board[symbol];
-  const price = useSmooth(quote?.price ?? 0n);
+  const price = useSmooth(quote?.price ?? null);
   const open = openTrades.filter((trade) => trade.market === symbol);
   const done = useFollows().filter((follow) => follow.market === symbol && follow.what !== "opened");
   const taken = done.reduce((sum, follow) => sum + profitOf(follow)!, 0n);

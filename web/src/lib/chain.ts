@@ -20,6 +20,9 @@ export const NETWORK = Networks.TESTNET;
 /** What a trial run found that storing would cost. */
 const storageFees = new WeakMap<object, bigint>();
 
+/** The ledger of the last transaction that this page saw arrive. */
+let lastChange = 0;
+
 export const server = new (class extends rpc.Server {
   // The public server sometimes has too much to do. Asking again a moment later works.
   override simulateTransaction = patient(async (...args: Parameters<rpc.Server["simulateTransaction"]>) => {
@@ -33,13 +36,24 @@ export const server = new (class extends rpc.Server {
   });
   override getAccount = patient(super.getAccount.bind(this));
   override getLedgerEntries = patient(super.getLedgerEntries.bind(this));
+  override getTransaction = async (hash: string) => {
+    const answer = await super.getTransaction(hash);
+    if (answer.status === "SUCCESS") lastChange = Math.max(lastChange, answer.ledger);
+    return answer;
+  };
 })(RPC_URL);
+
+/** Behind the one address are several servers. One that hasn't seen our last transaction gets asked again. */
+const isBehind = (answer: unknown) =>
+  typeof answer === "object" && answer !== null && Number("latestLedger" in answer && answer.latestLedger) < lastChange;
 
 function patient<Args extends unknown[], T>(ask: (...args: Args) => Promise<T>, tries = 5): (...args: Args) => Promise<T> {
   return async (...args) => {
     for (let left = tries; ; left--) {
       try {
-        return await ask(...args);
+        const answer = await ask(...args);
+        if (left <= 1 || !isBehind(answer)) return answer;
+        await new Promise((done) => setTimeout(done, 700));
       } catch (error) {
         const text = error instanceof Error ? error.message : JSON.stringify(error);
         if (left <= 1 || !/queue full|retry later|too many|\b(429|502|503|504)\b|failed to fetch/i.test(text)) throw error;

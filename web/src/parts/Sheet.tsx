@@ -14,6 +14,9 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
     return () => {
       if (Date.now() - opened < 100) return;
       const picture = own.cloneNode(true) as HTMLElement;
+      // A copied list shows its first choice, not the one that was made.
+      const lists = own.querySelectorAll("select");
+      picture.querySelectorAll("select").forEach((list, index) => (list.value = lists[index].value));
       picture.removeAttribute("aria-label");
       picture.classList.add("leaving");
       picture.inert = true;
