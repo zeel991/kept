@@ -178,7 +178,7 @@ test.skip("prices that are gone", async ({ page }) => {
   }
 });
 
-for (const [name, width, height] of [] as [string, number, number][] || [["tiny", 320, 568]] as const) {
+for (const [name, width, height] of [] as [string, number, number][]) {
   test(`fits a ${name} screen`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await start(page);
