@@ -93,7 +93,17 @@ private part on your device and sends only the hash's state and the last lines
 
 The addresses are in [`deployments/testnet.json`](deployments/testnet.json).
 
-<!-- transactions -->
+These are from a run of `test:network`:
+
+| Payment | Paid | What came after |
+| --- | --- | --- |
+| $40 to a shop, XLM kept | [paid](https://stellar.expert/explorer/testnet/tx/cf6edc261d96d0534db14377ac8bb2d48bbb9f2e699033a87106095f59749359) | [settled at the low price](https://stellar.expert/explorer/testnet/tx/ac87e4358e123e6b76dd96feb21d9900f4e9eefb382b6e602cf09a7e22a9325c) |
+| $40 to an email address, XLM kept | [paid](https://stellar.expert/explorer/testnet/tx/75e7ada42ef57210b1abb11e275edca4822c5286f6f42ba84ff541d0373a0e8b) | [collected with one email](https://stellar.expert/explorer/testnet/tx/1d0b03d6a3beae9243d306aa68c31be8691bce7e80c9c44715d101a8769d7cab), then [the loan paid off](https://stellar.expert/explorer/testnet/tx/f7cecfd2a3d723337343341bf782d5e4e7205cc6ad1c746b21b7857c80e15bc7) |
+| $10 to a handle on X | [paid](https://stellar.expert/explorer/testnet/tx/62f9f4245c24d8e710e5f120a89fdd976360ce2f246874cace87f2334cc2d8e5) | [collected with two emails](https://stellar.expert/explorer/testnet/tx/853dabec34e89ce09d95d7b3708612e0634719c2ff02e240667d43df3bb2004a) |
+| $40 to an inbox that never answers | | [taken back](https://stellar.expert/explorer/testnet/tx/54048a37c28adb05226762ae5bb130b1ef494d70b27b9b5ae7660d3a9b25e3f3) |
+
+The emails in that run are signed with keys that the test makes itself. In the app, they are Gmail's,
+Outlook's or iCloud's, and X's.
 
 ## What to know before trusting it
 
