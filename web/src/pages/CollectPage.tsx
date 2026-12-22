@@ -188,7 +188,7 @@ export function CollectPage({ id }: { id: string }) {
           {task.step
             ? `${task.step}…`
             : isWaitingForMail && !task.problem
-              ? "Waiting for your email. It can take up to ten minutes to get here, and you can close this page…"
+              ? `Waiting for your email. It can take up to ten minutes${isForHandle ? ", so keep this page open" : ""}…`
               : ""}
         </p>
         <Problem text={task.problem} />
