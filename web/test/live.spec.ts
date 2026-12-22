@@ -8,7 +8,7 @@ test("links, reloads and the camera", async ({ browser, baseURL }) => {
   const payer = await (await browser.newContext(phone)).newPage();
   const response = await payer.goto("/");
   console.log(`LIVE ${response!.status()} ${payer.url()} ${JSON.stringify(response!.headers()["x-robots-tag"] ?? "")}`);
-  await expect(payer.getByText("Nothing here has any value")).toBeVisible();
+  await expect(payer.getByText("Practice money on Stellar")).toBeVisible();
   await payer.screenshot({ path: "pictures/live-home.png" });
 
   // Someone pays an inbox, and its owner opens the link on another phone.
