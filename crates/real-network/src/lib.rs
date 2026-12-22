@@ -14,6 +14,9 @@ use soroban_sdk::{
 use std::{cell::RefCell, collections::HashMap, rc::Rc, thread::sleep, time::Duration};
 
 const DAY: u32 = 17_280;
+/// The real network goes on while a test reads it. So the copy's clock is this many ledgers ahead, or it
+/// would find entries from its own future.
+const AHEAD: u32 = 60;
 
 /// An entry, and the ledger until which it is paid for.
 type Entry = Option<(Rc<LedgerEntry>, Option<u32>)>;
@@ -52,8 +55,8 @@ pub fn copy() -> Env {
     let env = Env::default();
     let ledger_info = LedgerInfo {
         protocol_version: number(&network["protocolVersion"]) as u32,
-        sequence_number: number(&health["latestLedger"]) as u32,
-        timestamp: number(&health["latestLedgerCloseTime"]),
+        sequence_number: number(&health["latestLedger"]) as u32 + AHEAD,
+        timestamp: number(&health["latestLedgerCloseTime"]) + 5 * AHEAD as u64,
         network_id: env.crypto().sha256(&Bytes::from_slice(&env, passphrase.as_bytes())).to_array(),
         base_reserve: 5_000_000,
         min_temp_entry_ttl: DAY,
