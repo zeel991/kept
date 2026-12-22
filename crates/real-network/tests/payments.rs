@@ -7,6 +7,7 @@
 use desk::DeskClient;
 use payment::{Error, PaymentClient};
 use pool_seller::PoolSellerClient;
+use real_network::code;
 use shared::{Asset, Keep, Limits, PriceOf, Recipient, Setup, ONE};
 use soroban_sdk::{
     testutils::{Address as _, BytesN as _, Ledger},
@@ -120,11 +121,6 @@ struct Paid<'a> {
     number: u32,
     payer: Address,
     kept: i128,
-}
-
-fn code(name: &str) -> Vec<u8> {
-    let path = format!("{}/../../target/wasm32v1-none/release/{name}.wasm", env!("CARGO_MANIFEST_DIR"));
-    std::fs::read(&path).unwrap_or_else(|_| panic!("run `stellar contract build` first: {path}"))
 }
 
 #[test]

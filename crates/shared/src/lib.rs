@@ -212,6 +212,14 @@ pub trait Feed {
     fn lastprice(env: Env, asset: Asset) -> Option<PriceData>;
 }
 
+/// What a feed remembers of a price. `timestamp` is a post's own time, in seconds.
+#[contractclient(name = "HistoryClient")]
+pub trait History {
+    /// How many seconds lie between two posts.
+    fn resolution(env: Env) -> u32;
+    fn price(env: Env, asset: Asset, timestamp: u64) -> Option<PriceData>;
+}
+
 /// Testnet only: how far a person has moved a price for themselves, in percent.
 #[contractclient(name = "MovesClient")]
 pub trait Moves {
