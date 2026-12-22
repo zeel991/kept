@@ -45,10 +45,14 @@ async function findNew(state: State): Promise<State> {
   let page = await server.getEvents({ startLedger, filters, limit });
   for (;;) {
     for (const { value } of page.events) contracts.add(scValToNative(value).payment);
-    if (page.events.length < limit) return { from: page.latestLedger, contracts: [...contracts] };
+    // One answer covers only so many ledgers, even if it is empty. Its cursor says how far it got.
+    if (ledgerOf(page.cursor) >= page.latestLedger) return { from: page.latestLedger, contracts: [...contracts] };
     page = await server.getEvents({ cursor: page.cursor, filters, limit });
   }
 }
+
+/** A cursor starts with a number that has the ledger in its upper half. */
+const ledgerOf = (cursor: string) => Number(BigInt(cursor.split("-")[0]) >> 32n);
 
 const instanceOf = (contract: string) =>
   xdr.LedgerKey.contractData(
@@ -99,7 +103,8 @@ async function look(state: State, key: Keypair): Promise<State> {
       log("couldn't sell for", one.id, String(error).slice(0, 300));
     }
   }
-  log(`XLM is at $${Number(price) / Number(ONE)}. ${open.length} loans were open, ${sold} sold`);
+  const { length } = next.contracts;
+  log(`XLM is at $${Number(price) / Number(ONE)}. ${length} contracts, ${open.length} loans were open, ${sold} sold`);
   return next;
 }
 
