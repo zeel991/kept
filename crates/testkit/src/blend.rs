@@ -113,6 +113,22 @@ impl Market<'_> {
         self.feed.set(&Asset::Stellar(self.dollars.address.clone()), &ONE);
     }
 
+    /// Someone sells XLM on the exchange until it is at `price`.
+    pub fn trade_down_to(&self, price: i128) {
+        let (xlm, dollars) = (self.xlm.balance(&self.exchange), self.dollars.balance(&self.exchange));
+        let (left, path) = ((xlm * dollars / ONE * price).isqrt(), [&self.xlm.address, &self.dollars.address]);
+        let (seller, amount) = (self.person(0, 0), xlm * dollars / left - xlm);
+        StellarAssetClient::new(&self.env, &self.xlm.address).mint(&seller, &amount);
+        let path = vec![&self.env, path[0].clone(), path[1].clone()];
+        shared::RouterClient::new(&self.env, &self.exchange).swap_exact_tokens_for_tokens(
+            &amount,
+            &0,
+            &path,
+            &seller,
+            &u64::MAX,
+        );
+    }
+
     /// Someone borrows most of the pool's dollars, so interest gets high.
     pub fn crowd(&self) {
         let borrower = self.person(1_000_000, 0);

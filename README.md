@@ -144,7 +144,7 @@ X hasn't been tried with a real email from X yet, only with emails that the test
   someone who breaks into the inbox.
 - **Providers change their keys.** If one does before the owner collects, that email no longer
   matches, and the payer takes the money back after the time is up.
-- **A fast crash can cost more than the low price suggests.** The contract asks for 5% more XLM than
+- **A fast crash can cost more than the low price suggests.** The contract asks for 8% more XLM than
   Blend needs at the low price. If XLM falls through that before anyone acts, Blend can sell it.
 - **Dollars count as $1.** The contract doesn't watch the price of USDC.
 - The test inbox (maildrop.cc) is public. A real deployment would run its own. It can't take money,

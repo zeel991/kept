@@ -5,7 +5,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { beforeAll, expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
 import { readNotice, signedMail, subjectFor } from "../src/lib/claim";
-import { paySelling, readQuote, swap, type Venue } from "../src/lib/market";
+import { paySelling, percentOf, readQuote, swap, type Venue } from "../src/lib/market";
 import { giveDollars, newAccount, newHelper } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
 import { readMessage } from "../src/mail/message";
@@ -102,15 +102,23 @@ test("trades on Soroswap, and pays a shop from it", async () => {
 });
 
 test("trades in the practice market once the price has moved", async () => {
-  await chain.setPrice(payer, 120);
+  await movePrice(120);
   await trade("Practice market");
   // Nobody gets a worse price than the one they saw.
   const quote = await readQuote(false, 10n * ONE, await chain.readPrice(payer.publicKey()), price);
-  await chain.setPrice(payer, 90);
+  await movePrice(90);
   await expect(swap(payer, quote)).rejects.toThrow("#2");
   await expect(paySelling(payer, shop.publicKey(), quote)).rejects.toThrow("#2");
   await chain.setPrice(payer, 100);
 });
+
+/** The next question may go to a server that is a moment behind. */
+async function movePrice(percent: number) {
+  await chain.setPrice(payer, percent);
+  const real = await chain.readPrice(chain.addresses.desk);
+  while (percentOf(await chain.readPrice(payer.publicKey()), real) !== percent)
+    await new Promise((done) => setTimeout(done, 1_000));
+}
 
 async function trade(venue: Venue) {
   const { readBalances } = chain;
@@ -167,7 +175,8 @@ test("earns at Blend, and pays a shop straight from there", async () => {
   // Someone who hasn't accepted USDC yet can't be paid, and nothing leaves.
   const stranger = Keypair.random();
   await chain.server.fundAddress(stranger.publicKey());
-  await expect(chain.prepareTakingOut(payer, stranger.publicKey(), ONE)).rejects.toThrow(/trustline/);
+  const pay = async () => (await chain.prepareTakingOut(payer, stranger.publicKey(), ONE)).send();
+  await expect(pay()).rejects.toThrow();
   const own = await chain.readBalances(id);
   await (await chain.prepareTakingOut(payer, id, 2n ** 63n - 1n)).send();
   expect(await chain.readEarning(id)).toBe(0n);

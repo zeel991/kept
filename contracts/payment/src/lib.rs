@@ -17,7 +17,7 @@ mod claim;
 mod loan;
 
 use loan::Loan;
-use shared::{DeskClient, Ending, Keep, Limits, Recipient, SellerClient, Setup, SignedMail, Terms, ONE};
+use shared::{DeskClient, Ending, Keep, Limits, Recipient, Setup, SignedMail, Terms, ONE};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient, Address,
     BytesN, Env,
@@ -216,10 +216,8 @@ impl Payment {
             terms.payer.require_auth();
             most
         };
-        let sold = SellerClient::new(&env, &setup.seller).quote(&loan.owed);
+        let (sold, returned) = loan::pay_off_by_selling(&env, &setup, &loan, price);
         require(&env, sold <= most, Error::MoreXlm);
-
-        let returned = loan::pay_off_by_selling(&env, &setup, &loan, sold);
         give_xlm(&env, &setup, &terms.payer, returned);
         Settled { number, price, owed: loan.owed, sold, returned }.publish(&env);
         end_loan(&env);
@@ -349,7 +347,7 @@ fn is_time(env: &Env, loan: &Loan, price: i128) -> bool {
 /// The low limit has to trigger while there is still room above Blend's own liquidation.
 fn check_limits(env: &Env, loan: &Loan, limits: &Limits, price: i128) {
     require(env, 0 < limits.low && limits.low < price && price < limits.high, Error::Limits);
-    require(env, loan.is_covered_at(limits.low, 105), Error::TooLittleXlm);
+    require(env, loan.is_covered_at(limits.low, 108), Error::TooLittleXlm);
 }
 
 /// Marks the waiting dollars as gone, so they can only leave once.

@@ -1057,6 +1057,7 @@ section > header svg {
   padding: 0 4px 14px;
   gap: 6px 16px;
 }
+.swap .small,
 .swap .problem {
   margin-bottom: 14px;
 }

@@ -3,10 +3,11 @@
 //! A payment has its own position in the pool. So everything that this address owes or keeps there
 //! belongs to this one payment.
 
-use crate::{or_panic, Error};
-use shared::{Asset, FeedClient, PriceOf, Setup, Terms, ONE};
+use crate::{or_panic, require, Error};
+use shared::{Asset, FeedClient, PriceOf, SellerClient, Setup, Terms, ONE};
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    panic_with_error,
     token::TokenClient,
     vec, Address, Env, IntoVal, Symbol,
 };
@@ -20,6 +21,11 @@ const SUPPLY_COLLATERAL: u32 = 2;
 const WITHDRAW_COLLATERAL: u32 = 3;
 const BORROW: u32 = 4;
 const REPAY: u32 = 5;
+
+/// More than repaying in parts can leave unpaid because of rounding: a thousandth of a cent.
+const DUST: i128 = 100;
+/// More than selling in parts can take from any price that a payment allows.
+const MOST_ROUNDS: u32 = 12;
 
 /// Blend's rates have 12 decimals.
 const RATE: i128 = 1_000_000_000_000;
@@ -35,6 +41,11 @@ pub struct Loan {
 }
 
 impl Loan {
+    /// The XLM that has to stay behind `owed` dollars at `price`, with 0.3% of room.
+    fn xlm_for(&self, owed: i128, price: i128) -> i128 {
+        owed * 1003 / 1000 * ONE / price * (ONE * ONE) / self.lends
+    }
+
     /// Whether, at `price`, Blend would lend at least `percent` of what is owed.
     pub fn is_covered_at(&self, price: i128, percent: i128) -> bool {
         self.xlm * price / ONE * self.lends / (ONE * ONE) >= self.owed * percent / 100
@@ -92,29 +103,41 @@ pub fn pay_off(env: &Env, setup: &Setup, loan: &Loan) -> i128 {
     xlm.balance(&this) - before
 }
 
-/// Pays off the loan by selling `sold` of the XLM, and brings back the rest. Returns how much.
+/// Pays off the loan by selling XLM. Returns how much was sold, and how much came back.
 ///
-/// The XLM is locked until the loan is paid, and the loan can't be paid until the XLM is sold. So
-/// Blend lends `sold` XLM for the length of this call (a flash loan). The seller turns it into
-/// dollars, these pay off the loan, and the XLM that comes free pays back what Blend just lent.
-pub fn pay_off_by_selling(env: &Env, setup: &Setup, loan: &Loan, sold: i128) -> i128 {
+/// The XLM is locked until the loan is paid, and the loan can't be paid until the XLM is sold. But
+/// Blend lets go of the part that the loan doesn't need. Selling that pays off a part of the loan,
+/// which frees some more, and so on. Early on, two rounds are enough. Near the low limit it is about
+/// eight. One flash loan would do, but only while Blend has XLM to lend, and a sale can't wait.
+pub fn pay_off_by_selling(env: &Env, setup: &Setup, loan: &Loan, price: i128) -> (i128, i128) {
     let this = env.current_contract_address();
+    let (pool, seller) = (blend::Client::new(env, &setup.pool), SellerClient::new(env, &setup.seller));
     let xlm = TokenClient::new(env, &setup.xlm);
-    let before = xlm.balance(&this);
-    TokenClient::new(env, &setup.dollars).approve(&this, &setup.pool, &loan.owed, &env.ledger().sequence());
     let request =
         |request_type, address: &Address, amount| blend::Request { request_type, address: address.clone(), amount };
-    let requests = vec![
-        env,
-        request(REPAY, &setup.dollars, loan.owed),
-        // A little more than it lent, because it rounds what is owed up. What's over comes back.
-        request(REPAY, &setup.xlm, sold + ONE),
-        // Blend reads any amount over the balance as all of it.
-        request(WITHDRAW_COLLATERAL, &setup.xlm, i64::MAX as i128),
-    ];
-    let flash = blend::FlashLoan { contract: setup.seller.clone(), asset: setup.xlm.clone(), amount: sold };
-    blend::Client::new(env, &setup.pool).flash_loan(&this, &flash, &requests);
-    xlm.balance(&this) - before
+    let before = xlm.balance(&this);
+    let (mut owed, mut kept, mut sold, mut dollars) = (loan.owed, loan.xlm, 0, 0);
+    for _ in 0..MOST_ROUNDS {
+        // Blend rounds against us. This is far more than it can add up to.
+        let needed = seller.quote(&(owed + DUST));
+        let is_last = needed <= kept - loan.xlm_for(owed, price);
+        let next = if is_last { needed } else { kept - loan.xlm_for(owed, price) };
+        require(env, next > 0, Error::MoreXlm);
+        let mut requests = vec![env];
+        if dollars > 0 {
+            let_pool_take(env, setup, &setup.dollars, dollars);
+            requests.push_back(request(REPAY, &setup.dollars, dollars));
+        }
+        requests.push_back(request(WITHDRAW_COLLATERAL, &setup.xlm, next));
+        pool.submit(&this, &this, &setup.seller, &requests);
+        dollars = seller.sell(&next, &this);
+        (sold, kept, owed) = (sold + next, kept - next, owed - dollars);
+        if is_last {
+            pay_off(env, setup, &Loan { owed: dollars, ..*loan });
+            return (sold, xlm.balance(&this) - before);
+        }
+    }
+    panic_with_error!(env, Error::MoreXlm)
 }
 
 /// Today's price of one XLM.

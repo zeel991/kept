@@ -28,8 +28,6 @@ enum Key {
 pub enum Error {
     /// Those dollars cost more than `most` right now.
     PriceMoved = 2,
-    /// It only sells XLM.
-    NotXlm = 3,
 }
 
 #[contract]
@@ -67,19 +65,15 @@ impl Seller {
         amount
     }
 
-    /// Blend calls this in the middle of a flash loan (ERC-3156), after it has sent the XLM here.
-    /// The dollars go to `caller`, who took the loan and still has to pay it back. Nothing here
-    /// belongs to anyone in between, so it doesn't matter who calls.
-    pub fn exec_op(env: Env, caller: Address, token: Address, amount: i128, _fee: i128) {
-        if token != get(&env, Key::Xlm) {
-            panic_with_error!(&env, Error::NotXlm);
-        }
-        sell(&env, amount, &caller, None);
+    /// Sells XLM that was sent here just before, in the same transaction, and gives `to` everything
+    /// that it brought. Nothing here belongs to anyone in between, so it doesn't matter who calls.
+    pub fn sell(env: Env, xlm: i128, to: Address) -> i128 {
+        sell(&env, xlm, &to, None)
     }
 }
 
 /// Sells `amount` of the XLM that is here. `to` gets `dollars`, or everything that it brought.
-fn sell(env: &Env, amount: i128, to: &Address, dollars: Option<i128>) {
+fn sell(env: &Env, amount: i128, to: &Address, dollars: Option<i128>) -> i128 {
     let (xlm, token, this) = (get(env, Key::Xlm), get(env, Key::Dollars), env.current_contract_address());
     let (router, path) = (router(env), vec![env, xlm.clone(), token.clone()]);
     // The router moves our XLM to the pair, one call further down than we may by default.
@@ -97,7 +91,9 @@ fn sell(env: &Env, amount: i128, to: &Address, dollars: Option<i128>) {
     // Whoever called has limited the amount already, and the transaction has a time limit.
     let deadline = env.ledger().timestamp() + 1;
     let amounts = router.swap_exact_tokens_for_tokens(&amount, &dollars.unwrap_or(0), &path, &this, &deadline);
-    TokenClient::new(env, &token).transfer(&this, to, &dollars.unwrap_or(amounts.get_unchecked(1)));
+    let brought = dollars.unwrap_or(amounts.get_unchecked(1));
+    TokenClient::new(env, &token).transfer(&this, to, &brought);
+    brought
 }
 
 fn router(env: &Env) -> RouterClient<'_> {
@@ -135,10 +131,15 @@ mod tests {
     }
 
     #[test]
-    fn only_sells_xlm() {
+    fn sells_what_was_sent_to_it() {
         let market = Market::open(ONE / 4);
         let seller = SellerClient::new(&market.env, &market.seller(Seller));
-        let result = seller.try_exec_op(&seller.address, &market.dollars.address, &ONE, &0);
-        assert_eq!(result, Err(Ok(Error::NotXlm.into())));
+        let person = market.person(1_000, 0);
+        market.xlm.transfer(&person, &seller.address, &(100 * ONE));
+        let brought = seller.sell(&(100 * ONE), &person);
+        assert!(brought > 24 * ONE && brought < 25 * ONE);
+        assert_eq!(market.dollars.balance(&person), brought);
+        // There is nothing left to take.
+        assert!(seller.try_sell(&ONE, &person).is_err());
     }
 }
