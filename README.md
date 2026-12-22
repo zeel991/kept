@@ -1,18 +1,24 @@
 # Pata
 
-Trade XLM, and pay any address from your position. *Pata* (पता) is Hindi for address.
+Trade 20 markets, and pay any address from an open position. *Pata* (पता) is Hindi for address.
 
 **Try it: [pata-mu.vercel.app](https://pata-mu.vercel.app)**, on Stellar's test network, with nothing to sign up for.
 
-You hold XLM and owe someone $40. Selling means closing your position. With Pata you set some of the
+Say you follow gold up with $60, and it does go up. When you have to pay a shop $20, you pay it out of
+that trade: just enough of it closes, the shop gets its dollars in the same transaction, and the rest
+stays open.
+
+Or you hold XLM and owe someone $40. Selling means closing your position. With Pata you set some of the
 XLM aside, and [Blend](https://blend.capital) lends the dollars against it and pays them straight away.
 You choose two prices. If XLM falls to the low one or rises to the high one, just enough of it is
 sold to pay off the loan, and the rest comes back to you. Until then the profit or loss is still yours.
 
-Around that, three more things work:
+Around that, four more things work:
 
-- **Trade** buys and sells XLM on [Soroswap](https://soroswap.finance), and shows what you paid, what
-  it's worth, and what stands behind your payments.
+- **Trade** follows the price of ten coins, eight currencies and gold, up or down, on a market of our
+  own. You put dollars in and can't lose more than that.
+- **XLM** you buy and sell for real, on [Soroswap](https://soroswap.finance). The app shows what you
+  paid, what it's worth, and what stands behind your payments.
 - **Pay off a loan by selling.** Just enough of the XLM behind it goes to Soroswap. This also happens
   by itself at your two prices, without anyone else's dollars.
 - **Earn** lends your spare dollars at Blend, and a payment to a shop can come straight from there.
@@ -37,15 +43,16 @@ npm start
 The app opens in your browser and makes a practice account with 10,000 test XLM. There is nothing to
 sign up for, and no key or wallet to add. Then:
 
-1. Open **Trade** and buy some XLM on Soroswap with free test dollars. Then drag **Try another price**
-   up. It stands beside the app, or at the bottom of **Trade** on a phone, and moves XLM for your
-   account only. Your profit follows it.
-2. Press **Pay from this position**, pick **A practice shop**, type 40 and slide to pay. The shop has
-   its dollars, and your XLM is set aside, not sold.
-3. Drag the price down past the one that sells. Just enough XLM is sold to pay off the loan, and the
-   rest comes back.
-4. Open **Earn on your dollars** and put your test dollars to work. The next time you pay the shop, tap
-   **Keep my XLM** and pick the dollars that earn.
+1. Open **Trade**, pick **Gold**, press **Up**, take the free test dollars and put $50 in. Press
+   **Watch it**, then drag **Try another price** up. It stands beside the app, or further down on a
+   phone, and moves gold for your account only. Your profit follows it.
+2. Press **Pay from it**, pick **A practice shop**, type 20 and slide to pay. The shop has its dollars,
+   and the rest of your trade is still open. **Close it** brings that back.
+3. Pay the shop another $40. Tap the line above the keys to pick **Keep my XLM**: the shop has its
+   dollars, and your XLM is set aside, not sold. Now open **Trade**, then **XLM**, and drag the price
+   down past the one that sells. Just enough XLM is sold to pay off the loan, and the rest comes back.
+4. Open **Earn on your dollars**, under XLM, and put your test dollars to work. The next time you
+   pay the shop, tap the line above the keys and pick the dollars that earn.
 5. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
    dollars arrive once it reaches the test inbox, which takes from one to ten minutes.
 
@@ -68,10 +75,30 @@ npm --prefix web run test:app           # the app itself, in Chrome
 | [`payment`](contracts/payment) | One for each open payment. Holds the loan, the two prices and any dollars that wait. |
 | [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
 | [`seller`](contracts/seller) | Sells XLM on Soroswap to pay a shop or a loan. Holds nothing. |
+| [`trading`](contracts/trading) | Follows 19 prices up or down with dollars, against one pool. Has no owner, can't be changed. |
 | [`practice-price`](contracts/practice-price) | Only for trying the app: Reflector's XLM price, times a percentage you set for yourself. |
 | [`practice-market`](contracts/practice-market) | Only for trying the app: swaps XLM and test dollars at that price, for 0.3%, and gives away test dollars. |
+| [`practice-moves`](contracts/practice-moves) | Only for trying the app: how far you moved each of the other prices for yourself. |
 
-**Trades go to Soroswap.** The app asks its router for a quote, shows how
+**A trade can always be paid out.** It's worth what you put in, plus or minus the percentage that the
+price has moved since. It ends at nothing or at twice what you put in, whatever happens. Each trade sets
+aside enough of the pool for the best case, and once the pool can't do that it takes no new ones. So
+nobody has to be sold off in a hurry. Nothing is
+borrowed, so a 10% move is a 10% profit or loss.
+
+**You follow a price, you don't own the coin.** This market is ours alone, on the test network. We
+filled its pool with $5,000 of test dollars. It earns what traders lose and pays what they win. If it
+can't cover a new trade, the app adds some dollars that a throwaway account borrows at Blend. The prices
+come from [Reflector](https://reflector.network), and the contract asks for them itself. It refuses one
+that is over 15 minutes old. The list of markets is [a file](deployments/markets.json), and these are
+all that Reflector's test feeds had a fresh price for on December 22. We found no free feed there for
+stocks.
+
+**Paying from a trade closes just enough of it.** The app says how much of what you put in that takes.
+The contract works it out again at its own price, and refuses if it would take over 0.5% more. This works for a Stellar
+address. For an email address or a handle, close the trade first and pay with the dollars.
+
+**XLM goes to Soroswap.** The app asks its router for a quote, shows how
 far that is from the live price, and signs for at most 1% worse. When you pay by selling, our
 [`seller`](contracts/seller) contract buys exactly the dollars that are owed and passes them on, in a
 single transaction, because Soroswap's router only pays out to whoever signs.
@@ -138,7 +165,7 @@ From each project's own pages, read on December 22, 2026:
 | --- | --- | --- | --- | --- |
 | Who can collect | Whoever has the link | Whoever signs in to Sendzz | Whoever gets a code by email | Whoever owns the inbox, or the handle on X |
 | How that's checked | It isn't | A sign-in | A 6-digit code | A contract checks the email's own signature |
-| Where the money comes from | Your balance | Your USDC | Your USDC, XLM or other tokens | A loan against XLM you keep, a sale of it, or your dollars |
+| Where the money comes from | Your balance | Your USDC | Your USDC, XLM or other tokens | An open trade, a loan against XLM you keep, a sale of it, or your dollars |
 | Better there than here | Instant | Open for real money, with cash-out to a bank | Paying many people, on a schedule | |
 
 Collecting from Pata takes more effort than typing a code: you send an email and wait a few minutes.
@@ -152,7 +179,7 @@ Storing anything there has become dear: a payment that keeps XLM can cost 30 tes
 is used again, and over 400 in a new one, which is more than a plain transaction can even offer. So the
 app opens a throwaway account that pays all the fees, in fee-bump transactions, and your XLM stays whole.
 
-These are from one run of `test:network`:
+These are from runs of `test:network`:
 
 | What | Transaction | What came after |
 | --- | --- | --- |
@@ -162,9 +189,10 @@ These are from one run of `test:network`:
 | $40 to an inbox that never answers | [paid](https://stellar.expert/explorer/testnet/tx/737cdd5fac057ede973715ba58acbc091d8a6e722b8c4674f76165ceb8bdfcc4) | [taken back](https://stellar.expert/explorer/testnet/tx/bce4c27c3d5c836852c6908397b1399ad69117c58b73803352b8fe8d6442d328) |
 | Trading on Soroswap | [bought](https://stellar.expert/explorer/testnet/tx/be03a4777fec2c08d70dd7996497d9c32b21535714014e1c8e3126752979eee8) | [sold](https://stellar.expert/explorer/testnet/tx/c461ca8a76e649673971bfbf0e516c896961b7841eacc2f98bd1f78c0063c918), and [paid a shop by selling](https://stellar.expert/explorer/testnet/tx/c19d2a71bd4dcec1c223e9fa5a2591b935488c998d8c848d30feda9c15924178) |
 | A loan that ends early | | [paid off by selling on Soroswap](https://stellar.expert/explorer/testnet/tx/57a37b1fdc169f279d87ed4c8e4d1a04d34153b14141d797f30106ae7953e22d) |
+| $50 on gold going up | [opened](https://stellar.expert/explorer/testnet/tx/882af4c03ad1f83f7f158e8f1ed89a9436b0385e1db8675c3808d0c361ad4c31) | [paid a shop $20 out of it](https://stellar.expert/explorer/testnet/tx/6616d5c20f7b5013132883f3285a1567df0766466fb4047fa1c5df97e611d297), then [closed the rest](https://stellar.expert/explorer/testnet/tx/92be4499c34501513d9a3b3d1a5957b6d22178c1e6d43664b8cffb035b5a4440) |
 | Dollars that earn | [put to work at Blend](https://stellar.expert/explorer/testnet/tx/d85067af2326a3e80e6ef591a0a842d062525a94d9ec4172d7b5d2a9a4a45198) | [paid a shop from there](https://stellar.expert/explorer/testnet/tx/aee29253faae7f0c010433e83141d561064288b18886cb1a35bb1f763ce3ade7) |
 
-The emails in that run are signed with keys that the test makes itself. We also collected a payment
+The emails in those runs are signed with keys that the test makes itself. We also collected a payment
 with a real email from Gmail. It isn't linked here, because it shows its sender's address. A handle on
 X hasn't been tried with a real email from X yet, only with emails that the test signs in the same form.
 
@@ -183,6 +211,9 @@ It has had no audit and has never held real money.
 | Selling the XLM too cheaply | Whoever moves Soroswap's price first | At a price limit, the contract refuses more than 5% under Reflector's price. |
 | Selling before a limit is reached | Whoever controls the price feed | Nothing but Reflector's own design. |
 | A crash too fast for the low price | The market | The contract asks for 8% more XLM than Blend needs at that price. Past that, Blend may sell all of it. |
+| Trading on a move that the feed hasn't posted yet | Anyone who watches an exchange | **Only the fee does, in part.** Prices are five to ten minutes old. Someone who knows of a 1% jump in Bitcoin gains 0.4% after both fees, or $1 on the $250 that one trade may hold. For real money it needs a faster feed. |
+| Winning more than the pool has | Traders who are all right at once | The pool can pay every open trade twice what was put in. It can still lose all it has, and then nobody new can trade. |
+| Leaving a trade open for good | Its owner | After a week anyone may end it. Its worth goes to the owner. If the feed has died by then, what was put in goes back. |
 | Taking what waits in a contract | Its owner | It has none, and nobody can change its code. A mistake in it can't be fixed either. |
 | Holding up an email | Whoever fills the test inbox (maildrop.cc is public) | They can delay a claim, not redirect it. You can also hand over a saved email yourself. |
 
@@ -195,7 +226,9 @@ And some limits:
 - **Dollars count as $1.** The contract doesn't watch the price of USDC.
 - **Your average price lives in your browser.** The chain has every trade, but the app doesn't read
   old ones back. Another browser starts a new practice account.
-- The practice price, the practice market, the practice accounts and the person who pays off your loan
+- **The market for trades is an experiment.** For real money, whoever fills its pool takes the other side
+  of every trade and can lose it, and most countries have rules for that. We'd settle both first.
+- The practice prices, the practice market, the practice accounts and the person who pays off your loan
   after you move the slider are there for the test network. The rest is what would run for real.
 
 We left two things out because they would mislead. Aquarius also trades XLM on the test network, but at a
