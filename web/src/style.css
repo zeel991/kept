@@ -145,10 +145,10 @@ svg {
     color: #ffffff8f;
   }
   .beside .lines {
-    inset: 0 auto auto 0;
-    width: 50vw;
+    inset: 0;
+    width: 100vw;
     height: 100vh;
-    opacity: 0.6;
+    opacity: 0.45;
   }
   .narrow-only {
     display: none;
@@ -269,7 +269,7 @@ svg {
 .top .line {
   justify-content: center;
 }
-.top .text {
+.top .line .text {
   flex: 0 1 auto;
 }
 .top > :last-child {
@@ -1145,7 +1145,7 @@ section > header svg {
 .holding p {
   color: var(--soft);
 }
-.chart {
+.chart > div {
   position: relative;
 }
 .chart svg {

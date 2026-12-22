@@ -23,24 +23,26 @@ export function PastDay({ limits, price }: { limits: Limits; price: bigint }) {
   const change = prices?.length ? (Number(price) / Number(prices[0]) - 1) * 100 : null;
   return (
     <figure className="chart">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`XLM is at ${format.price(price)}`}>
-        <defs>
-          <linearGradient id="fade" x2="0" y2="1">
-            <stop stopColor="#0a4a37" stopOpacity="0.16" />
-            <stop offset="1" stopColor="#0a4a37" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {prices && (
-          <>
-            <path d={`${line}L${x(last)} ${HEIGHT}L0 ${HEIGHT}Z`} fill="url(#fade)" />
-            <path d={line} fill="none" stroke="#0a4a37" strokeWidth="2" strokeLinejoin="round" />
-          </>
-        )}
-        <path d={`M0 ${y(limits.high)}H${WIDTH}M0 ${y(limits.low)}H${WIDTH}`} stroke="#c39a55" strokeWidth="1.2" strokeDasharray="3 4" />
-        <circle cx={x(last)} cy={y(price)} r="5.5" fill="#0a4a37" stroke="#fff" strokeWidth="2.5" />
-      </svg>
-      <span style={{ top: `${(y(limits.high) / HEIGHT) * 100}%` }}>Sells at {format.price(limits.high)}</span>
-      <span style={{ top: `${(y(limits.low) / HEIGHT) * 100}%` }}>Sells at {format.price(limits.low)}</span>
+      <div>
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`XLM is at ${format.price(price)}`}>
+          <defs>
+            <linearGradient id="fade" x2="0" y2="1">
+              <stop stopColor="#0a4a37" stopOpacity="0.16" />
+              <stop offset="1" stopColor="#0a4a37" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {prices && (
+            <>
+              <path d={`${line}L${x(last)} ${HEIGHT}L0 ${HEIGHT}Z`} fill="url(#fade)" />
+              <path d={line} fill="none" stroke="#0a4a37" strokeWidth="2" strokeLinejoin="round" />
+            </>
+          )}
+          <path d={`M0 ${y(limits.high)}H${WIDTH}M0 ${y(limits.low)}H${WIDTH}`} stroke="#c39a55" strokeWidth="1.2" strokeDasharray="3 4" />
+          <circle cx={x(last)} cy={y(price)} r="5.5" fill="#0a4a37" stroke="#fff" strokeWidth="2.5" />
+        </svg>
+        <span style={{ top: `${(y(limits.high) / HEIGHT) * 100}%` }}>Sells at {format.price(limits.high)}</span>
+        <span style={{ top: `${(y(limits.low) / HEIGHT) * 100}%` }}>Sells at {format.price(limits.low)}</span>
+      </div>
       <figcaption>
         XLM is at <b>{format.price(price)}</b>
         {change !== null && `, ${change >= 0 ? "up" : "down"} ${Math.abs(change).toFixed(1)}% since yesterday`}

@@ -308,7 +308,7 @@ function Review({ person, amount, note, kept, limits, onLimits, onClose }: {
           </>
         )}
         <dt>Network fee</dt>
-        <dd>{prepared ? `Up to ${format.xlm(prepared.fee, 0)}` : trial.problem ? "Unknown" : "Checking…"}</dd>
+        <dd>{prepared ? `Up to ${format.xlm(prepared.fee, 0)} on testnet` : trial.problem ? "Unknown" : "Checking…"}</dd>
         {isWaiting && (
           <>
             <dt>If {first} doesn't collect</dt>
@@ -316,7 +316,7 @@ function Review({ person, amount, note, kept, limits, onLimits, onClose }: {
               <select aria-label="Take it back after" value={wait} onChange={(event) => setWait(event.target.value as Wait)}>
                 {Object.keys(WAITS).map((name) => (
                   <option key={name} value={name}>
-                    Take it back after {name}
+                    Back after {name}
                   </option>
                 ))}
               </select>
