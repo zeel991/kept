@@ -1,64 +1,44 @@
-import { Asset, contract, Horizon } from "@stellar/stellar-sdk";
+import { contract, Horizon, Asset } from "@stellar/stellar-sdk";
 import { test } from "vitest";
 import * as chain from "../src/lib/chain";
-import { newAccount } from "../src/lib/practice";
 const { server } = chain;
 const big = (_: string, v: unknown) => (typeof v === "bigint" ? String(v) : v);
-const log = (...all: unknown[]) => console.log("V", ...all.map((one) => (typeof one === "string" ? one : JSON.stringify(one, big)?.slice(0, 1500))));
-const G = "https://noether-api.proudmeadow-533cf0d8.germanywestcentral.azurecontainerapps.io";
+const log = (...all: unknown[]) => console.log("V", ...all.map((one) => (typeof one === "string" ? one : JSON.stringify(one, big)?.slice(0, 900))));
 const safe = async (name: string, run: () => Promise<unknown>) => {
-  try { log(name, await run()); } catch (e) { log(name, "FAILED", String((e as Error)?.message ?? e).slice(0, 600)); }
+  try { log(name, await run()); } catch (e) { log(name, "FAILED", String((e as Error)?.message ?? e).slice(0, 300)); }
 };
-test("noether", { timeout: 280_000 }, async () => {
-  const at = async (contractId: string, publicKey?: string): Promise<any> =>
-    contract.Client.from({ contractId, rpcUrl: chain.RPC_URL, networkPassphrase: chain.NETWORK, server, publicKey } as never);
-  const get = async (url: string) => {
-    const r = await fetch(url, { headers: { Origin: "https://pata-mu.vercel.app" } });
-    log(url.slice(0, 80), r.status, "cors", r.headers.get("access-control-allow-origin") ?? "none");
-    return r.text();
-  };
-  let ids: any = { market: "CBHHWFAYLB3SXJCE232DC6WNSK74IBEOROAGCI2AFBA2H5NQOH2KYKNN", vault: "CBSWA5P75NGV2LP5KOY7A7LOAX2CENI5OYBSJ5IVLHENKQJF2I3ZBSYE", noetherRouter: "CBDVQKYEN6QMRGQZC77DFYEQXQHDMCVJ3TPBJKNERJVMIESA6GQT44LG", noeracleShim: "CDRQJDCZ2EKIVAM6D6U2YFTE7VNMN3TFUUJGZ5SKAFB5TCLMSHSSWU6N", usdcToken: "CA63EPM4EEXUVUANF6FQUJEJ37RWRYIXCARWFXYUMPP7RLZWFNLTVNR4" };
-  await safe("health", async () => {
-    const health = JSON.parse(await get(`${G}/v1/health`));
-    const live = Object.fromEntries(Object.entries(health.contracts ?? {}).map(([k, v]: any) => [k, v.address ?? v]));
-    ids = { ...ids, ...live };
-    return { ...health, contracts: live };
-  });
-  await safe("markets", async () => (await get(`${G}/v1/markets`)).slice(0, 1200));
-  let latest = "";
-  await safe("latest", async () => (latest = await get("https://api.noeracle.org/v1/latest")).slice(0, 1200));
-  log("now", Math.floor(Date.now() / 1000));
-  const market = await at(ids.market);
-  for (const [name, args] of [["get_pause_state"], ["get_config"], ["is_asset_halted", { asset: "BTC" }], ["get_asset_risk", { asset: "BTC" }], ["get_asset_risk", { asset: "ETH" }]] as any)
-    await safe(name, async () => (await market[name](args)).result);
-  await safe("shim", async () => (await (await at(ids.noeracleShim)).lastprice({ asset: "BTC" })).result);
-  await safe("pool", async () => (await (await at(ids.vault)).get_pool_info()).result);
-  const router = await at(ids.noetherRouter);
-  log("router", Object.keys(router).length);
-  let name = "";
-  await safe("usdc", async () => (name = (await (await at(ids.usdcToken)).name()).result));
-  const [code, issuer] = name.split(":");
+test("coins", { timeout: 280_000 }, async () => {
+  const at = async (contractId: string): Promise<any> =>
+    contract.Client.from({ contractId, rpcUrl: chain.RPC_URL, networkPassphrase: chain.NETWORK, server } as never);
+  const pool = await at(chain.addresses.pool);
+  const config = (await pool.get_config()).result;
+  log("config", config);
+  const oracle = await at(config.oracle);
   const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
-  const asset = new Asset(code, issuer);
-  await safe("asks", async () => (await horizon.orderbook(asset, Asset.native()).call()));
-  await safe("pools", async () => (await horizon.liquidityPools().forAssets(asset).call()).records.map((r: any) => [r.reserves, r.fee_bp]));
-  await safe("issuer", async () => { const a: any = await horizon.loadAccount(issuer); return [a.flags, a.home_domain]; });
-  const soroswap = await at(chain.addresses.soroswap);
-  await safe("pairs", async () => {
-    const factory = await at((await soroswap.get_factory()).result);
-    const out: any = {};
-    for (const [k, other] of [["dollars", chain.addresses.dollars], ["xlm", chain.addresses.xlm]] as any)
-      try { out[k] = (await factory.get_pair({ token_a: ids.usdcToken, token_b: other })).result; } catch (e) { out[k] = String(e).slice(0, 80); }
-    return out;
-  });
-  // Does the call itself go through, up to the point where the dollars are missing?
-  await safe("open without dollars", async () => {
-    const person = await newAccount();
-    const btc = JSON.parse(latest).assets["BTC/USD"];
-    log("attestation", btc);
-    const mine = await at(ids.noetherRouter, person.publicKey());
-    const tx = await mine.open_with_price({ trader: person.publicKey(), collateral: 10n * chain.ONE, leverage: 1, direction: 0, acceptable_price: BigInt(btc.price) * 101n / 100n,
-      att: { asset: "BTC", prices: [BigInt(btc.price)], timestamp: BigInt(btc.timestamp), round_id: BigInt(btc.round_id), pubkeys: [Buffer.from(btc.publisher, "hex")], sigs: [Buffer.from(btc.signature, "hex")] } });
-    return tx.simulation?.error ?? tx.result;
-  });
+  const router = await at(chain.addresses.soroswap);
+  const factory = await at((await router.get_factory()).result);
+  const reserves = (await pool.get_reserve_list()).result;
+  for (const asset of reserves) {
+    const token = await at(asset);
+    const name = (await token.name()).result;
+    log("COIN", asset, name, (await token.symbol()).result, "decimals", (await token.decimals()).result);
+    await safe(" reserve", async () => {
+      const r = (await pool.get_reserve({ asset })).result;
+      return { c_factor: r.config.c_factor, l_factor: r.config.l_factor, max_util: r.config.max_util, enabled: r.config.enabled, cap: r.config.supply_cap,
+        supplied: Number(r.data.b_supply * r.data.b_rate) / 1e12 / 10 ** r.config.decimals, borrowed: Number(r.data.d_supply * r.data.d_rate) / 1e12 / 10 ** r.config.decimals };
+    });
+    await safe(" oracle", async () => [(await oracle.lastprice({ asset: { tag: "Stellar", values: [asset] } })).result, (await oracle.decimals()).result]);
+    await safe(" admin", async () => (await token.admin()).result);
+    for (const [k, other] of [["dollars", chain.addresses.dollars], ["xlm", chain.addresses.xlm]])
+      if (asset !== other) await safe(` pair ${k}`, async () => {
+        const pair = (await factory.get_pair({ token_a: asset, token_b: other })).result;
+        const id = pair.unwrap ? pair.unwrap() : pair;
+        const p = await at(id);
+        return [id, (await p.token_0()).result.slice(0, 5), (await p.get_reserves()).result];
+      });
+    const [code, issuer] = name.split(":");
+    if (issuer) await safe(" issuer", async () => { const a: any = await horizon.loadAccount(issuer); return [a.flags, (await horizon.orderbook(new Asset(code, issuer), Asset.native()).limit(3).call()).asks.slice(0, 2)]; });
+  }
+  log("now", Math.floor(Date.now() / 1000));
+  await safe("reflector", async () => (await (await at(chain.addresses.reflector)).assets()).result);
 });
