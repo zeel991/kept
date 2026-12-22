@@ -1,30 +1,35 @@
-//! Sells just enough XLM on Soroswap to pay someone, in one transaction.
+//! Sells XLM for dollars on Soroswap, for people who pay by selling and for payments that pay off
+//! their own loan.
 //!
-//! Soroswap's router only pays out to whoever signs, so this passes the dollars on. It never holds
-//! any money, and the payer signs for exactly this sale and this payment.
+//! It holds nothing between calls and has no owner. It sells as itself, so nobody signs for an
+//! amount that depends on a price: people sign for the most that they would sell, and get the rest
+//! back in the same transaction.
 
 #![no_std]
 
-use soroban_sdk::{contract, contractclient, contractimpl, contracttype, token::TokenClient, vec, Address, Env, Vec};
-
-/// The part of Soroswap's router that this uses. A call that goes wrong stops the transaction.
-#[contractclient(name = "RouterClient")]
-pub trait Router {
-    fn swap_tokens_for_exact_tokens(
-        env: Env,
-        amount_out: i128,
-        amount_in_max: i128,
-        path: Vec<Address>,
-        to: Address,
-        deadline: u64,
-    ) -> Vec<i128>;
-}
+use shared::RouterClient;
+use soroban_sdk::{
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contracterror, contractimpl, contracttype, panic_with_error,
+    token::TokenClient,
+    vec, Address, Env, IntoVal, Symbol,
+};
 
 #[contracttype]
 enum Key {
     Router,
     Xlm,
     Dollars,
+}
+
+#[contracterror]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Error {
+    /// Those dollars cost more than `most` right now.
+    PriceMoved = 2,
+    /// It only sells XLM.
+    NotXlm = 3,
 }
 
 #[contract]
@@ -39,70 +44,101 @@ impl Seller {
         storage.set(&Key::Dollars, &dollars);
     }
 
-    /// Pays `to` exactly `dollars`, and returns how much XLM that took, which is never over `most`.
+    /// How much XLM it takes to get `dollars` right now.
+    pub fn quote(env: Env, dollars: i128) -> i128 {
+        let path = vec![&env, get(&env, Key::Xlm), get(&env, Key::Dollars)];
+        router(&env).router_get_amounts_in(&dollars, &path).get_unchecked(0)
+    }
+
+    /// Pays `to` exactly `dollars`, and returns how much of the person's XLM that took. They sign
+    /// for `most`, and what isn't needed goes straight back.
     pub fn sell_and_pay(env: Env, person: Address, to: Address, dollars: i128, most: i128) -> i128 {
         person.require_auth();
-        let get = |key: Key| -> Address { env.storage().instance().get(&key).unwrap() };
-        let (xlm, token) = (get(Key::Xlm), get(Key::Dollars));
-        let path = vec![&env, xlm, token.clone()];
-        // The transaction has a time limit of its own.
-        let deadline = env.ledger().timestamp() + 1;
-        let amounts = RouterClient::new(&env, &get(Key::Router))
-            .swap_tokens_for_exact_tokens(&dollars, &most, &path, &person, &deadline);
-        TokenClient::new(&env, &token).transfer(&person, &to, &dollars);
-        amounts.get_unchecked(0)
+        let (xlm, this) = (TokenClient::new(&env, &get(&env, Key::Xlm)), env.current_contract_address());
+        let amount = Self::quote(env.clone(), dollars);
+        if amount > most {
+            panic_with_error!(&env, Error::PriceMoved);
+        }
+        xlm.transfer(&person, &this, &most);
+        sell(&env, amount, &to, Some(dollars));
+        if most > amount {
+            xlm.transfer(&this, &person, &(most - amount));
+        }
+        amount
     }
+
+    /// Blend calls this in the middle of a flash loan (ERC-3156), after it has sent the XLM here.
+    /// The dollars go to `caller`, who took the loan and still has to pay it back. Nothing here
+    /// belongs to anyone in between, so it doesn't matter who calls.
+    pub fn exec_op(env: Env, caller: Address, token: Address, amount: i128, _fee: i128) {
+        if token != get(&env, Key::Xlm) {
+            panic_with_error!(&env, Error::NotXlm);
+        }
+        sell(&env, amount, &caller, None);
+    }
+}
+
+/// Sells `amount` of the XLM that is here. `to` gets `dollars`, or everything that it brought.
+fn sell(env: &Env, amount: i128, to: &Address, dollars: Option<i128>) {
+    let (xlm, token, this) = (get(env, Key::Xlm), get(env, Key::Dollars), env.current_contract_address());
+    let (router, path) = (router(env), vec![env, xlm.clone(), token.clone()]);
+    // The router moves our XLM to the pair, one call further down than we may by default.
+    env.authorize_as_current_contract(vec![
+        env,
+        InvokerContractAuthEntry::Contract(SubContractInvocation {
+            context: ContractContext {
+                contract: xlm.clone(),
+                fn_name: Symbol::new(env, "transfer"),
+                args: (this.clone(), router.router_pair_for(&xlm, &token), amount).into_val(env),
+            },
+            sub_invocations: vec![env],
+        }),
+    ]);
+    // Whoever called has limited the amount already, and the transaction has a time limit.
+    let deadline = env.ledger().timestamp() + 1;
+    let amounts = router.swap_exact_tokens_for_tokens(&amount, &dollars.unwrap_or(0), &path, &this, &deadline);
+    TokenClient::new(env, &token).transfer(&this, to, &dollars.unwrap_or(amounts.get_unchecked(1)));
+}
+
+fn router(env: &Env) -> RouterClient<'_> {
+    RouterClient::new(env, &get(env, Key::Router))
+}
+
+fn get(env: &Env, key: Key) -> Address {
+    env.storage().instance().get(&key).unwrap()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use shared::ONE;
-    use soroban_sdk::{testutils::Address as _, token::StellarAssetClient};
+    use testkit::Market;
 
-    /// Takes 10 XLM for a dollar, with the same rules about who signs as Soroswap's router.
-    #[contract]
-    struct TestRouter;
+    #[test]
+    fn pays_exactly_and_gives_back_what_it_did_not_need() {
+        let market = Market::open(ONE / 4);
+        let seller = SellerClient::new(&market.env, &market.seller(Seller));
+        let (person, shop) = (market.person(1_000, 0), market.person(0, 0));
+        let has = |who: &Address| (market.xlm.balance(who), market.dollars.balance(who));
 
-    #[contractimpl]
-    impl Router for TestRouter {
-        fn swap_tokens_for_exact_tokens(
-            env: Env,
-            amount_out: i128,
-            amount_in_max: i128,
-            path: Vec<Address>,
-            to: Address,
-            deadline: u64,
-        ) -> Vec<i128> {
-            to.require_auth();
-            let (this, amount_in) = (env.current_contract_address(), amount_out * 10);
-            assert!(env.ledger().timestamp() < deadline && amount_in <= amount_in_max);
-            TokenClient::new(&env, &path.get_unchecked(0)).transfer(&to, &this, &amount_in);
-            TokenClient::new(&env, &path.get_unchecked(1)).transfer(&this, &to, &amount_out);
-            vec![&env, amount_in, amount_out]
-        }
+        let quote = seller.quote(&(40 * ONE));
+        assert!(quote > 160 * ONE && quote < 162 * ONE); // 0.3%, and what a trade of this size moves.
+        assert_eq!(seller.sell_and_pay(&person, &shop, &(40 * ONE), &(170 * ONE)), quote);
+        assert_eq!((has(&person), has(&shop)), ((1_000 * ONE - quote, 0), (0, 40 * ONE)));
+        let (xlm, dollars) = has(&seller.address);
+        assert!(xlm == 0 && dollars < 10); // The exchange rounds, in our favor.
+
+        // A price that is too high leaves everything as it was.
+        let result = seller.try_sell_and_pay(&person, &shop, &(40 * ONE), &quote);
+        assert_eq!(result, Err(Ok(Error::PriceMoved.into())));
+        assert_eq!(has(&person).0, 1_000 * ONE - quote);
     }
 
     #[test]
-    fn pays_exactly_and_sells_no_more_than_it_needs() {
-        let env = Env::default();
-        env.mock_all_auths();
-        let token = || env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
-        let (xlm, dollars, router) = (token(), token(), env.register(TestRouter, ()));
-        let seller = SellerClient::new(&env, &env.register(Seller, (&router, &xlm, &dollars)));
-        let (person, shop) = (Address::generate(&env), Address::generate(&env));
-        StellarAssetClient::new(&env, &xlm).mint(&person, &(1_000 * ONE));
-        StellarAssetClient::new(&env, &dollars).mint(&router, &(100 * ONE));
-        let has =
-            |who: &Address| (TokenClient::new(&env, &xlm).balance(who), TokenClient::new(&env, &dollars).balance(who));
-
-        assert_eq!(seller.sell_and_pay(&person, &shop, &(40 * ONE), &(404 * ONE)), 400 * ONE);
-        assert_eq!((has(&person), has(&shop)), ((600 * ONE, 0), (0, 40 * ONE)));
-        assert_eq!(has(&seller.address), (0, 0));
-
-        // A price that is too high, or a market that has run out, leaves everything as it was.
-        assert!(seller.try_sell_and_pay(&person, &shop, &(40 * ONE), &(399 * ONE)).is_err());
-        assert!(seller.try_sell_and_pay(&person, &shop, &(60 * ONE + 1), &(1_000 * ONE)).is_err());
-        assert_eq!((has(&person), has(&shop)), ((600 * ONE, 0), (0, 40 * ONE)));
+    fn only_sells_xlm() {
+        let market = Market::open(ONE / 4);
+        let seller = SellerClient::new(&market.env, &market.seller(Seller));
+        let result = seller.try_exec_op(&seller.address, &market.dollars.address, &ONE, &0);
+        assert_eq!(result, Err(Ok(Error::NotXlm.into())));
     }
 }

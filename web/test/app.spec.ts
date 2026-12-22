@@ -63,7 +63,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.goto("/#/trade");
     await expect(page.getByText("since yesterday")).toBeVisible();
     await picture("trade-new");
-    await swap("Buy", "100", "Soroswap");
+    await swap("Buy", "20", "Soroswap");
     await move(112);
     await picture("trade-up");
     await swap("Sell", "60", "Practice market");
@@ -97,6 +97,30 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await picture("sold");
     await page.getByRole("button", { name: /Back to the real price/ }).click();
     await expect(page.getByText(/Moving XLM/)).toBeHidden();
+
+    // Dollars that earn until a shop gets them.
+    await page.goto("/#/earn");
+    await picture("earn-empty");
+    await page.getByRole("button", { name: /^Earn on/ }).click();
+    await expect(page.getByText("Done. See it on Stellar")).toBeVisible();
+    await picture("earn");
+    await page.goto("/#/pay");
+    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await page.getByRole("button", { name: /Keep my XLM/ }).click();
+    await page.getByRole("button", { name: /^Dollars that earn/ }).click();
+    await pay("9");
+
+    // A loan that ends early, by selling on Soroswap.
+    await page.goto("/#/pay");
+    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await pay("8");
+    await page.getByRole("link", { name: /kept/ }).click();
+    await page.getByRole("button", { name: "Pay it off" }).click();
+    await expect(page.getByRole("button", { name: /By selling \d/ })).toBeEnabled();
+    await picture("pay-off");
+    await page.getByRole("button", { name: /By selling \d/ }).click();
+    await expect(page.getByText("Settled with XLM")).toBeVisible();
+    await picture("sold-off");
 
     // An inbox, and a handle on X.
     await page.goto("/#/pay?to=meera@gmail.com");

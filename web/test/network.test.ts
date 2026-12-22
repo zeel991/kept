@@ -136,6 +136,44 @@ async function trade(venue: Venue) {
   console.log(`${venue}: live ${Number(own) / 1e7}, buys at ${Number(buying.rate) / 1e7}`);
 }
 
+test("pays off a loan by selling on Soroswap, with nobody's dollars", async () => {
+  const recipient = { tag: "Address", values: [shop.publicKey()] } as const;
+  const { id } = await pay({ recipient, amount: 40n * ONE, keep, expires: 0n });
+  const { owed, xlm } = (await chain.readPayment(id))!.loan!;
+  const before = await chain.readBalances(payer.publicKey());
+  const quote = await chain.askSoroswap(false, owed);
+  // Between the two prices, only the payer can do this.
+  await expect(chain.sellToClose(id, helper, quote)).rejects.toThrow();
+  await note("sold on Soroswap to pay it off", await chain.sellToClose(id, payer, quote));
+  expect((await chain.readPayment(id))!.loan).toBeNull();
+  const after = await chain.readBalances(payer.publicKey());
+  expect(after.dollars).toBe(before.dollars);
+  const sold = xlm - (after.xlm - before.xlm);
+  console.log(`kept ${Number(xlm) / 1e7} XLM, sold ${Number(sold) / 1e7} for $${Number(owed) / 1e7}`);
+  expect(sold > (quote * 98n) / 100n && sold < (quote * 102n) / 100n).toBe(true);
+});
+
+test("earns at Blend, and pays a shop straight from there", async () => {
+  const id = payer.publicKey();
+  await giveDollars(id, 50n * ONE);
+  await note("put to work", await chain.lendDollars(payer, 50n * ONE));
+  const { earns } = await chain.readLendingTerms();
+  console.log(`dollars earn ${(earns * 100).toFixed(2)}% a year`);
+  expect(near(await chain.readEarning(id), 50n * ONE)).toBe(true);
+  const before = (await chain.readBalances(shop.publicKey())).dollars;
+  const payment = await chain.prepareTakingOut(payer, shop.publicKey(), 20n * ONE);
+  await note("paid the shop from there", await payment.send());
+  expect(near((await chain.readBalances(shop.publicKey())).dollars - before, 20n * ONE)).toBe(true);
+  // Someone who hasn't accepted USDC yet can't be paid, and nothing leaves.
+  const stranger = Keypair.random();
+  await chain.server.fundAddress(stranger.publicKey());
+  await expect(chain.prepareTakingOut(payer, stranger.publicKey(), ONE)).rejects.toThrow(/trustline/);
+  const own = await chain.readBalances(id);
+  await (await chain.prepareTakingOut(payer, id, 2n ** 63n - 1n)).send();
+  expect(await chain.readEarning(id)).toBe(0n);
+  expect(near((await chain.readBalances(id)).dollars - own.dollars, 30n * ONE)).toBe(true);
+});
+
 test("takes back what nobody collected", async () => {
   const inbox = { owner: await sha256("nobody@example.com"), keys: [(await mailer.key()).id] };
   const paid = await pay({ recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(25) });

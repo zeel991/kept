@@ -7,6 +7,7 @@ import {
   addresses,
   openFeePayer,
   readBalances,
+  readEarning,
   readLendingTerms,
   readPayment,
   readPrice,
@@ -29,6 +30,8 @@ interface AccountState {
   price: bigint;
   realPrice: bigint;
   lending: LendingTerms;
+  /** Dollars at Blend, which earn until they are needed. */
+  earning: bigint;
   /** The payments that can still change, by their id. */
   payments: Record<string, PaymentView>;
   refresh: () => Promise<void>;
@@ -50,11 +53,12 @@ async function openAccount(): Promise<Keypair> {
 async function readAll(): Promise<Omit<AccountState, "refresh">> {
   const key = await (opening ??= openAccount());
   const address = key.publicKey();
-  const [balances, price, realPrice, lending, views] = await Promise.all([
+  const [balances, price, realPrice, lending, earning, views] = await Promise.all([
     readBalances(address),
     readPrice(address),
     readPrice(addresses.desk),
     readLendingTerms(),
+    readEarning(address),
     Promise.all(
       readHistory()
         .filter(isOpen)
@@ -69,6 +73,7 @@ async function readAll(): Promise<Omit<AccountState, "refresh">> {
     price,
     realPrice,
     lending,
+    earning,
     payments: Object.fromEntries(views.flatMap((view) => (view ? [[view.id, view]] : []))),
   };
 }

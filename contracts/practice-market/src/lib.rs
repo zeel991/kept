@@ -75,7 +75,7 @@ impl PracticeMarket {
         check_amount(&env, dollars);
         let xlm = dollars * (1000 - FEE) / 1000 * ONE / price(&env, &person);
         require(&env, xlm >= least, Error::PriceMoved);
-        token(&env, Key::Dollars).transfer(&person, &env.current_contract_address(), &dollars);
+        token(&env, Key::Dollars).transfer(&person, env.current_contract_address(), &dollars);
         pay_out(&env, Key::Xlm, &person, xlm);
         Bought { person, xlm, dollars }.publish(&env);
         xlm
@@ -88,7 +88,7 @@ impl PracticeMarket {
         let dollars = xlm * price(&env, &person) / ONE * (1000 - FEE) / 1000;
         check_amount(&env, dollars);
         require(&env, dollars >= least, Error::PriceMoved);
-        token(&env, Key::Xlm).transfer(&person, &env.current_contract_address(), &xlm);
+        token(&env, Key::Xlm).transfer(&person, env.current_contract_address(), &xlm);
         pay_out(&env, Key::Dollars, &person, dollars);
         Sold { to: person.clone(), person, xlm, dollars }.publish(&env);
         dollars
@@ -102,7 +102,7 @@ impl PracticeMarket {
         // Rounded up, so that no payment is free.
         let xlm = dollars * 1000 * ONE / (price(&env, &person) * (1000 - FEE)) + 1;
         require(&env, xlm <= most, Error::PriceMoved);
-        token(&env, Key::Xlm).transfer(&person, &env.current_contract_address(), &xlm);
+        token(&env, Key::Xlm).transfer(&person, env.current_contract_address(), &xlm);
         pay_out(&env, Key::Dollars, &to, dollars);
         Sold { person, to, xlm, dollars }.publish(&env);
         xlm

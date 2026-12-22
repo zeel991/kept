@@ -92,6 +92,31 @@ pub fn pay_off(env: &Env, setup: &Setup, loan: &Loan) -> i128 {
     xlm.balance(&this) - before
 }
 
+/// Pays off the loan by selling `sold` of the XLM, and brings back the rest. Returns how much.
+///
+/// The XLM is locked until the loan is paid, and the loan can't be paid until the XLM is sold. So
+/// Blend lends `sold` XLM for the length of this call (a flash loan). The seller turns it into
+/// dollars, these pay off the loan, and the XLM that comes free pays back what Blend just lent.
+pub fn pay_off_by_selling(env: &Env, setup: &Setup, loan: &Loan, sold: i128) -> i128 {
+    let this = env.current_contract_address();
+    let xlm = TokenClient::new(env, &setup.xlm);
+    let before = xlm.balance(&this);
+    TokenClient::new(env, &setup.dollars).approve(&this, &setup.pool, &loan.owed, &env.ledger().sequence());
+    let request =
+        |request_type, address: &Address, amount| blend::Request { request_type, address: address.clone(), amount };
+    let requests = vec![
+        env,
+        request(REPAY, &setup.dollars, loan.owed),
+        // A little more than it lent, because it rounds what is owed up. What's over comes back.
+        request(REPAY, &setup.xlm, sold + ONE),
+        // Blend reads any amount over the balance as all of it.
+        request(WITHDRAW_COLLATERAL, &setup.xlm, i64::MAX as i128),
+    ];
+    let flash = blend::FlashLoan { contract: setup.seller.clone(), asset: setup.xlm.clone(), amount: sold };
+    blend::Client::new(env, &setup.pool).flash_loan(&this, &flash, &requests);
+    xlm.balance(&this) - before
+}
+
 /// Today's price of one XLM.
 pub fn price(env: &Env, setup: &Setup, payer: &Address) -> i128 {
     let feed = FeedClient::new(env, &setup.feed);

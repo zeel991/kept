@@ -94,7 +94,7 @@ export interface Ending {
   text: Uint8Array;
 }
 interface Reserve {
-  config: Record<"c_factor" | "l_factor" | "util" | "r_base" | "r_one" | "r_two" | "r_three", number>;
+  config: Record<"index" | "c_factor" | "l_factor" | "util" | "r_base" | "r_one" | "r_two" | "r_three", number>;
   data: Record<"b_rate" | "d_rate" | "b_supply" | "d_supply" | "ir_mod", bigint>;
 }
 
@@ -116,6 +116,7 @@ interface Payment {
   settle(args: { number: number; helper: string; most: bigint }): Call<void>;
   close(args: { number: number; most: bigint }): Call<void>;
   set_limits(args: { number: number; limits: Limits }): Call<void>;
+  sell(args: { number: number; most: bigint }): Call<void>;
   claim(args: {
     number: number;
     to: string;
@@ -158,6 +159,8 @@ interface Token {
   transfer(args: { from: string; to: string; amount: bigint }): Call<void>;
 }
 interface Pool {
+  get_config(): Call<{ bstop_rate: number }>;
+  get_positions(args: { address: string }): Call<{ supply: Map<number, bigint> }>;
   get_reserve(args: { asset: string }): Call<Reserve>;
   submit(args: {
     from: string;
@@ -244,10 +247,11 @@ class FailedOnNetwork extends Error {}
 
 async function finish<T>(ready: contract.AssembledTransaction<T>): Promise<Sent & { result: T }> {
   sentCount++;
+  const { transactionData } = ready.simulationData; // Throws if the trial run failed.
   const fee = (storageFees.get(ready.simulation!)! * 6n) / 5n;
   const envelope = ready.built!.toEnvelope();
   if (envelope.type !== "envelopeTypeTx") throw new Error("Unknown kind of transaction");
-  const ext = xdr.TransactionExt.sorobanData(withResources(ready.simulationData.transactionData, fee));
+  const ext = xdr.TransactionExt.sorobanData(withResources(transactionData, fee));
   Object.assign(envelope.value.tx, { ext });
   const inner = new Transaction(envelope, NETWORK);
   inner.sign(ready.options.signTransaction as Keypair);
@@ -279,11 +283,14 @@ export interface Order {
 
 /** A payment that has passed its trial run, and only has to be sent. */
 export interface Prepared {
-  /** Money that goes straight to an address has no id. */
-  send: () => Promise<Sent & { id: string | null }>;
+  /** Money that goes straight to an address has no id. `sold` is the XLM that it took, if any. */
+  send: () => Promise<Sent & { id: string | null; sold?: bigint }>;
 }
 
-async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | null): Promise<Prepared> {
+async function prepare<T>(
+  start: () => Call<T>,
+  read: (result: T) => { id: string | null; sold?: bigint },
+): Promise<Prepared> {
   const [first, count] = await inTurn(async () => [await start(), sentCount] as const);
   const send = () =>
     inTurn(async () => {
@@ -292,7 +299,7 @@ async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | nu
       for (let triesLeft = 2; ; triesLeft--) {
         try {
           const { hash, result } = await finish(ready);
-          return { hash, id: idOf(result) };
+          return { hash, ...read(result) };
         } catch (error) {
           // Someone else may have taken the same free contract a moment before. Nothing was paid then.
           if (!(error instanceof FailedOnNetwork) || !triesLeft) throw error;
@@ -309,7 +316,7 @@ export async function preparePayment(payer: Keypair, order: Order): Promise<Prep
   const client = await desk(payer);
   return prepare(
     () => client.pay({ payer: payer.publicKey(), keep: undefined, ...order, salt }),
-    ([address, number]) => `${address}-${number}`,
+    ([address, number]) => ({ id: `${address}-${number}` }),
   );
 }
 
@@ -321,7 +328,7 @@ export async function prepareTransfer(from: Keypair, to: string, amount: bigint)
   const client = await token(addresses.dollars, from);
   return prepare(
     () => client.transfer({ from: from.publicKey(), to, amount }),
-    () => null,
+    () => ({ id: null }),
   );
 }
 
@@ -349,6 +356,11 @@ export const settle = async (id: string, helper: Keypair, owed: bigint) => {
 export const close = async (id: string, payer: Keypair, owed: bigint) => {
   const { client, number } = await payment(id, payer);
   return send(() => client.close({ number, most: withRoom(owed) }));
+};
+/** Pays the loan off by selling XLM on Soroswap. At a limit, anyone may call it, as `caller`. */
+export const sellToClose = async (id: string, caller: Keypair, expected: bigint) => {
+  const { client, number } = await payment(id, caller);
+  return send(() => client.sell({ number, most: atMost(expected) }));
 };
 export const setLimits = async (id: string, payer: Keypair, limits: Limits) => {
   const { client, number } = await payment(id, payer);
@@ -405,6 +417,8 @@ export interface LendingTerms {
   lends: number;
   /** Interest in a year, as a share of the loan. */
   interest: number;
+  /** What dollars earn there in a year. */
+  earns: number;
 }
 
 export async function readLendingTerms(): Promise<LendingTerms> {
@@ -412,12 +426,52 @@ export async function readLendingTerms(): Promise<LendingTerms> {
   const [xlm, dollars] = await Promise.all(
     [addresses.xlm, addresses.dollars].map((asset) => read(client.get_reserve({ asset }))),
   );
-  return { lends: (xlm.config.c_factor * dollars.config.l_factor) / 1e14, interest: borrowRate(dollars) };
+  const { bstop_rate } = await read(client.get_config());
+  const interest = borrowRate(dollars);
+  return {
+    lends: (xlm.config.c_factor * dollars.config.l_factor) / 1e14,
+    interest,
+    // Borrowers pay for the part that is lent out, and Blend's insurance fund takes its share.
+    earns: interest * shareLent(dollars) * (1 - bstop_rate / 1e7),
+  };
+}
+
+const shareLent = ({ data }: Reserve) => Number(data.d_supply * data.d_rate) / Number(data.b_supply * data.b_rate);
+
+/** Dollars that this person has lent to Blend, with what they have earned. */
+export async function readEarning(address: string): Promise<bigint> {
+  const client = await pool();
+  const [positions, { config, data }] = await Promise.all([
+    read(client.get_positions({ address })),
+    read(client.get_reserve({ asset: addresses.dollars })),
+  ]);
+  return ((new Map(positions.supply).get(config.index) ?? 0n) * data.b_rate) / 10n ** 12n;
+}
+
+// Blend's numbers for what someone wants from the pool.
+const [LEND, TAKE_OUT, PLEDGE, BORROW] = [0, 1, 2, 4];
+
+/** Lends dollars to Blend, which can be taken out again at any time. */
+export const lendDollars = async (person: Keypair, amount: bigint) => {
+  const client = await pool(person);
+  const id = person.publicKey();
+  const requests = [{ request_type: LEND, address: addresses.dollars, amount }];
+  return send(() => client.submit({ from: id, spender: id, to: id, requests }));
+};
+/** Takes dollars out of Blend, straight to `to`. An amount over the balance takes all of it. */
+export async function prepareTakingOut(person: Keypair, to: string, amount: bigint): Promise<Prepared> {
+  const client = await pool(person);
+  const id = person.publicKey();
+  const requests = [{ request_type: TAKE_OUT, address: addresses.dollars, amount }];
+  return prepare(
+    () => client.submit({ from: id, spender: id, to, requests }),
+    () => ({ id: null }),
+  );
 }
 
 /** Blend's interest rate: three slopes, by the share of the pool that is lent out. */
 function borrowRate({ config, data }: Reserve): number {
-  const used = Number(data.d_supply * data.d_rate) / Number(data.b_supply * data.b_rate);
+  const used = shareLent({ config, data });
   const [target, base, one, two, three] = [config.util, config.r_base, config.r_one, config.r_two, config.r_three].map(
     (value) => value / 1e7,
   );
@@ -487,7 +541,7 @@ export async function prepareSale(contractId: string, person: Keypair, to: strin
   const client = await connect<Seller>(contractId, person);
   return prepare(
     () => client.sell_and_pay({ person: person.publicKey(), to, dollars, most: atMost(expected) }),
-    () => null,
+    (sold) => ({ id: null, sold }),
   );
 }
 
@@ -495,8 +549,8 @@ export async function prepareSale(contractId: string, person: Keypair, to: strin
 export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrower: Keypair): Promise<Sent> {
   const [from, spender] = [borrower.publicKey(), borrower.publicKey()];
   const requests = [
-    { request_type: 2, address: addresses.xlm, amount: xlm },
-    { request_type: 4, address: addresses.dollars, amount },
+    { request_type: PLEDGE, address: addresses.xlm, amount: xlm },
+    { request_type: BORROW, address: addresses.dollars, amount },
   ];
   const client = await pool(borrower);
   return send(() => client.submit({ from, spender, to, requests }));

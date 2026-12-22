@@ -27,7 +27,8 @@ MARKET=$(deploy practice_market -- --dollars "$DOLLARS" --xlm "$XLM" --feed "$FE
 PAYMENT_CODE=$(code payment)
 DESK=$(deploy desk -- --payment "$PAYMENT_CODE" --setup "{
   \"pool\": \"$POOL\", \"dollars\": \"$DOLLARS\", \"xlm\": \"$XLM\",
-  \"feed\": \"$FEED\", \"price_of\": \"Payer\", \"mail\": \"$MAIL\" }")
+  \"feed\": \"$FEED\", \"price_of\": \"Payer\", \"mail\": \"$MAIL\",
+  \"seller\": \"$SELLER\" }")
 
 jq -n --arg desk "$DESK" --arg mail "$MAIL" --arg feed "$FEED" --arg soroswap "$SOROSWAP" --arg seller "$SELLER" --arg market "$MARKET" --arg paymentCode "$PAYMENT_CODE" \
   --arg pool "$POOL" --arg dollars "$DOLLARS" --arg xlm "$XLM" --arg reflector "$REFLECTOR" \

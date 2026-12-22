@@ -20,3 +20,4 @@ testkit = { workspace = true }
 mail = { path = "../mail" }
 practice-price = { path = "../practice-price" }
 desk = { path = "../desk" }
+seller = { path = "../seller" }

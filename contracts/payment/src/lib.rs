@@ -17,7 +17,7 @@ mod claim;
 mod loan;
 
 use loan::Loan;
-use shared::{DeskClient, Ending, Keep, Limits, Recipient, Setup, SignedMail, Terms, ONE};
+use shared::{DeskClient, Ending, Keep, Limits, Recipient, SellerClient, Setup, SignedMail, Terms, ONE};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient, Address,
     BytesN, Env,
@@ -25,6 +25,9 @@ use soroban_sdk::{
 
 /// Whoever brings the dollars for a loan gets XLM worth this much more, in thousandths.
 const REWARD: i128 = 5;
+/// How much worse than the live price an exchange may be, in thousandths, when the payer isn't there
+/// to agree to it.
+const MOST_SLIP: i128 = 50;
 
 #[contracttype]
 enum Key {
@@ -95,6 +98,8 @@ pub enum Error {
     Over = 15,
     /// The payment before this one isn't over yet.
     InUse = 16,
+    /// The exchange wants more XLM than `most`, or its price is too far from the live one.
+    MoreXlm = 17,
 }
 
 #[contractevent]
@@ -188,15 +193,35 @@ impl Payment {
         let (setup, terms) = agreed(&env, number);
         let loan = the_loan(&env, &setup);
         let price = loan::price(&env, &setup, &terms.payer);
-        let limits: Limits = env.storage().instance().get(&Key::Limits).unwrap();
-        let is_time = price <= limits.low || price >= limits.high || !loan.is_covered_at(price, 102);
-        require(&env, is_time, Error::WithinLimits);
+        require(&env, is_time(&env, &loan, price), Error::WithinLimits);
 
         bring_dollars(&env, &setup, &helper, loan.owed, most);
         let xlm = loan::pay_off(&env, &setup, &loan);
-        let sold = sell(&env, &setup, &helper, loan.owed, price, xlm);
+        let sold = reward(&env, &setup, &helper, loan.owed, price, xlm);
         give_xlm(&env, &setup, &terms.payer, xlm - sold);
         Settled { number, price, owed: loan.owed, sold, returned: xlm - sold }.publish(&env);
+        end_loan(&env);
+    }
+
+    /// Pays off the loan by selling just enough of the XLM on an exchange, for at most `most`. This
+    /// takes nobody's dollars. The payer can do it at any time. Once the price reaches a limit
+    /// anyone can, as long as the exchange pays about the live price.
+    pub fn sell(env: Env, number: u32, most: i128) {
+        let (setup, terms) = agreed(&env, number);
+        let loan = the_loan(&env, &setup);
+        let price = loan::price(&env, &setup, &terms.payer);
+        let most = if is_time(&env, &loan, price) {
+            most.min(loan.owed * ONE / price * (1000 + MOST_SLIP) / 1000)
+        } else {
+            terms.payer.require_auth();
+            most
+        };
+        let sold = SellerClient::new(&env, &setup.seller).quote(&loan.owed);
+        require(&env, sold <= most, Error::MoreXlm);
+
+        let returned = loan::pay_off_by_selling(&env, &setup, &loan, sold);
+        give_xlm(&env, &setup, &terms.payer, returned);
+        Settled { number, price, owed: loan.owed, sold, returned }.publish(&env);
         end_loan(&env);
     }
 
@@ -252,7 +277,7 @@ impl Payment {
             let xlm = loan::pay_off(&env, &setup, &loan);
             if missing > 0 {
                 let price = loan::price(&env, &setup, &terms.payer);
-                sold = sell(&env, &setup, &helper, missing, price, xlm);
+                sold = reward(&env, &setup, &helper, missing, price, xlm);
             }
             returned = xlm - sold;
             give_xlm(&env, &setup, &terms.payer, returned);
@@ -315,6 +340,12 @@ fn the_loan(env: &Env, setup: &Setup) -> Loan {
     or_panic(env, loan::read(env, setup).ok_or(Error::NoLoan))
 }
 
+/// Whether the price has reached a limit, or the loan has grown too large to wait for that.
+fn is_time(env: &Env, loan: &Loan, price: i128) -> bool {
+    let limits: Limits = env.storage().instance().get(&Key::Limits).unwrap();
+    price <= limits.low || price >= limits.high || !loan.is_covered_at(price, 102)
+}
+
 /// The low limit has to trigger while there is still room above Blend's own liquidation.
 fn check_limits(env: &Env, loan: &Loan, limits: &Limits, price: i128) {
     require(env, 0 < limits.low && limits.low < price && price < limits.high, Error::Limits);
@@ -339,7 +370,7 @@ fn bring_dollars(env: &Env, setup: &Setup, from: &Address, amount: i128, most: i
 }
 
 /// Gives `helper` XLM for `dollars`, plus the reward, up to all there is. Returns how much.
-fn sell(env: &Env, setup: &Setup, helper: &Address, dollars: i128, price: i128, xlm: i128) -> i128 {
+fn reward(env: &Env, setup: &Setup, helper: &Address, dollars: i128, price: i128, xlm: i128) -> i128 {
     let sold = (dollars * ONE / price * (1000 + REWARD) / 1000).min(xlm);
     give_xlm(env, setup, helper, sold);
     sold

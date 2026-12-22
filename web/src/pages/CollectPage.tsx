@@ -1,4 +1,4 @@
-import { CaretRight, Check, EnvelopeSimple } from "@phosphor-icons/react";
+import { CaretRight, Check, EnvelopeSimple, Eye } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account";
 import { claim, readPayment, type Ending, type PaymentView, type SignedMail } from "../lib/chain";
@@ -180,6 +180,14 @@ export function CollectPage({ id }: { id: string }) {
             <dt>Subject</dt>
             <dd>{subject}</dd>
           </dl>
+          <div className="warning">
+            <Eye />
+            <p>
+              <b>Your name and email address become public.</b> The email's sender, subject and date stay on Stellar's test
+              network for anyone to read, next to the account that gets the dollars. The test inbox is public too, so write
+              nothing else in the email. If you mind, don't collect: the payer gets the dollars back.
+            </p>
+          </div>
           <div className="buttons" onClick={() => isReady && setIsWaitingForMail(true)}>
             <a className="button quiet" aria-disabled={!isReady} href={isReady ? elsewhere : undefined}>
               Another app
@@ -213,9 +221,6 @@ export function CollectPage({ id }: { id: string }) {
             <FileButton label="Choose the saved email" onFile={collect} />
           </details>
         )}
-        <p className="small">
-          Your address and this subject become public on the test network, and the test inbox is public too.
-        </p>
       </main>
       {isChoosing && (
         <Destination
