@@ -10,7 +10,7 @@ export interface Event {
   time: number;
 }
 export interface Entry {
-  /** The payment's contract, or the transaction of a plain transfer. */
+  /** The payment's contract and its number there, or the transaction of a plain transfer. */
   id: string;
   isReceived: boolean;
   isTransfer: boolean;

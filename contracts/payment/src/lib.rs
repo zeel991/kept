@@ -6,6 +6,10 @@
 //!
 //! Nobody has special powers. The setup, the recipient and the amount can't change, and every
 //! function either needs the payer or can only do what the payer agreed to in advance.
+//!
+//! Once a payment is over, its desk uses the contract for another one, because storing a new
+//! borrower at Blend costs far more than anything else in a payment. So payments are numbered. Every
+//! call names the number it means, and nothing that was signed for one payment works for the next.
 
 #![no_std]
 
@@ -16,7 +20,7 @@ use loan::Loan;
 use shared::{DeskClient, Ending, Keep, Limits, Recipient, Setup, SignedMail, Terms, ONE};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient, Address,
-    Env,
+    BytesN, Env,
 };
 
 /// Whoever brings the dollars for a loan gets XLM worth this much more, in thousandths.
@@ -25,10 +29,23 @@ const REWARD: i128 = 5;
 #[contracttype]
 enum Key {
     Desk,
+    Salt,
+    /// How many payments this contract has had. The last one may still be open.
+    Number,
     Terms,
     Opened,
+    /// Only here while there is a loan.
     Limits,
     Waiting,
+}
+
+/// A payment as it stands.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Status {
+    pub terms: Terms,
+    /// Whether the dollars are still here for the recipient.
+    pub is_waiting: bool,
 }
 
 /// The payer's loan, with interest up to now.
@@ -74,10 +91,15 @@ pub enum Error {
     Notice = 13,
     /// The loan needs more dollars than `most`.
     MoreDollars = 14,
+    /// That payment is over, and this contract has moved on to another.
+    Over = 15,
+    /// The payment before this one isn't over yet.
+    InUse = 16,
 }
 
 #[contractevent]
 pub struct Settled {
+    pub number: u32,
     pub price: i128,
     /// Dollars that paid off the loan.
     pub owed: i128,
@@ -89,18 +111,21 @@ pub struct Settled {
 
 #[contractevent]
 pub struct Closed {
+    pub number: u32,
     pub owed: i128,
     pub returned: i128,
 }
 
 #[contractevent]
 pub struct Claimed {
+    pub number: u32,
     pub to: Address,
     pub amount: i128,
 }
 
 #[contractevent]
 pub struct TakenBack {
+    pub number: u32,
     pub sold: i128,
     pub returned: i128,
 }
@@ -110,11 +135,24 @@ pub struct Payment;
 
 #[contractimpl]
 impl Payment {
-    /// Takes the payer's money or opens their loan, and pays. The desk calls this.
+    /// `salt` is what the desk made this contract's address from.
+    pub fn __constructor(env: Env, desk: Address, salt: BytesN<32>) {
+        let storage = env.storage().instance();
+        storage.set(&Key::Desk, &desk);
+        storage.set(&Key::Salt, &salt);
+        storage.set(&Key::Number, &0u32);
+        storage.set(&Key::Waiting, &false);
+    }
+
+    /// Takes the payer's money or opens their loan, and pays. Only the desk can call this, and only
+    /// while no other payment is open here. Returns the payment's number.
     ///
-    /// A payment keeps the address of its desk and asks it for the setup, which can't change. Its
-    /// own copy would double what the payment costs to store.
-    pub fn __constructor(env: Env, desk: Address, setup: Setup, terms: Terms, keep: Option<Keep>) {
+    /// Later, a payment asks its desk for the setup, which can't change. A copy of its own would
+    /// double what the payment costs to store.
+    pub fn open(env: Env, setup: Setup, terms: Terms, keep: Option<Keep>) -> u32 {
+        let storage = env.storage().instance();
+        storage.get::<_, Address>(&Key::Desk).unwrap().require_auth();
+        require(&env, is_over(&env), Error::InUse);
         let is_waiting = !matches!(terms.recipient, Recipient::Address(_));
         require(&env, terms.amount > 0, Error::Amount);
         require(&env, !is_waiting || terms.expires > env.ledger().timestamp(), Error::Expiry);
@@ -127,15 +165,16 @@ impl Payment {
             loan::open(&env, &setup, &terms, keep.xlm, &to);
             let loan = or_panic(&env, loan::read(&env, &setup).ok_or(Error::NoLoan));
             check_limits(&env, &loan, &keep.limits, loan::price(&env, &setup, &terms.payer));
-            env.storage().instance().set(&Key::Limits, &keep.limits);
+            storage.set(&Key::Limits, &keep.limits);
         } else {
             TokenClient::new(&env, &setup.dollars).transfer(&terms.payer, &to, &terms.amount);
         }
-        let storage = env.storage().instance();
-        storage.set(&Key::Desk, &desk);
+        let number = storage.get::<_, u32>(&Key::Number).unwrap() + 1;
+        storage.set(&Key::Number, &number);
         storage.set(&Key::Terms, &terms);
         storage.set(&Key::Opened, &env.ledger().timestamp());
         storage.set(&Key::Waiting, &is_waiting);
+        number
     }
 
     /// Pays off the loan once the price reaches a limit. Anyone can do it: `helper` brings the
@@ -144,9 +183,9 @@ impl Payment {
     ///
     /// Interest grows with every ledger, so nobody can sign for the exact amount in advance.
     /// `most` is what the helper signs for, here and below. What isn't needed goes straight back.
-    pub fn settle(env: Env, helper: Address, most: i128) {
+    pub fn settle(env: Env, number: u32, helper: Address, most: i128) {
         helper.require_auth();
-        let (setup, terms) = agreed(&env);
+        let (setup, terms) = agreed(&env, number);
         let loan = the_loan(&env, &setup);
         let price = loan::price(&env, &setup, &terms.payer);
         let limits: Limits = env.storage().instance().get(&Key::Limits).unwrap();
@@ -157,23 +196,25 @@ impl Payment {
         let xlm = loan::pay_off(&env, &setup, &loan);
         let sold = sell(&env, &setup, &helper, loan.owed, price, xlm);
         give_xlm(&env, &setup, &terms.payer, xlm - sold);
-        Settled { price, owed: loan.owed, sold, returned: xlm - sold }.publish(&env);
+        Settled { number, price, owed: loan.owed, sold, returned: xlm - sold }.publish(&env);
+        end_loan(&env);
     }
 
     /// The payer pays off the loan with their own dollars and gets all the XLM back.
-    pub fn close(env: Env, most: i128) {
-        let (setup, terms) = agreed(&env);
+    pub fn close(env: Env, number: u32, most: i128) {
+        let (setup, terms) = agreed(&env, number);
         terms.payer.require_auth();
         let loan = the_loan(&env, &setup);
         bring_dollars(&env, &setup, &terms.payer, loan.owed, most);
         let xlm = loan::pay_off(&env, &setup, &loan);
         give_xlm(&env, &setup, &terms.payer, xlm);
-        Closed { owed: loan.owed, returned: xlm }.publish(&env);
+        Closed { number, owed: loan.owed, returned: xlm }.publish(&env);
+        end_loan(&env);
     }
 
     /// The payer moves the two prices at which the loan pays itself off.
-    pub fn set_limits(env: Env, limits: Limits) {
-        let (setup, terms) = agreed(&env);
+    pub fn set_limits(env: Env, number: u32, limits: Limits) {
+        let (setup, terms) = agreed(&env, number);
         terms.payer.require_auth();
         check_limits(&env, &the_loan(&env, &setup), &limits, loan::price(&env, &setup, &terms.payer));
         env.storage().instance().set(&Key::Limits, &limits);
@@ -182,20 +223,21 @@ impl Payment {
     /// Sends the waiting dollars to the address in the recipient's signed email. Anyone can
     /// deliver the email, because it can only do what it says. To a handle on X, `notice` is an
     /// account email that X sent to the same inbox after this payment opened.
-    pub fn claim(env: Env, to: Address, mail: SignedMail, notice: Option<(SignedMail, Ending)>) {
-        let (setup, terms) = agreed(&env);
+    pub fn claim(env: Env, number: u32, to: Address, mail: SignedMail, notice: Option<(SignedMail, Ending)>) {
+        let (setup, terms) = agreed(&env, number);
         take_waiting(&env);
         let opened = env.storage().instance().get(&Key::Opened).unwrap();
-        or_panic(&env, claim::check(&env, &setup.mail, &terms.recipient, opened, &to, mail, notice));
+        or_panic(&env, claim::check(&env, &setup.mail, &terms.recipient, number, opened, &to, mail, notice));
         TokenClient::new(&env, &setup.dollars).transfer(&env.current_contract_address(), &to, &terms.amount);
-        Claimed { to, amount: terms.amount }.publish(&env);
+        Claimed { number, to, amount: terms.amount }.publish(&env);
+        make_free(&env);
     }
 
     /// After the expiry, sends dollars that nobody collected back to the payer. If they were
     /// borrowed, they pay off the loan and the payer gets the XLM back. Only the interest is
     /// missing then: `helper` brings it, and gets XLM worth 0.5% more.
-    pub fn take_back(env: Env, helper: Address, most: i128) {
-        let (setup, terms) = agreed(&env);
+    pub fn take_back(env: Env, number: u32, helper: Address, most: i128) {
+        let (setup, terms) = agreed(&env, number);
         take_waiting(&env);
         require(&env, env.ledger().timestamp() >= terms.expires, Error::StillWaiting);
         let dollars = TokenClient::new(&env, &setup.dollars);
@@ -215,40 +257,58 @@ impl Payment {
             returned = xlm - sold;
             give_xlm(&env, &setup, &terms.payer, returned);
         }
+        env.storage().instance().remove(&Key::Limits);
         let left = dollars.balance(&this);
         if left > 0 {
             dollars.transfer(&this, &terms.payer, &left);
         }
-        TakenBack { sold, returned }.publish(&env);
+        TakenBack { number, sold, returned }.publish(&env);
+        make_free(&env);
     }
 
-    pub fn terms(env: Env) -> Terms {
-        env.storage().instance().get(&Key::Terms).unwrap()
+    /// How a payment stands, or `None` once this contract has moved on to another.
+    pub fn status(env: Env, number: u32) -> Option<Status> {
+        let storage = env.storage().instance();
+        if number == 0 || storage.get(&Key::Number) != Some(number) {
+            return None;
+        }
+        Some(Status { terms: storage.get(&Key::Terms).unwrap(), is_waiting: storage.get(&Key::Waiting).unwrap() })
     }
 
-    /// Whether the dollars are still here for the recipient.
-    pub fn is_waiting(env: Env) -> bool {
-        env.storage().instance().get(&Key::Waiting).unwrap()
-    }
-
-    /// The loan, until it is paid off.
-    pub fn loan(env: Env) -> Option<LoanStatus> {
-        let loan = loan::read(&env, &agreed(&env).0)?;
-        let limits = env.storage().instance().get(&Key::Limits).unwrap();
+    /// The loan behind a payment, until it is paid off.
+    pub fn loan(env: Env, number: u32) -> Option<LoanStatus> {
+        let storage = env.storage().instance();
+        let limits = storage.get(&Key::Limits).filter(|_| storage.get(&Key::Number) == Some(number))?;
+        let loan = loan::read(&env, &agreed(&env, number).0)?;
         Some(LoanStatus { owed: loan.owed, xlm: loan.xlm, limits })
-    }
-
-    /// The price of one XLM that this payment goes by.
-    pub fn price(env: Env) -> i128 {
-        let (setup, terms) = agreed(&env);
-        loan::price(&env, &setup, &terms.payer)
     }
 }
 
-fn agreed(env: &Env) -> (Setup, Terms) {
+fn agreed(env: &Env, number: u32) -> (Setup, Terms) {
     let storage = env.storage().instance();
+    require(env, number > 0 && storage.get(&Key::Number) == Some(number), Error::Over);
     let desk = DeskClient::new(env, &storage.get(&Key::Desk).unwrap());
     (desk.setup(), storage.get(&Key::Terms).unwrap())
+}
+
+/// Whether nothing of a payment is left here: no dollars that wait, and no loan.
+fn is_over(env: &Env) -> bool {
+    let storage = env.storage().instance();
+    !storage.get::<_, bool>(&Key::Waiting).unwrap() && !storage.has(&Key::Limits)
+}
+
+fn end_loan(env: &Env) {
+    env.storage().instance().remove(&Key::Limits);
+    make_free(env);
+}
+
+/// Offers this contract to the desk again, if the payment is over.
+fn make_free(env: &Env) {
+    if is_over(env) {
+        let storage = env.storage().instance();
+        let desk = DeskClient::new(env, &storage.get(&Key::Desk).unwrap());
+        desk.take_back(&env.current_contract_address(), &storage.get(&Key::Salt).unwrap());
+    }
 }
 
 fn the_loan(env: &Env, setup: &Setup) -> Loan {

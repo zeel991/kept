@@ -13,6 +13,8 @@ import { useTask } from "../parts/useTask";
 import { readMessage } from "../mail/message";
 import { followText } from "./ScanPage";
 
+const NOTHING = "There is nothing to collect here. These dollars were collected already, or went back.";
+
 /** Someone who was sent a link can also paste it here. */
 export function CollectStart() {
   const [text, setText] = useState("");
@@ -59,7 +61,12 @@ export function CollectPage({ id }: { id: string }) {
   const [notice, setNotice] = useState<[SignedMail, Ending] | null>(null);
   const [isWaitingForMail, setIsWaitingForMail] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  useEffect(() => void readPayment(id).then(setView, (error) => setProblem(explain(error))), [id]);
+  useEffect(() => {
+    readPayment(id).then(
+      (found) => (found ? setView(found) : setProblem(NOTHING)),
+      (error) => setProblem(explain(error)),
+    );
+  }, [id]);
 
   const isForHandle = view?.terms.recipient.tag === "Handle";
   const isReady = !isForHandle || notice !== null;
@@ -110,8 +117,7 @@ export function CollectPage({ id }: { id: string }) {
         <TopBar title="Collect" />
         <main className="page">
           <p className="quiet">
-            {problem ||
-              (view ? "There is nothing to collect here. These dollars were collected already, or went back." : "Loading…")}
+            {problem || (view ? NOTHING : "Loading…")}
           </p>
         </main>
       </>

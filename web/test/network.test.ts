@@ -33,8 +33,9 @@ beforeAll(async () => {
 });
 
 async function pay(order: chain.Order) {
-  const { id, send } = await chain.preparePayment(payer, order);
-  return { id: id!, ...(await send()) };
+  const { send } = await chain.preparePayment(payer, order);
+  const sent = await send();
+  return { ...sent, id: sent.id! };
 }
 
 test("pays a shop, keeps the XLM, and settles at the low limit", async () => {
@@ -46,12 +47,12 @@ test("pays a shop, keeps the XLM, and settles at the low limit", async () => {
   const after = await chain.readBalances(payer.publicKey());
   console.log(`fee: ${Number(before.xlm - after.xlm - keep.xlm) / 1e7} XLM`);
   expect((await chain.readBalances(shop.publicKey())).dollars).toBe(40n * ONE);
-  expect(near((await chain.readPayment(id)).loan!.owed, 40n * ONE)).toBe(true);
+  expect(near((await chain.readPayment(id))!.loan!.owed, 40n * ONE)).toBe(true);
   await expect(chain.settle(id, helper, 40n * ONE)).rejects.toThrow();
 
   await note("moved the price", await chain.setPrice(payer, 70));
   await note("settled", await chain.settle(id, helper, 40n * ONE));
-  const view = await chain.readPayment(id);
+  const view = (await chain.readPayment(id))!;
   expect([view.loan, view.isWaiting]).toEqual([null, false]);
   const returned = (await chain.readBalances(payer.publicKey())).xlm - after.xlm;
   console.log(`kept ${Number(keep.xlm) / 1e7} XLM, got back ${Number(returned) / 1e7}`);
@@ -64,7 +65,7 @@ test("borrows for an inbox, which collects with one signed email", async () => {
   const paid = await pay({ recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(3600) });
   await note("paid the inbox", paid);
   const { id } = paid;
-  expect((await chain.readPayment(id)).isWaiting).toBe(true);
+  expect((await chain.readPayment(id))!.isWaiting).toBe(true);
   const [to, stranger] = await Promise.all([newAccount(), newAccount()]);
   const mail = await signedMail(
     readMessage(mailer.send("Ana <ana@example.com>", "claims@example.org", subjectFor(id, to.publicKey()), "")),
@@ -76,7 +77,7 @@ test("borrows for an inbox, which collects with one signed email", async () => {
 
   await giveDollars(payer.publicKey(), 41n * ONE);
   await note("paid off the loan", await chain.close(id, payer, 40n * ONE));
-  expect((await chain.readPayment(id)).loan).toBeNull();
+  expect((await chain.readPayment(id))!.loan).toBeNull();
 });
 
 test("pays a handle on X, whose owner collects with two signed emails", async () => {
@@ -102,6 +103,6 @@ test("takes back what nobody collected", async () => {
   await expect(chain.takeBack(paid.id, helper, 0n)).rejects.toThrow();
   await new Promise((resolve) => setTimeout(resolve, 30_000));
   await note("taken back", await chain.takeBack(paid.id, helper, 0n));
-  const view = await chain.readPayment(paid.id);
+  const view = (await chain.readPayment(paid.id))!;
   expect([view.loan, view.isWaiting]).toEqual([null, false]);
 });

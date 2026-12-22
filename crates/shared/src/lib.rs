@@ -142,10 +142,17 @@ pub trait Mail {
     fn read_x(env: Env, mail: SignedMail, ending: Ending) -> Notice;
 }
 
-/// Where a payment finds its setup.
+/// Where a payment finds its setup, and where its contract goes when it is over.
 #[contractclient(name = "DeskClient")]
 pub trait Desk {
     fn setup(env: Env) -> Setup;
+    fn take_back(env: Env, payment: Address, salt: BytesN<32>);
+}
+
+/// How the desk opens a payment.
+#[contractclient(name = "PaymentClient")]
+pub trait Payment {
+    fn open(env: Env, setup: Setup, terms: Terms, keep: Option<Keep>) -> u32;
 }
 
 /// SEP-40's name for an asset.

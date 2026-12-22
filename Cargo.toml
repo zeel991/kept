@@ -14,8 +14,12 @@ dkim = { path = "crates/dkim" }
 shared = { path = "crates/shared" }
 testkit = { path = "crates/testkit" }
 
-[profile.release]
+# Storing code costs more than running it, except for RSA.
+[profile.release.package.dkim]
 opt-level = 3
+
+[profile.release]
+opt-level = "z"
 overflow-checks = true
 debug = 0
 strip = "symbols"
