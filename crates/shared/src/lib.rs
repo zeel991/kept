@@ -202,3 +202,9 @@ pub trait Feed {
     fn decimals(env: Env) -> u32;
     fn lastprice(env: Env, asset: Asset) -> Option<PriceData>;
 }
+
+/// Testnet only: how far a person has moved a price for themselves, in percent.
+#[contractclient(name = "MovesClient")]
+pub trait Moves {
+    fn percent(env: Env, person: Address, market: Symbol) -> u32;
+}

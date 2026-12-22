@@ -1,0 +1,21 @@
+[
+  { "symbol": "BTC", "name": "Bitcoin", "group": "Coins", "most": 250, "fee": 0.3 },
+  { "symbol": "ETH", "name": "Ether", "group": "Coins", "most": 250, "fee": 0.3 },
+  { "symbol": "SOL", "name": "Solana", "group": "Coins", "most": 150, "fee": 0.3 },
+  { "symbol": "XRP", "name": "XRP", "group": "Coins", "most": 150, "fee": 0.3 },
+  { "symbol": "ADA", "name": "Cardano", "group": "Coins", "most": 100, "fee": 0.4 },
+  { "symbol": "LINK", "name": "Chainlink", "group": "Coins", "most": 100, "fee": 0.4 },
+  { "symbol": "AVAX", "name": "Avalanche", "group": "Coins", "most": 100, "fee": 0.4 },
+  { "symbol": "DOT", "name": "Polkadot", "group": "Coins", "most": 100, "fee": 0.4 },
+  { "symbol": "UNI", "name": "Uniswap", "group": "Coins", "most": 100, "fee": 0.4 },
+  { "symbol": "ATOM", "name": "Cosmos", "group": "Coins", "most": 100, "fee": 0.4 },
+  { "symbol": "XAU", "name": "Gold", "group": "Metals", "most": 250, "fee": 0.1 },
+  { "symbol": "EUR", "name": "Euro", "group": "Currencies", "most": 250, "fee": 0.05 },
+  { "symbol": "GBP", "name": "British pound", "group": "Currencies", "most": 250, "fee": 0.05 },
+  { "symbol": "CHF", "name": "Swiss franc", "group": "Currencies", "most": 250, "fee": 0.05 },
+  { "symbol": "CAD", "name": "Canadian dollar", "group": "Currencies", "most": 250, "fee": 0.05 },
+  { "symbol": "BRL", "name": "Brazilian real", "group": "Currencies", "most": 100, "fee": 0.1 },
+  { "symbol": "MXN", "name": "Mexican peso", "group": "Currencies", "most": 100, "fee": 0.1 },
+  { "symbol": "THB", "name": "Thai baht", "group": "Currencies", "most": 100, "fee": 0.1 },
+  { "symbol": "ARS", "name": "Argentine peso", "group": "Currencies", "most": 50, "fee": 0.3 }
+]
