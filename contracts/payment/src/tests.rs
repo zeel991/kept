@@ -54,6 +54,7 @@ impl Scene<'_> {
             feed: market.feed.address.clone(),
             price_of: PriceOf::Asset(Asset::Stellar(market.xlm.address.clone())),
             mail: env.register(mail::Mail, ()),
+            seller: market.seller(seller::Seller),
         };
         let (payer, shop, helper) = (market.person(1_000, 100), market.person(0, 0), market.person(0, 1_000));
         // This desk only answers for the setup. The desk's own tests open payments through it.
@@ -206,6 +207,42 @@ fn the_high_limit_costs_less_xlm_than_selling_at_first() {
     // Selling at $0.25 would have taken 160 XLM. At $0.40, with interest, it takes about 100.6.
     assert!(spent < 101 * ONE, "{spent}");
     scene.assert_empty(&payment.address);
+}
+
+#[test]
+fn the_payer_can_pay_off_the_loan_by_selling_on_the_exchange() {
+    let scene = Scene::new();
+    let payment = scene.pay_shop();
+    let before = scene.xlm(&scene.payer);
+    // Only the payer may do that while the price is between the limits.
+    payment.contract.sell(&payment.number, &(165 * ONE));
+    assert_eq!(scene.env().auths()[0].0, scene.payer);
+    let back = scene.xlm(&scene.payer) - before;
+    // $40 cost 160 XLM, plus 0.3% and what the trade moved.
+    assert!(back > 138 * ONE && back < 140 * ONE, "{back}");
+    assert_eq!(scene.dollars(&scene.payer), 100 * ONE);
+    assert_eq!((payment.loan(), scene.free()), (None, 1));
+    assert!(!scene.market.has_position(&payment.address) && scene.xlm(&payment.address) == 0);
+}
+
+#[test]
+fn at_a_limit_anyone_can_make_it_sell_but_only_near_the_live_price() {
+    let scene = Scene::new();
+    let payment = scene.pay_shop();
+    let sell = |most: i128| payment.contract.try_sell(&payment.number, &most);
+    let moved = Err(Ok(Error::MoreXlm.into()));
+    assert_eq!(sell(150 * ONE), moved); // The payer wants a better price.
+
+    // The feed says $0.50, but the exchange still pays $0.25. Then it isn't the time to sell there.
+    scene.market.set_price(ONE / 2);
+    assert_eq!(sell(i128::MAX), moved);
+    // At the low limit it pays more than the live price, and nobody has to sign.
+    scene.market.set_price(LIMITS.low);
+    scene.env().set_auths(&[]);
+    payment.contract.sell(&payment.number, &i128::MAX);
+    scene.env().mock_all_auths();
+    assert_eq!((payment.loan(), scene.free()), (None, 1));
+    assert!(scene.xlm(&scene.payer) > 838 * ONE);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "seller"
-description = "Sells just enough XLM on Soroswap to pay someone."
+description = "Sells XLM on Soroswap, for people who pay by selling and for payments that pay off their loan."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,7 +12,8 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+shared = { workspace = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
-shared = { workspace = true }
+testkit = { workspace = true }

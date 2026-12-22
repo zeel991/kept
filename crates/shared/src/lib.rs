@@ -22,6 +22,8 @@ pub struct Setup {
     pub price_of: PriceOf,
     /// The contract that reads signed email.
     pub mail: Address,
+    /// The contract that sells XLM on an exchange.
+    pub seller: Address,
 }
 
 /// What to ask the price feed for.
@@ -153,6 +155,28 @@ pub trait Desk {
 #[contractclient(name = "PaymentClient")]
 pub trait Payment {
     fn open(env: Env, setup: Setup, terms: Terms, keep: Option<Keep>) -> u32;
+}
+
+/// How a payment sells XLM. Blend calls `exec_op` on the same contract, during a flash loan.
+#[contractclient(name = "SellerClient")]
+pub trait Seller {
+    fn quote(env: Env, dollars: i128) -> i128;
+}
+
+/// The part of Soroswap's router that we use. `path` goes from the token that is sold to the one that
+/// is bought, and so do the amounts that come back.
+#[contractclient(name = "RouterClient")]
+pub trait Router {
+    fn router_pair_for(env: Env, token_a: Address, token_b: Address) -> Address;
+    fn router_get_amounts_in(env: Env, amount_out: i128, path: Vec<Address>) -> Vec<i128>;
+    fn swap_exact_tokens_for_tokens(
+        env: Env,
+        amount_in: i128,
+        amount_out_min: i128,
+        path: Vec<Address>,
+        to: Address,
+        deadline: u64,
+    ) -> Vec<i128>;
 }
 
 /// SEP-40's name for an asset.

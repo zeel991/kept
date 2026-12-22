@@ -29,6 +29,7 @@ fn open_desk<'a>(market: &Market<'a>) -> DeskClient<'a> {
         feed: market.feed.address.clone(),
         price_of: PriceOf::Asset(Asset::Stellar(market.xlm.address.clone())),
         mail: env.register(mail::Mail, ()),
+        seller: market.seller(seller::Seller),
     };
     DeskClient::new(env, &env.register(Desk, (setup, code)))
 }

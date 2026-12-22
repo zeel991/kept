@@ -5,6 +5,7 @@
 // Blend's own functions take that many.
 #![allow(clippy::too_many_arguments)]
 
+use crate::TestExchange;
 use shared::{Asset, PriceData, ONE};
 use soroban_sdk::{
     contract, contractimpl,
@@ -59,6 +60,8 @@ pub struct Market<'a> {
     pub dollars: TokenClient<'a>,
     /// The feed that Blend uses. It answers for the two tokens.
     pub feed: TestFeedClient<'a>,
+    /// Trades XLM for dollars, at first at the same price as the feed. It has $20,000 of each.
+    pub exchange: Address,
 }
 
 impl Market<'_> {
@@ -79,13 +82,22 @@ impl Market<'_> {
             xlm: TokenClient::new(&env, &xlm),
             dollars: TokenClient::new(&env, &dollars),
             feed,
+            exchange: env.register(TestExchange, ()),
             env: env.clone(),
         };
         market.set_price(price);
         let lender = market.person(0, 100_000);
         let supply = pool::Request { request_type: 0, address: dollars, amount: 100_000 * ONE };
         market.pool().submit(&lender, &lender, &lender, &vec![&env, supply]);
+        let giver = market.person(20_000 * ONE / price, 20_000);
+        market.xlm.transfer(&giver, &market.exchange, &market.xlm.balance(&giver));
+        market.dollars.transfer(&giver, &market.exchange, &(20_000 * ONE));
         market
+    }
+
+    /// Puts up a seller, whose constructor takes the exchange and the two tokens.
+    pub fn seller<F: soroban_sdk::testutils::ContractFunctionSet + 'static>(&self, seller: F) -> Address {
+        self.env.register(seller, (&self.exchange, &self.xlm.address, &self.dollars.address))
     }
 
     /// Someone new, with this much XLM and this many dollars.
