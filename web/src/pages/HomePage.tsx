@@ -66,6 +66,7 @@ export function HomePage() {
         </nav>
       </div>
       <main className="home">
+        <p className="small narrow-only">Practice money on Stellar's test network. Nothing here has any value.</p>
         <section>
           <header>
             <h2>People</h2>
