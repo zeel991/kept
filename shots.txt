@@ -1,3 +1,1 @@
-stillmine 920,924 2
-coatcheck 920,924 2
-counterfoil 920,924 2
+logos 1240,620 1.5
