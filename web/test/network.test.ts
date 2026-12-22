@@ -34,7 +34,7 @@ test("pays a shop, keeps the XLM, and settles at the low limit", async () => {
   const recipient = { tag: "Address", values: [shop.publicKey()] } as const;
   const paid = await chain.pay(payer, { recipient, amount: 40n * ONE, keep, expires: 0n });
   note("paid the shop", paid);
-  const id = paid.result;
+  const { id } = paid;
   const after = await chain.readBalances(payer.publicKey());
   console.log(`fee: ${Number(before.xlm - after.xlm - keep.xlm) / 1e7} XLM`);
   expect((await chain.readBalances(shop.publicKey())).dollars).toBe(40n * ONE);
@@ -55,7 +55,7 @@ test("borrows for an inbox, which collects with one signed email", async () => {
   const inbox = { owner: await sha256("ana@example.com"), keys: [(await mailer.key()).id] };
   const paid = await chain.pay(payer, { recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(3600) });
   note("paid the inbox", paid);
-  const id = paid.result;
+  const { id } = paid;
   expect((await chain.readPayment(id)).isWaiting).toBe(true);
   const [to, stranger] = await Promise.all([newAccount(), newAccount()]);
   const mail = await signedMail(
@@ -80,10 +80,10 @@ test("pays a handle on X, whose owner collects with two signed emails", async ()
   const body = `${"<p>private</p>".repeat(1500)}\r\n<span> We sent this email to @Ana_01 </span>\r\n</html>\r\n--b--\r\n`;
   const notice = await readNotice(x.send("X <verify@x.com>", "ana@example.com", "New login to X", body), () => x.key());
   const mail = await signedMail(
-    readMessage(mailer.send("ana@example.com", "claims@example.org", subjectFor(paid.result, to.publicKey()), "")),
+    readMessage(mailer.send("ana@example.com", "claims@example.org", subjectFor(paid.id, to.publicKey()), "")),
     () => mailer.key(),
   );
-  note("collected", await chain.claim(paid.result, to, to.publicKey(), mail, notice));
+  note("collected", await chain.claim(paid.id, to, to.publicKey(), mail, notice));
   expect((await chain.readBalances(to.publicKey())).dollars).toBe(10n * ONE);
 });
 
@@ -91,9 +91,9 @@ test("takes back what nobody collected", async () => {
   const inbox = { owner: await sha256("nobody@example.com"), keys: [(await mailer.key()).id] };
   const paid = await chain.pay(payer, { recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(25) });
   note("paid an inbox that never answers", paid);
-  await expect(chain.takeBack(paid.result, helper)).rejects.toThrow();
+  await expect(chain.takeBack(paid.id, helper)).rejects.toThrow();
   await new Promise((resolve) => setTimeout(resolve, 30_000));
-  note("taken back", await chain.takeBack(paid.result, helper));
-  const view = await chain.readPayment(paid.result);
+  note("taken back", await chain.takeBack(paid.id, helper));
+  const view = await chain.readPayment(paid.id);
   expect([view.loan, view.isWaiting]).toEqual([undefined, false]);
 });

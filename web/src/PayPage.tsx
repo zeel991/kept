@@ -49,7 +49,7 @@ export function PayPage({ query }: { query: URLSearchParams }) {
         if (waits) say(`Looking up how ${payee.kind === "email" ? payee.value.split("@")[1] : "X"} signs its email`);
         const recipient = await recipientFor(payee);
         say(`Paying ${format.dollars(amount)}`);
-        const { result: id, hash } = await pay(account.key, {
+        const { id, hash } = await pay(account.key, {
           recipient,
           amount,
           keep: isKeeping ? { xlm: kept!, limits: { low, high } } : undefined,

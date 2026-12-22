@@ -121,14 +121,13 @@ const pool = (signer?: Keypair) => connect<Pool>(addresses.pool, signer);
 const token = (id: string, signer?: Keypair) => connect<Token>(id, signer);
 const payment = (id: string, signer?: Keypair) => connect<Payment>(id, signer, addresses.paymentCode);
 
-export interface Sent<T = void> {
-  result: T;
+export interface Sent {
   hash: string;
 }
 
-async function send<T>(call: Call<T>): Promise<Sent<T>> {
+async function send(call: Call<unknown>): Promise<Sent> {
   const sent = await (await call).signAndSend();
-  return { result: sent.result, hash: sent.sendTransactionResponse!.hash };
+  return { hash: sent.sendTransactionResponse!.hash };
 }
 const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
 
@@ -141,10 +140,11 @@ export interface Order {
   expires: bigint;
 }
 
-/** Opens a payment and returns its address. */
-export async function pay(payer: Keypair, order: Order): Promise<Sent<string>> {
+/** Opens a payment, and returns its address with the transaction. */
+export async function pay(payer: Keypair, order: Order): Promise<Sent & { id: string }> {
   const salt = crypto.getRandomValues(new Uint8Array(32));
-  return send((await desk(payer)).pay({ payer: payer.publicKey(), keep: undefined, ...order, salt }));
+  const call = await (await desk(payer)).pay({ payer: payer.publicKey(), keep: undefined, ...order, salt });
+  return { id: call.result, ...(await send(Promise.resolve(call))) };
 }
 
 /** Dollars to an address need no payment contract. */
@@ -225,7 +225,7 @@ function borrowRate({ config, data }: Reserve): number {
 }
 
 /** Sets aside XLM at Blend and sends the dollars that it lends to `to`. */
-export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrower: Keypair): Promise<Sent<unknown>> {
+export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrower: Keypair): Promise<Sent> {
   const [from, spender] = [borrower.publicKey(), borrower.publicKey()];
   const requests = [
     { request_type: 2, address: addresses.xlm, amount: xlm },
