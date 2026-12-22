@@ -301,13 +301,15 @@ async function prepare<T>(
     inTurn(async () => {
       // If the account has sent something since then, the number of this transaction is taken.
       let ready = count === sentCount ? first : await tryOut();
-      for (let triesLeft = 2; ; triesLeft--) {
+      for (let triesLeft = 5; ; triesLeft--) {
         try {
           const { hash, result } = await finish(ready);
           return { hash, ...read(result) };
         } catch (error) {
           // Someone else may have taken the same free contract a moment before. Nothing was paid then.
+          // If two people collide, a pause of a different length for each keeps them apart.
           if (!(error instanceof FailedOnNetwork) || !triesLeft) throw error;
+          await new Promise((done) => setTimeout(done, Math.random() * 6_000));
           ready = await tryOut();
         }
       }
