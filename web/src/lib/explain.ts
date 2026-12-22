@@ -27,11 +27,23 @@ const MARKET_ERRORS: Record<number, string> = {
   4: "The practice market has run out. Try a smaller amount.",
 };
 
+const TRADING_ERRORS: Record<number, string> = {
+  2: "That amount is more than this trade allows.",
+  3: MOVED,
+  4: "There is no recent price for this. Try again in a few minutes.",
+  5: "Our pool can't promise to pay a trade of this size right now. Try a smaller one.",
+  6: "You have 12 trades open, which is the most. Close one first.",
+  7: "This trade is already closed.",
+};
+
 /** Whether the practice market had too little of what someone wanted. */
 export const isRunOut = (error: unknown) => String(error instanceof Error ? error.message : error).includes("Contract, #4)");
 
-/** `ofMarket` is for trades, whose error numbers overlap with the payment's. */
-export function explain(error: unknown, ofMarket = false): string {
+/** Which contract was asked. Their error numbers overlap. */
+export type Asked = "payment" | "market" | "trading";
+const ERRORS = { payment: PAYMENT_ERRORS, market: { ...PAYMENT_ERRORS, ...MARKET_ERRORS }, trading: TRADING_ERRORS };
+
+export function explain(error: unknown, asked: Asked = "payment"): string {
   const text = error instanceof Error ? error.message : JSON.stringify(error);
   console.error(error);
   // These come from the token contract, whose error numbers overlap with ours.
@@ -41,11 +53,10 @@ export function explain(error: unknown, ofMarket = false): string {
   if (/balance is not sufficient|resulting balance/i.test(text)) return "There isn't enough in the account for this.";
   const code = text.match(/Error\(Contract, #(\d+)\)/)?.[1];
   // Someone else can trade in the seconds between the quote and the trade.
-  if (ofMarket && text.includes("failed on the network")) return MOVED;
-  if (code && ofMarket && MARKET_ERRORS[Number(code)]) return MARKET_ERRORS[Number(code)];
-  if (code && PAYMENT_ERRORS[Number(code)]) return PAYMENT_ERRORS[Number(code)];
+  if (asked !== "payment" && text.includes("failed on the network")) return MOVED;
+  if (code && ERRORS[asked][Number(code)]) return ERRORS[asked][Number(code)];
   if (/InvalidAction|HostError|Simulation/i.test(text))
-    return "The network turned this down, most likely because XLM's price just moved. Try again.";
+    return "The network turned this down, most likely because the price just moved. Try again.";
   if (/maximum uint32|InsufficientFee/i.test(text)) {
     return "Storing this payment costs too much on the test network right now. Try again later.";
   }

@@ -1,5 +1,5 @@
 import { CaretUpDown, MagnifyingGlass, Scan, SlidersHorizontal, Storefront } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { topUp, useAccount, usePosition } from "../account";
 import {
   atMost,
@@ -12,13 +12,17 @@ import {
   type Recipient,
 } from "../lib/chain";
 import { toEmail, toHandle } from "../lib/claim";
+import { rememberFollow } from "../lib/follows";
 import * as format from "../lib/format";
 import { remember } from "../lib/history";
 import { paySelling, type Quote } from "../lib/market";
 import { newAccount } from "../lib/practice";
 import { SPARE, xlmToKeep, xlmToSell } from "../lib/terms";
 import { profitOn, rememberSale } from "../lib/trades";
+import { partFor, payFromTrade, worthOf, type OpenTrade } from "../lib/trading";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
+import { sideOf } from "../parts/FollowLine";
+import { MarketIcon } from "../parts/MarketIcon";
 import { Keypad, Sum } from "../parts/Keypad";
 import { PriceRange, PriceSliders } from "../parts/PriceRange";
 import { Sheet } from "../parts/Sheet";
@@ -32,12 +36,15 @@ import { payLink, recentPeople } from "./HomePage";
 export const STANDARD = { low: 75n, high: 130n };
 const WAITS = { "10 minutes": 600, "1 day": 86_400, "7 days": 604_800, "30 days": 2_592_000 };
 type Wait = keyof typeof WAITS;
-/** What the dollars come from: a loan against XLM, a sale of it, or the person's own, which may be earning. */
-type Source = "keep" | "sell" | "dollars" | "earning";
+/** What the dollars come from: a loan against XLM, a sale of it, the person's own, which may be earning, or a trade. */
+type Source = "keep" | "sell" | "dollars" | "earning" | `trade-${number}`;
+/** These pay out at once, so they can't wait for someone to collect. */
+const isAtOnce = (source: Source) => source === "sell" || source === "earning" || source.startsWith("trade");
 
 export function PayPage({ query }: { query: URLSearchParams }) {
   const to = query.get("to") ?? "";
-  const from = query.get("from") === "dollars" ? "dollars" : "keep";
+  const wanted = query.get("from") ?? "";
+  const from = (/^(dollars|trade-\d+)$/.test(wanted) ? wanted : "keep") as Source;
   const person = format.readPerson(to);
   if (!person) return <PersonStep start={to} from={from} />;
   return <AmountStep key={person.value} person={person} start={query.get("amount") ?? ""} from={from} />;
@@ -136,15 +143,20 @@ const EXPLAINED = {
 };
 
 function AmountStep({ person, start, from }: { person: format.Person; start: string; from: Source }) {
-  const { balances, price, lending, earning } = useAccount();
+  const { balances, price, lending, earning, board, openTrades } = useAccount();
   const [text, setText] = useState(start);
   const [note, setNote] = useState("");
-  const [source, setSource] = useState<Source>(from);
+  const [source, setSource] = useState<Source>(person.kind !== "address" && isAtOnce(from) ? "keep" : from);
   const [open, setOpen] = useState<"" | "source" | "review">("");
   const [limits, setLimits] = useState<Limits>({ low: (price * STANDARD.low) / 100n, high: (price * STANDARD.high) / 100n });
 
   const amount = format.readDollars(text);
   const kept = amount && xlmToKeep(amount, limits.low, lending.lends);
+  const trades = openTrades.flatMap((trade) => {
+    const now = board[trade.market];
+    return now ? [{ trade, worth: worthOf(trade, now.price) }] : [];
+  });
+  const picked = trades.find(({ trade }) => source === `trade-${trade.number}`) ?? null;
   const quote = useQuote(false, source === "sell" ? amount : null);
   const needed = source === "keep" ? kept : source === "sell" ? quote && atMost(quote.xlm) + SPARE : null;
   const problem =
@@ -154,39 +166,51 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
         ? `One sale can be up to ${format.dollars(MOST_SWAP)}`
         : source === "earning" && amount && amount > earning
           ? `Only ${format.dollars(earning)} is earning`
-          : "";
+          : picked && amount && amount > picked.worth
+            ? `This trade is worth ${format.dollars(picked.worth)}`
+            : "";
 
   const have = `You have ${format.xlm(balances.xlm)}`;
-  const sources: Record<Source, { of: "xlm" | "dollars"; title: string; detail: string; about: string }> = {
+  const xlm = <Coin of="xlm" />;
+  const cash = <Coin of="dollars" />;
+  const sources: Record<string, { icon: ReactNode; title: string; detail: string; about: string }> = {
     keep: {
-      of: "xlm",
+      icon: xlm,
       title: "Keep my XLM",
       detail: kept ? `${format.xlm(kept)} set aside` : have,
       about: `Blend lends the dollars against it, at ${(lending.interest * 100).toFixed(0)}% a year today`,
     },
     sell: {
-      of: "xlm",
+      icon: xlm,
       title: "Sell just enough XLM",
       detail: quote ? `${format.xlm(quote.xlm)} sold on ${quote.venue}` : have,
       about: "Takes your profit or loss on that part, and leaves no loan",
     },
     dollars: {
-      of: "dollars",
+      icon: cash,
       title: "Dollars",
       detail: `You have ${format.dollars(balances.dollars)}`,
       about: balances.dollars ? `You have ${format.dollars(balances.dollars)}` : "The app gets you free test dollars",
     },
     earning: {
-      of: "dollars",
+      icon: cash,
       title: "Dollars that earn",
       detail: `${format.dollars(earning)} at Blend`,
       about: "They go straight from Blend to the shop, and the rest keeps earning",
     },
   };
-  // These two pay out at once, so they can't wait for someone to collect.
+  for (const { trade, worth } of trades) {
+    sources[`trade-${trade.number}`] = {
+      icon: <MarketIcon symbol={trade.market} size={38} />,
+      title: `Your trade: ${sideOf(trade.market, trade.is_up)}`,
+      detail: `Worth ${format.dollars(worth)} now`,
+      about: `Closes just enough of it. It is worth ${format.dollars(worth)} now`,
+    };
+  }
   const choices = (Object.keys(sources) as Source[]).filter(
-    (one) => (one !== "sell" && one !== "earning") || (person.kind === "address" && (one === "sell" || earning > 0n)),
+    (one) => (person.kind === "address" || !isAtOnce(one)) && (one !== "earning" || earning > 0n),
   );
+  const shown = sources[source] ?? sources.keep;
   return (
     <div className="paying">
       <TopBar
@@ -204,12 +228,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
           maxLength={60}
         />
         <button className="source" onClick={() => setOpen("source")}>
-          <Line
-            icon={<Coin of={sources[source].of} />}
-            title={sources[source].title}
-            detail={problem || sources[source].detail}
-            end={<CaretUpDown />}
-          />
+          <Line icon={shown.icon} title={shown.title} detail={problem || shown.detail} end={<CaretUpDown />} />
         </button>
         <Keypad onChange={setText} isOff={open !== ""} />
         <button
@@ -233,7 +252,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
                 setOpen("");
               }}
             >
-              <Line icon={<Coin of={sources[one].of} />} title={sources[one].title} detail={sources[one].about} />
+              <Line icon={sources[one].icon} title={sources[one].title} detail={sources[one].about} />
             </button>
           ))}
         </Sheet>
@@ -245,6 +264,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
           note={note}
           kept={source === "keep" ? kept : null}
           quote={quote}
+          picked={picked}
           isEarning={source === "earning"}
           limits={limits}
           onLimits={setLimits}
@@ -268,6 +288,7 @@ function Review({
   note,
   kept,
   quote,
+  picked,
   isEarning,
   limits,
   onLimits,
@@ -279,6 +300,8 @@ function Review({
   /** XLM to set aside, or a quote for selling it. Without either, this pays with dollars. */
   kept: bigint | null;
   quote: Quote | null;
+  /** The trade that pays, and what it is worth. */
+  picked: { trade: OpenTrade; worth: bigint } | null;
   /** Whether the dollars come straight out of Blend. */
   isEarning: boolean;
   limits: Limits;
@@ -288,8 +311,9 @@ function Review({
   const account = useAccount();
   const { price, lending } = account;
   const { cost } = usePosition();
-  const trial = useTask(quote !== null);
-  const paying = useTask(quote !== null);
+  const asked = picked ? "trading" : quote ? "market" : "payment";
+  const trial = useTask(asked);
+  const paying = useTask(asked);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [wait, setWait] = useState<Wait>("30 days");
   const [isEditing, setIsEditing] = useState(false);
@@ -307,6 +331,11 @@ function Review({
       if (quote) {
         const sale = await paySelling(account.key, person.value, quote);
         if (!isStale) setPrepared(sale);
+        return;
+      }
+      if (picked) {
+        const payment = await payFromTrade(account.key, picked.trade, picked.worth, person.value, amount);
+        if (!isStale) setPrepared(payment);
         return;
       }
       if (isEarning) {
@@ -345,11 +374,17 @@ function Review({
         },
         hash,
       );
+      if (picked) {
+        const { market, is_up: isUp, number } = picked.trade;
+        const [dollars, brought] = [sold!.toString(), amount.toString()];
+        rememberFollow({ what: "paid", market, isUp, dollars, brought, number, hash });
+      }
       if (quote) rememberSale({ ...quote, xlm: sold!, hash, place: quote.venue });
       await account.refresh().catch(() => {});
       location.hash = `#/paid/${id ?? hash}`;
     });
 
+  const part = picked && partFor(picked.trade, picked.worth, amount);
   const back = (at: bigint) => `${format.xlm(kept! - xlmToSell(amount, at), 0)} comes back`;
   return (
     <Sheet label="Review" onClose={() => !paying.isBusy && onClose()}>
@@ -397,7 +432,23 @@ function Review({
           />
         </div>
       )}
+      {picked && part !== null && (
+        <div className="panel">
+          <Line
+            icon={<MarketIcon symbol={picked.trade.market} size={34} />}
+            title={`${format.dollars(part)} of what you put in`}
+            detail={sideOf(picked.trade.market, picked.trade.is_up)}
+            end={<Amount value={<Gain value={amount - part} />} detail="taken" />}
+          />
+        </div>
+      )}
       <dl>
+        {picked && (
+          <>
+            <dt>Stays in the trade</dt>
+            <dd>{format.dollars(picked.worth - amount)}</dd>
+          </>
+        )}
         {kept !== null && (
           <>
             <dt>Interest</dt>

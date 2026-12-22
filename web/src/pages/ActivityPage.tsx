@@ -1,7 +1,10 @@
+import { useFollows } from "../lib/follows";
 import * as format from "../lib/format";
 import { EVENT_NAMES, useHistory } from "../lib/history";
 import { useTrades } from "../lib/trades";
 import { Avatar, Coin, Line, TopBar } from "../parts/bits";
+import { followName } from "../parts/FollowLine";
+import { MarketIcon } from "../parts/MarketIcon";
 import { tradeName } from "../parts/TradeLine";
 
 /** Everything that happened, newest first, each with its transaction. */
@@ -23,7 +26,15 @@ export function ActivityPage() {
       title: tradeName(trade),
       detail: `For ${format.dollars(BigInt(trade.dollars))}`,
     }));
-  const events = [...payments, ...trades].sort((a, b) => b.time - a.time);
+  const follows = useFollows()
+    .filter(({ hash }) => !payments.some((event) => event.hash === hash))
+    .map((follow) => ({
+      ...follow,
+      icon: <MarketIcon symbol={follow.market} />,
+      title: followName(follow),
+      detail: `${format.dollars(BigInt(follow.brought ?? follow.dollars))} ${follow.brought === null ? "put in" : "came back"}`,
+    }));
+  const events = [...payments, ...trades, ...follows].sort((a, b) => b.time - a.time);
   return (
     <>
       <TopBar title="Activity" />

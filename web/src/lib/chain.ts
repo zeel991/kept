@@ -51,7 +51,7 @@ function patient<Args extends unknown[], T>(ask: (...args: Args) => Promise<T>, 
 /** Dollars, XLM and prices all have 7 decimals. A price is dollars for one XLM. */
 export const ONE = 10_000_000n;
 
-type Call<T> = Promise<contract.AssembledTransaction<T>>;
+export type Call<T> = Promise<contract.AssembledTransaction<T>>;
 type Enum<Tag extends string, Value> = { tag: Tag; values: readonly [Value] };
 
 export interface Limits {
@@ -150,10 +150,6 @@ interface Router {
     deadline: bigint;
   }): Call<contract.Result<bigint[]>>;
 }
-interface Oracle {
-  last_timestamp(): Call<bigint>;
-  price(args: { asset: Enum<"Other", string>; timestamp: bigint }): Call<{ price: bigint } | null>;
-}
 interface Token {
   balance(args: { id: string }): Call<bigint>;
   transfer(args: { from: string; to: string; amount: bigint }): Call<void>;
@@ -173,7 +169,7 @@ interface Pool {
 /** The function descriptions of each contract, which come from the network once. */
 const specs = new Map<string, Promise<contract.Spec>>();
 
-async function connect<T>(contractId: string, signer?: Keypair, code = contractId): Promise<T> {
+export async function connect<T>(contractId: string, signer?: Keypair, code = contractId): Promise<T> {
   const options = { contractId, rpcUrl: RPC_URL, networkPassphrase: NETWORK, server };
   const load = async () => {
     const isHash = code !== contractId;
@@ -269,8 +265,8 @@ async function finish<T>(ready: contract.AssembledTransaction<T>): Promise<Sent 
   return { hash, result: ready.options.parseResultXdr(done.returnValue!) };
 }
 
-const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> => inTurn(async () => finish(await start()));
-const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
+export const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> => inTurn(async () => finish(await start()));
+export const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
 
 // Paying.
 
@@ -287,7 +283,7 @@ export interface Prepared {
   send: () => Promise<Sent & { id: string | null; sold?: bigint }>;
 }
 
-async function prepare<T>(
+export async function prepare<T>(
   start: () => Call<T>,
   read: (result: T) => { id: string | null; sold?: bigint },
 ): Promise<Prepared> {
@@ -388,18 +384,6 @@ export async function readPrice(person: string): Promise<bigint> {
   const last = await read((await feed()).lastprice({ asset: { tag: "Stellar", values: [person] } }));
   if (!last) throw new Error("There is no price for XLM right now.");
   return last.price / 10n ** 7n; // Reflector's prices have 14 decimals.
-}
-
-/** The real price of XLM through the past day, oldest first, straight from Reflector's contract. */
-export async function readPastDay(points: number): Promise<bigint[]> {
-  const client = await connect<Oracle>(addresses.reflector);
-  const latest = await read(client.last_timestamp());
-  const step = (23 * 3600) / (points - 1);
-  const times = Array.from({ length: points }, (_, i) => latest - BigInt(Math.round(((points - 1 - i) * step) / 300) * 300));
-  const prices = await Promise.all(
-    times.map((timestamp) => read(client.price({ asset: { tag: "Other", values: ["XLM"] }, timestamp }))),
-  );
-  return prices.flatMap((found) => (found ? [found.price / 10n ** 7n] : []));
 }
 
 /** Moves the price that this person's payments go by, as a percentage of the real one. */

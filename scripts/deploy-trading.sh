@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Deploys the trading contract, which stands apart from the payments, and gives its pool $3,000 from the
-# practice market. Its markets are the ones in `deployments/markets.json`. Prints the new addresses.
+# Deploys the trading contract, which stands apart from the payments. Its markets are the ones in
+# `deployments/markets.json`. Prints the new addresses, for `deployments/testnet.json`. Its pool starts
+# empty, and `npm run ready` in `web` fills it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,8 +23,4 @@ SETUP=$(jq -c --arg coins "$COINS" --arg currencies "$CURRENCIES" --arg dollars 
       feed: (if .group == "Coins" then $coins else $currencies end),
       most: (.most * 10000000 | tostring), fee: (.fee * 1000 | round | tostring) } }) | from_entries }' deployments/markets.json)
 TRADING=$(deploy trading -- --setup "$SETUP")
-for _ in 1 2 3; do
-  stellar contract invoke --source trading --id "$(jq -r .market deployments/testnet.json)" --send yes -- \
-    give --to "$TRADING" --dollars 10000000000 >&2
-done
 jq -n --arg trading "$TRADING" --arg moves "$MOVES" '{$trading, $moves}'

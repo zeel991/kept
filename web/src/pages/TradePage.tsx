@@ -1,156 +1,93 @@
-import { CaretRight, PaperPlaneTilt } from "@phosphor-icons/react";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useAccount, usePosition } from "../account";
-import { ONE } from "../lib/chain";
 import * as format from "../lib/format";
-import { profitOn, useTrades } from "../lib/trades";
-import { Amount, Avatar, Coin, Line } from "../parts/bits";
-import { EarnLine } from "../parts/EarnLine";
-import { Practice } from "../parts/Practice";
-import { PriceChart, usePastDay } from "../parts/PriceChart";
-import { PriceRange } from "../parts/PriceRange";
-import { Gain, TradeLine } from "../parts/TradeLine";
+import { MARKETS } from "../lib/trading";
+import { Amount, Line } from "../parts/bits";
+import { FollowedTrade } from "../parts/FollowLine";
+import { MarketIcon } from "../parts/MarketIcon";
+import { Spark } from "../parts/Spark";
+import { Gain } from "../parts/TradeLine";
+
+const FILTERS = ["All", "Coins", "Metals", "Currencies"] as const;
+/** The only one that people own here. It trades on Soroswap, and payments can keep it. */
+const XLM = { symbol: "XLM", name: "XLM", group: "Coins" };
 
 export function TradePage() {
-  const { balances, price } = useAccount();
-  const { held, kept, cost, fair, loans } = usePosition();
-  const { trades } = useTrades();
-  const past = usePastDay();
-  const [picked, setPicked] = useState<number | null>(null);
-  const shown = (picked !== null && past?.[picked]) || price;
-  const profit = profitOn(held, (held * price) / ONE, cost);
-  // Part of the profit was there from the start, or missing, because of the price that a trade got.
-  const headStart = (held * (fair - cost)) / ONE;
-  const booked = trades.reduce((sum, trade) => sum + BigInt(trade.profit ?? 0), 0n);
+  const { board, openTrades } = useAccount();
+  const { held } = usePosition();
+  const [text, setText] = useState("");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
+  const words = text.trim().toLowerCase();
+  const shown = [XLM, ...MARKETS].filter(
+    ({ symbol, name, group }) =>
+      board[symbol] && (filter === "All" || filter === group) && `${symbol} ${name}`.toLowerCase().includes(words),
+  );
   return (
-    <main className="page tab trade">
-      <header className="ticker">
-        <Coin of="xlm" size={30} />
-        <h1>XLM</h1>
-        <strong>{format.rate(shown)}</strong>
-        <p>
-          {picked !== null && picked < (past?.length ?? 0)
-            ? hoursAgo(past!.length - picked)
-            : past?.length && (
-                <>
-                  <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain> since yesterday
-                </>
-              )}
-        </p>
-      </header>
-      <PriceChart
-        past={past}
-        price={price}
-        marks={[{ price: cost, label: "You paid", isCost: true }]}
-        picked={picked}
-        onPick={setPicked}
-      />
-      <div className="panel position">
-        <Line
-          icon={null}
-          title={format.worth(held, price)}
-          detail={`Your ${format.xlm(held)}`}
-          end={<Amount value={<Gain value={profit} />} detail={format.percent(cost, price)} />}
+    <main className="page tab markets">
+      <h1>Trade</h1>
+      <label className="search">
+        <MagnifyingGlass />
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Bitcoin, gold, euro"
+          aria-label="Search the markets"
+          autoComplete="off"
+          spellCheck={false}
         />
-        <dl>
-          <dt>You paid, on average</dt>
-          <dd>{format.rate(cost)}</dd>
-          {(headStart > ONE / 200n || headStart < -ONE / 200n) && (
-            <>
-              <dt>From buying {headStart > 0n ? "under" : "over"} the live price</dt>
-              <dd>
-                <Gain value={headStart} />
-              </dd>
-              <dt>From XLM moving since</dt>
-              <dd>
-                <Gain value={profit - headStart} />
-              </dd>
-            </>
-          )}
-          {kept > 0n && (
-            <>
-              <dt>Free to sell</dt>
-              <dd>{format.xlm(balances.xlm)}</dd>
-              <dt>Behind your payments</dt>
-              <dd>{format.xlm(kept)}</dd>
-            </>
-          )}
-          {trades.length > 0 && (
-            <>
-              <dt>{booked < 0n ? "Loss" : "Profit"} already taken</dt>
-              <dd>
-                <Gain value={booked} />
-              </dd>
-            </>
-          )}
-        </dl>
+      </label>
+      <div className="filters">
+        {FILTERS.map((name) => (
+          <button key={name} aria-pressed={name === filter} onClick={() => setFilter(name)}>
+            {name}
+          </button>
+        ))}
       </div>
-      <div className="buttons">
-        <a className="button quiet" href="#/trade/sell">
-          Sell
-        </a>
-        <a className="button" href="#/trade/buy">
-          Buy
-        </a>
-      </div>
-      <div className="panel">
-        <a href="#/pay">
-          <Line
-            icon={
-              <span className="avatar plain">
-                <PaperPlaneTilt />
-              </span>
-            }
-            title="Pay from this position"
-            detail="Keep the XLM, or sell just enough of it"
-            end={<CaretRight />}
-          />
-        </a>
-        <EarnLine />
-      </div>
-      {loans.length > 0 && (
+      {openTrades.length > 0 && !words && filter === "All" && (
         <section>
-          <h2>Behind your payments</h2>
-          <p className="small">Yours all along. Just enough is sold if XLM gets to one of these prices.</p>
-          {loans.map(({ entry, loan }) => {
-            const person = format.readPerson(entry.person)!;
-            return (
-              <a className="panel" key={entry.id} href={`#/payment/${entry.id}`}>
-                <Line
-                  icon={<Avatar person={person} />}
-                  title={format.xlm(loan.xlm)}
-                  detail={`For ${format.dollars(BigInt(entry.amount))} to ${person.name}`}
-                  end={
+          <h2>Your open trades</h2>
+          <div className="panel">
+            {openTrades.map((trade) => (
+              <FollowedTrade key={trade.number} trade={trade} />
+            ))}
+          </div>
+        </section>
+      )}
+      <section>
+        {shown.map(({ symbol, name }) => {
+          const { price, past } = board[symbol];
+          return (
+            <a key={symbol} href={`#/trade/${symbol}`}>
+              <Line
+                icon={<MarketIcon symbol={symbol} />}
+                title={name}
+                detail={symbol === "XLM" ? `You have ${format.xlm(held, 0)}` : symbol}
+                end={
+                  <>
+                    <Spark points={past} />
                     <Amount
-                      value={format.worth(loan.xlm, price)}
-                      detail={<Gain value={profitOn(loan.xlm, (loan.xlm * price) / ONE, cost)} />}
+                      value={format.quote(price)}
+                      detail={past.length > 0 && <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain>}
                     />
-                  }
-                />
-                <PriceRange limits={loan.limits} price={price} />
-              </a>
-            );
-          })}
-        </section>
-      )}
-      {trades.length > 0 && (
-        <section>
-          <h2>Your trades</h2>
-          {trades.map((trade) => (
-            <TradeLine key={trade.hash} trade={trade} />
-          ))}
-        </section>
-      )}
-      <div className="narrow-only">
-        <Practice />
-      </div>
+                  </>
+                }
+              />
+            </a>
+          );
+        })}
+        {!shown.length && (
+          <p className="quiet">
+            {Object.keys(board).length
+              ? "No market has that name."
+              : "The price feeds didn't answer. They get another try in a moment."}
+          </p>
+        )}
+      </section>
       <p className="small">
-        Trades go to Soroswap, an exchange on the test network. Its price can differ from the live one above, which is
-        Reflector's and follows real exchanges. When you try another price, or Soroswap can't fill a trade, our own practice
-        market takes the other side.
+        You own the XLM that you buy, on Soroswap. Everything else follows a price: you put test dollars in, and they grow or
+        shrink with it. That market is our own, and a pool that we filled pays the winners.
       </p>
     </main>
   );
 }
-
-const hoursAgo = (hours: number) => (hours === 1 ? "An hour ago" : `${hours} hours ago`);
