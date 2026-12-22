@@ -1,0 +1,12 @@
+[package]
+name = "dkim"
+description = "Checks a DKIM-signed email in no_std Rust, small enough to run inside a Soroban contract."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+rsa = { version = "0.9", features = ["sha2"] }
+rand = "0.8"
+sha2 = "0.10"

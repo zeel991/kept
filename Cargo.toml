@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["contracts/dkim"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+soroban-sdk = "30.0.0"
+dkim = { path = "contracts/dkim" }
+
+[profile.release]
+opt-level = 3
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

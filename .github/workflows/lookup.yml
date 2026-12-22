@@ -1,0 +1,34 @@
+name: testnet lookup
+on:
+  push:
+    paths: [".github/workflows/lookup.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install the Stellar CLI
+        run: |
+          curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
+          stellar --version
+      - name: Blend on testnet
+        run: |
+          curl -fsS https://raw.githubusercontent.com/blend-capital/blend-utils/main/testnet.contracts.json | tee c.json
+          stellar keys generate probe --fund --network testnet
+          q() { stellar contract invoke --source probe --network testnet --send=no "$@" 2>/dev/null || true; }
+          for P in $(jq -r '.ids | to_entries[] | select(.key|test("^Testnet")) | .value' c.json); do
+            echo "POOL $P"; q --id $P -- get_config
+            for a in $(q --id $P -- get_reserve_list | jq -r '.[]'); do echo "== $a"; q --id $a -- name; q --id $P -- get_reserve --asset $a; done
+          done
+          stellar contract info interface --id $P --network testnet > iface.rs || true
+          grep -nE 'fn |pub struct|pub enum' iface.rs | head -120
+          grep -nA12 -E 'struct (Request|Positions|Reserve|ReserveConfig|ReserveData) ' iface.rs
+      - name: Mailbox keys and the test inbox
+        if: always()
+        run: |
+          curl -sS -i -H 'Origin: https://example.github.io' https://api.mail.tm/domains | head -30; echo
+          for s in 20251104:gmail.com selector1:outlook.com selector1:hotmail.com 1a1hai:icloud.com s2048:yahoo.com protonmail:proton.me protonmail:protonmail.com; do
+            curl -sS "https://dns.google/resolve?name=${s%%:*}._domainkey.${s##*:}&type=TXT" | jq -c '[.Answer[]?.data]'; done
