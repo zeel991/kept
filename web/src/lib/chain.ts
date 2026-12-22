@@ -43,21 +43,29 @@ export const server = new (class extends rpc.Server {
   };
 })(RPC_URL);
 
-/** Behind the one address are several servers. One that hasn't seen our last transaction gets asked again. */
-const isBehind = (answer: unknown) =>
-  typeof answer === "object" && answer !== null && Number("latestLedger" in answer && answer.latestLedger) < lastChange;
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** Behind the one address are several servers, and some are a few seconds late. */
+const LATE_MS = 15_000;
+/** One that hasn't seen our last transaction yet gets asked again. */
+const isLate = (answer: unknown) =>
+  typeof answer === "object" && answer !== null && "latestLedger" in answer && Number(answer.latestLedger) < lastChange;
 
 function patient<Args extends unknown[], T>(ask: (...args: Args) => Promise<T>, tries = 5): (...args: Args) => Promise<T> {
   return async (...args) => {
-    for (let left = tries; ; left--) {
+    const start = Date.now();
+    const canWait = () => Date.now() - start < LATE_MS;
+    for (let left = tries; ; ) {
       try {
         const answer = await ask(...args);
-        if (left <= 1 || !isBehind(answer)) return answer;
-        await new Promise((done) => setTimeout(done, 700));
+        if (!isLate(answer) || !canWait()) return answer;
+        await pause(700);
       } catch (error) {
         const text = error instanceof Error ? error.message : JSON.stringify(error);
-        if (left <= 1 || !/queue full|retry later|too many|\b(429|502|503|504)\b|failed to fetch/i.test(text)) throw error;
-        await new Promise((done) => setTimeout(done, (tries - left + 1) * 1_000));
+        // The app only asks for accounts that it has just opened.
+        if (/account not found/i.test(text) && canWait()) await pause(700);
+        else if (--left > 0 && /queue full|retry later|too many|\b(429|502|503|504)\b|failed to fetch/i.test(text)) {
+          await pause((tries - left) * 1_000);
+        } else throw error;
       }
     }
   };
