@@ -3,7 +3,7 @@
 // The network keeps contracts for a week unless someone pays for longer, and a new borrower at Blend
 // costs more to store than all the rest of a payment. So this fills the practice dollars, opens and
 // pays off some payments, which leaves their contracts free to be used again, and then pays for
-// everything to be kept until `UNTIL`.
+// everything to be kept until `UNTIL`. The code itself costs more: see `scripts/keep-code.sh`.
 
 import { BASE_FEE, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, type xdr } from "@stellar/stellar-sdk";
 import { expect, test } from "vitest";
@@ -96,6 +96,11 @@ async function extend(keys: xdr.LedgerKey[]): Promise<void> {
     const middle = Math.ceil(keys.length / 2);
     await extend(keys.slice(0, middle));
     return extend(keys.slice(middle));
+  }
+  if (/^\{"contract_code"/.test(JSON.stringify(keys[0]))) {
+    // Code costs thousands, which takes the Stellar CLI. See scripts/keep-code.sh.
+    console.log(`left out ${JSON.stringify(keys[0])}, kept for ${Math.round((left * LEDGER_SECONDS) / 86_400)} more days`);
+    return;
   }
   // Too much for one transaction, so it goes in steps.
   const step = left + Math.floor((target - left) * (Number((MOST * 9n) / 10n) / Number(fee)));

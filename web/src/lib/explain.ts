@@ -29,6 +29,9 @@ export function explain(error: unknown): string {
   if (code && PAYMENT_ERRORS[Number(code)]) return PAYMENT_ERRORS[Number(code)];
   if (/InvalidAction|HostError|Simulation/i.test(text))
     return "The network turned this down, most likely because XLM's price just moved. Try again.";
+  if (/maximum uint32|InsufficientFee/i.test(text)) {
+    return "Storing this payment costs too much on the test network right now. Try again later.";
+  }
   if (/queue full|retry later/i.test(text)) return "The test network is busy. Try again in a moment.";
   if (/fetch|network|timeout/i.test(text)) return "The test network didn't answer. Check your connection and try again.";
   return text;
