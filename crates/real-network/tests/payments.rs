@@ -37,6 +37,8 @@ impl Scene<'_> {
     fn open(own_feed: bool) -> Self {
         let env = real_network::copy();
         env.mock_all_auths();
+        // Tests cost more than transactions. `cost` shows what each call takes.
+        env.cost_estimate().budget().reset_unlimited();
         let [pool, dollars, xlm, coins, aquarius] =
             [POOL, DOLLARS, XLM, COINS, AQUARIUS].map(|one| Address::from_str(&env, one));
         let asset = Asset::Other(Symbol::new(&env, "XLM"));
@@ -101,7 +103,7 @@ impl Scene<'_> {
     fn cost(&self, name: &str) {
         let used = self.env.cost_estimate().resources();
         println!(
-            "{name}: {}M instructions, {} entries read, {} written, {} bytes written",
+            "{name}: {}M of 400M instructions, {} entries read, {} written, {} bytes written",
             used.instructions / 1_000_000,
             used.disk_read_entries + used.memory_read_entries,
             used.write_entries,
