@@ -19,6 +19,7 @@ import { TradedPage } from "./pages/TradedPage";
 import { TradePage } from "./pages/TradePage";
 import { Practice } from "./parts/Practice";
 import { Lines, Wordmark } from "./parts/Mark";
+import { useWatch } from "./parts/useWatch";
 import "./style.css";
 
 function useRoute() {
@@ -73,6 +74,7 @@ function Page({ page, id, query }: ReturnType<typeof useRoute>) {
 }
 
 function App() {
+  useWatch();
   const route = useRoute();
   const screen = useRef<HTMLDivElement>(null);
   const isTab = route.page !== "scan" && !route.id && TABS.some(([page]) => page === route.page);

@@ -16,7 +16,7 @@ export const TradeLine = ({ trade }: { trade: Trade }) => (
     <Line
       icon={<Coin of="xlm" size={44} />}
       title={tradeName(trade)}
-      detail={`${trade.place}, ${format.day(trade.time)}, ${format.time(trade.time)}`}
+      detail={`${format.day(trade.time)}, ${format.time(trade.time)}, ${trade.place}`}
       end={
         <Amount
           value={format.dollars(BigInt(trade.dollars))}

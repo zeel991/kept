@@ -1057,6 +1057,7 @@ section > header svg {
   padding: 0 4px 14px;
   gap: 6px 16px;
 }
+.swap .small,
 .swap .problem {
   margin-bottom: 14px;
 }
@@ -1087,7 +1088,7 @@ section > header svg {
 
 /* Paid */
 
-.paid {
+.finished {
   position: relative;
   min-height: 100%;
   display: flex;
@@ -1099,10 +1100,10 @@ section > header svg {
   background: radial-gradient(90% 60% at 50% 26%, #1a6d55, #0c4737 45%, var(--green-3) 70%, var(--green-4));
   color: #fff;
 }
-.paid > * {
+.finished > * {
   position: relative;
 }
-.paid header {
+.finished header {
   align-self: stretch;
   display: flex;
   justify-content: space-between;
@@ -1158,14 +1159,14 @@ section > header svg {
     opacity: 0;
   }
 }
-.paid h1 {
+.finished h1 {
   margin-top: 26px;
   font-size: 58px;
   line-height: 1.1;
   font-weight: 500;
   letter-spacing: -0.04em;
 }
-.paid h2 {
+.finished h2 {
   font-size: 18px;
 }
 .when {
@@ -1191,7 +1192,7 @@ section > header svg {
 .slip > * + * {
   border-top: 1px solid var(--line);
 }
-.paid footer {
+.finished footer {
   display: grid;
   align-self: stretch;
   margin-top: auto;

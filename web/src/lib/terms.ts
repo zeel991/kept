@@ -2,8 +2,8 @@
 
 import { ONE, SWAP_FEE } from "./chain";
 
-/** The contract asks for 5% more than the loan. The rest is room for interest. */
-const ROOM = 107n;
+/** The contract asks for 8% more than the loan. The rest is room for interest. */
+const ROOM = 110n;
 /** Every Stellar account has to hold a little XLM. */
 export const SPARE = 5n * ONE;
 

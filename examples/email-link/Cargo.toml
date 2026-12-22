@@ -1,0 +1,20 @@
+[package]
+name = "email-link"
+description = "Example: links a Stellar address to an email address, with one signed email."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+shared = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+testkit = { workspace = true }
+mail = { path = "../../contracts/mail" }

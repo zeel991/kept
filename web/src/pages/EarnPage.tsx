@@ -60,9 +60,16 @@ export function EarnPage() {
               Take it all out
             </button>
           )}
-          <button className="button" disabled={task.isBusy || !balances.dollars} onClick={putIn}>
-            Earn on {format.dollars(balances.dollars)}
-          </button>
+          {balances.dollars > 0n && (
+            <button className="button" disabled={task.isBusy} onClick={putIn}>
+              Earn on {format.dollars(balances.dollars)}
+            </button>
+          )}
+          {!balances.dollars && !earning && (
+            <a className="button" href="#/trade/buy">
+              Get some test dollars first
+            </a>
+          )}
         </div>
         <section>
           <h2>How it works</h2>
