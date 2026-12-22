@@ -2,7 +2,7 @@ import { CaretRight, Check, EnvelopeSimple } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account";
 import { claim, readPayment, type Ending, type PaymentView, type SignedMail } from "../lib/chain";
-import { destinationIn, readNotice, signedMail, subjectFor } from "../lib/claim";
+import { checkKey, destinationIn, readNotice, signedMail, subjectFor } from "../lib/claim";
 import { explain } from "../lib/explain";
 import * as format from "../lib/format";
 import { addEvent, remember } from "../lib/history";
@@ -70,6 +70,7 @@ export function CollectPage({ id }: { id: string }) {
       const destination = destinationIn(message, id);
       if (!destination) throw new Error("The subject of that email isn't the one shown here.");
       const mail = await signedMail(message);
+      await checkKey(message, mail, view!.terms.recipient);
       say("The signature is real. Collecting the dollars");
       const { hash } = await claim(id, account.key, destination, mail, notice ?? undefined);
       addEvent(id, "collected", hash);

@@ -1,7 +1,7 @@
 // Turns saved emails into what the payment contract needs to see.
 
 import { normalize } from "../mail/address";
-import { findKey, findKeys, PROVIDERS } from "../mail/keys";
+import { findKey, findKeys, keyId, PROVIDERS } from "../mail/keys";
 import { endingFrom, readMessage, type Message } from "../mail/message";
 import { sha256 } from "../mail/sha256";
 import type { Ending, Recipient, SignedMail } from "./chain";
@@ -25,6 +25,22 @@ export async function signedMail(message: Message, find: FindKey = findKey): Pro
   const key = await find(domain, signature.selector);
   if (!key) throw new Error(`${domain} no longer publishes the key that signed this email.`);
   return { headers: signature.headers, signature: signature.signature, modulus: key.modulus };
+}
+
+/** Explains it when the right person writes, but with a key that the payer didn't know of. */
+export async function checkKey(message: Message, mail: SignedMail, recipient: Recipient): Promise<void> {
+  if (recipient.tag === "Address") return;
+  const [to] = recipient.values;
+  const sender = normalize(message.from.match(/[^<\s]+@[^@>\s]+(?=>?$)/)?.[0] ?? "");
+  if (!sender) return;
+  if ("owner" in to && to.owner.join() !== (await sha256(sender)).join()) return;
+  const domain = sender.split("@")[1];
+  const id = (await keyId(domain, mail.modulus)).join();
+  if (![...("keys" in to ? to.keys : to.mail_keys)].some((key) => key.join() === id)) {
+    throw new Error(
+      `This payment doesn't know the key that ${domain} signs with now. The payer gets the money back when the time is up, and can pay you again.`,
+    );
+  }
 }
 
 /** The parts of an account email from X that show who it was for. */
