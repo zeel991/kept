@@ -2,9 +2,11 @@ import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useAccount } from "../account";
 import * as format from "../lib/format";
+import { useFollows, type Follow } from "../lib/follows";
 import { stateOf, useHistory, type Entry } from "../lib/history";
 import { useTrades, type Trade } from "../lib/trades";
 import { EntryLine } from "../parts/EntryLine";
+import { FollowLine, followName } from "../parts/FollowLine";
 import { TradeLine, tradeName } from "../parts/TradeLine";
 
 const FILTERS = ["All", "Sent", "Received", "Trades", "Waiting", "Kept"] as const;
@@ -13,6 +15,7 @@ export function HistoryPage() {
   const { payments } = useAccount();
   const entries = useHistory();
   const { trades } = useTrades();
+  const follows = useFollows();
   const [text, setText] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
 
@@ -34,12 +37,18 @@ export function HistoryPage() {
   const isShown = (trade: Trade) =>
     (filter === "Trades" || (filter === "All" && !paid.has(trade.hash))) &&
     has(`${tradeName(trade)} ${format.dollars(BigInt(trade.dollars))}`);
+  const isListed = (follow: Follow) =>
+    (filter === "Trades" || (filter === "All" && !paid.has(follow.hash))) &&
+    has(`${followName(follow)} ${format.dollars(BigInt(follow.brought ?? follow.dollars))}`);
   const lines = [
     ...entries.filter(matches).map((entry) => ({
       time: entry.events[0].time,
       line: <EntryLine key={entry.id + entry.isReceived} entry={entry} view={payments[entry.id]} />,
     })),
     ...trades.filter(isShown).map((trade) => ({ time: trade.time, line: <TradeLine key={trade.hash} trade={trade} /> })),
+    ...follows
+      .filter(isListed)
+      .map((follow) => ({ time: follow.time, line: <FollowLine key={follow.hash} follow={follow} /> })),
   ].sort((a, b) => b.time - a.time);
   const days = Map.groupBy(lines, ({ time }) => format.day(time));
 
@@ -53,7 +62,7 @@ export function HistoryPage() {
   return (
     <main className="page tab history">
       <h1>History</h1>
-      {entries.length || trades.length ? (
+      {entries.length || trades.length || follows.length ? (
         <>
           <label className="search">
             <MagnifyingGlass />

@@ -1,9 +1,12 @@
 import { CaretRight, EnvelopeSimple, XLogo } from "@phosphor-icons/react";
 import { useAccount } from "../account";
+import { profitOf, useFollows } from "../lib/follows";
 import * as format from "../lib/format";
 import { useHistory } from "../lib/history";
 import { useTrades } from "../lib/trades";
 import { Coin, Line } from "../parts/bits";
+import { sideOf } from "../parts/FollowLine";
+import { MarketIcon } from "../parts/MarketIcon";
 import { Done } from "../parts/Done";
 import { Gain } from "../parts/TradeLine";
 import { useShare } from "../parts/useShare";
@@ -13,6 +16,7 @@ export function PaidPage({ id }: { id: string }) {
   const { payments, price } = useAccount();
   const entry = useHistory().find((one) => one.id === id && !one.isReceived);
   const sale = useTrades().trades.find((trade) => trade.hash === id);
+  const follow = useFollows().find((one) => one.hash === id);
   const share = useShare();
   if (!entry) return <MissingPage />;
   const person = format.readPerson(entry.person)!;
@@ -47,11 +51,25 @@ export function PaidPage({ id }: { id: string }) {
             <Line
               icon={<Coin of="dollars" size={44} />}
               title="They have it already"
-              detail={sale ? "Paid with XLM that you sold" : "Paid from your dollars"}
+              detail={sale ? "Paid with XLM that you sold" : follow ? "Paid out of your trade" : "Paid from your dollars"}
             />
           )}
+          {follow && (
+            <a href={`#/position/${follow.number}`}>
+              <Line
+                icon={<MarketIcon symbol={follow.market} />}
+                title={sideOf(follow.market, follow.isUp)}
+                detail={
+                  <>
+                    Took {format.dollars(BigInt(follow.dollars))} that you put in, <Gain value={profitOf(follow)!} />
+                  </>
+                }
+                end={<CaretRight />}
+              />
+            </a>
+          )}
           {sale && (
-            <a href="#/trade">
+            <a href="#/trade/XLM">
               <Line
                 icon={<Coin of="xlm" size={44} />}
                 title={`${format.xlm(BigInt(sale.xlm))} sold`}

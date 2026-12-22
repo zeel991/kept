@@ -1,10 +1,19 @@
-import { Bell, CaretRight, MagnifyingGlass, PaperPlaneTilt, QrCode, TrayArrowDown } from "@phosphor-icons/react";
+import {
+  Bell,
+  CaretRight,
+  ChartLineUp,
+  MagnifyingGlass,
+  PaperPlaneTilt,
+  QrCode,
+  TrayArrowDown,
+} from "@phosphor-icons/react";
 import { useAccount, usePosition } from "../account";
 import * as format from "../lib/format";
 import { readHistory, useHistory } from "../lib/history";
 import { ONE } from "../lib/chain";
 import { mostDollars } from "../lib/terms";
 import { profitOn, useTrades } from "../lib/trades";
+import { MARKETS } from "../lib/trading";
 import { Amount, Avatar, Coin, Line } from "../parts/bits";
 import { EarnLine } from "../parts/EarnLine";
 import { EntryLine } from "../parts/EntryLine";
@@ -50,7 +59,7 @@ export function HomePage() {
             {most[0]}
             <span>.{most[1]}</span>
           </strong>
-          <a href="#/trade">
+          <a href="#/trade/XLM">
             {format.xlm(held)} stays yours{format.gain(profit) !== "$0.00" && `, ${format.gain(profit)}`}
             <CaretRight />
           </a>
@@ -113,9 +122,13 @@ export function HomePage() {
             <h2>More to try</h2>
             <a href="#/trade">
               <Line
-                icon={<Coin of="xlm" size={44} />}
-                title="Trade XLM"
-                detail="Buy and sell on Soroswap, a real exchange"
+                icon={
+                  <span className="avatar plain">
+                    <ChartLineUp />
+                  </span>
+                }
+                title={`Trade ${MARKETS.length + 1} markets`}
+                detail="Coins, currencies and gold"
                 end={<CaretRight />}
               />
             </a>
