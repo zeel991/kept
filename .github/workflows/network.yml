@@ -72,6 +72,13 @@ jobs:
           cd pictures && git init -q -b pictures && git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of the live app"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pictures
+  venue:
+    if: inputs.step == 'venue'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node web/test/venue.mjs
   walk:
     if: inputs.step == 'walk'
     runs-on: ubuntu-latest
