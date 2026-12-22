@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { contract, Networks, rpc, Address, scValToNative } from "@stellar/stellar-sdk";
 import { test } from "vitest";
 const show = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === "bigint" ? String(v) : v instanceof Map ? Object.fromEntries(v) : v));

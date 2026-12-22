@@ -118,6 +118,16 @@ jobs:
       - run: scripts/launch.sh $ONLY
         env:
           ONLY: ${{ inputs.only }}
+  keeper:
+    if: inputs.step == 'keeper'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci && npm run test:keeper
+        working-directory: web
   venue:
     if: inputs.step == 'venue'
     runs-on: ubuntu-latest
