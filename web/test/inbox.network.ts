@@ -67,7 +67,9 @@ test.runIf(STEP === "read")("the contract reads the owner's email", async () => 
   const { result } = await client.read({ mail });
   const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
   console.log(`contract accepts the signature; from the right inbox: ${hex(result.from) === OWNER}`);
-  console.log(`subject as sent: ${result.subject.toString() === message.subject}`);
+  const subject = new TextDecoder().decode(result.subject);
+  console.log(`subject as the payment wants it: ${subject === subjectFor(PAYMENT, destinationIn(message, PAYMENT)!)} ${JSON.stringify(subject)}`);
+  expect(subject).toBe(subjectFor(PAYMENT, destinationIn(message, PAYMENT)!));
   console.log(`key is Gmail's: ${hex(result.key) === hex(await keyId("gmail.com", mail.modulus))}`);
   expect(hex(result.from)).toBe(OWNER);
 });
