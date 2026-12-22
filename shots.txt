@@ -1,4 +1,11 @@
-q-flow 926,1840 1.6
-q-old 476,948 2
-q-new 476,948 2
-q-icon 926,300 1.6
+film-title 1920,1080 1
+film-home 1920,1080 1
+film-shop 1920,1080 1
+film-review 1920,1080 1
+film-paid 1920,1080 1
+film-payment 1920,1080 1
+film-price 1920,1080 1
+film-sold 1920,1080 1
+film-email 1920,1080 1
+film-collect 1920,1080 1
+film-end 1920,1080 1
