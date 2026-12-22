@@ -35,7 +35,17 @@ test.runIf(STEP === "open")("opens a payment to a real inbox", async () => {
 });
 
 test.runIf(STEP === "collect")("collects with the owner's email", async () => {
-  const raw = await findClaim(PAYMENT);
+  let raw = null;
+  for (let tries = 0; !raw && tries < 36; tries++) {
+    if (tries) await new Promise((resolve) => setTimeout(resolve, 10_000));
+    raw = await findClaim(PAYMENT).catch((error) => (console.log(`inbox: ${error.message}`), null));
+  }
+  const listed = await fetch("https://api.maildrop.cc/graphql", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query: `{ inbox(mailbox: "pata-${PAYMENT.slice(-12).toLowerCase()}") { id subject date } }` }),
+  });
+  console.log(`LISTED ${listed.status} ${(await listed.text()).slice(0, 400)}`);
   if (!raw) throw new Error("No email with that subject in the test inbox.");
   const message = readMessage(raw);
   // Never the address itself.
