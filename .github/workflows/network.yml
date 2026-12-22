@@ -3,15 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       step: { required: true }
-      owner: { default: "" }
-      domain: { default: "" }
-      payment: { default: "" }
 permissions:
-  contents: read
+  contents: write
 jobs:
-  inbox:
+  film:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web
@@ -20,9 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
-      - run: npx vitest run --config vitest.inbox.ts
-        env:
-          STEP: ${{ inputs.step }}
-          OWNER: ${{ inputs.owner }}
-          DOMAIN: ${{ inputs.domain }}
-          PAYMENT: ${{ inputs.payment }}
+      - run: sudo apt-get install -y -q ffmpeg > /dev/null
+      - run: npx playwright test --config playwright.film.ts
+      - name: Keep the film on its own branch
+        run: |
+          cd film
+          ffmpeg -v error -f concat -safe 0 -i list.txt -vf "fps=60,scale=780:-2:flags=lanczos,format=yuv420p" -c:v libx264 -crf 12 -preset slow film.mp4
+          mkdir out && cp film.mp4 marks.json out/ && cp frames/00000.jpg out/ && cd out
+          ls -la
+          git init -q -b shots && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Film of the app"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
