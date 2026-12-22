@@ -18,7 +18,7 @@ export function PaidPage({ id }: { id: string }) {
   const sale = useTrades().trades.find((trade) => trade.hash === id);
   const follow = useFollows().find((one) => one.hash === id);
   const share = useShare();
-  if (!entry) return <MissingPage />;
+  if (!entry) return <MissingPage text="This payment isn't in this browser." />;
   const person = format.readPerson(entry.person)!;
   const view = payments[id];
   const first = person.kind === "email" ? person.name.split(" ")[0] : person.name;

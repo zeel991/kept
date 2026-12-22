@@ -1,7 +1,7 @@
 // Slide to pay. A keyboard or a screen reader can press it instead.
 
 import { ArrowRight, CircleNotch } from "@phosphor-icons/react";
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 
 const KNOB = 62;
 
@@ -27,10 +27,17 @@ export function Slide({
   const onEnd = () => {
     if (start.current === null) return;
     start.current = null;
-    if (moved > room() * 0.8 && !isDisabled) onDone();
-    setMoved(0);
+    if (moved > room() * 0.8 && !isDisabled) finish();
+    else setMoved(0);
+  };
+  const finish = () => {
+    setMoved(room());
+    onDone();
   };
   const isBusy = busyLabel !== "";
+  useEffect(() => {
+    if (!isBusy) setMoved(0); // It didn't work, so the knob goes back.
+  }, [isBusy]);
   return (
     <button
       ref={track}
@@ -43,10 +50,11 @@ export function Slide({
       onPointerMove={onMove}
       onPointerUp={onEnd}
       onPointerCancel={onEnd}
-      onClick={(event) => event.detail === 0 && onDone()}
+      onClick={(event) => event.detail === 0 && finish()}
     >
+      <s style={{ transform: `translateX(${moved}px)` }} />
       <i style={{ transform: `translateX(${moved}px)` }}>{isBusy ? <CircleNotch className="turning" /> : <ArrowRight />}</i>
-      <span style={{ opacity: 1 - moved / 160 }}>{busyLabel || label}</span>
+      <span style={{ opacity: isBusy ? 1 : 1 - moved / 160 }}>{busyLabel || label}</span>
     </button>
   );
 }

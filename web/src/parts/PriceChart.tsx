@@ -42,7 +42,7 @@ export function PriceChart({
   const y = (value: number | bigint) => HEIGHT - ((Number(value) - from) / (to - from)) * HEIGHT;
   const last = points.length - 1;
   const step = (WIDTH - (onPick ? 8 : 40)) / Math.max(last, 1);
-  const x = (index: number) => index * step;
+  const x = (index: number) => (last ? index * step : WIDTH - 8);
   const line = points.map((value, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join("");
   const at = picked ?? last;
 
@@ -67,8 +67,16 @@ export function PriceChart({
         </defs>
         {past && (
           <>
-            <path d={`${line}L${x(last)} ${HEIGHT}L0 ${HEIGHT}Z`} fill="url(#fade)" />
-            <path d={line} fill="none" stroke="#0a4a37" strokeWidth="2" strokeLinejoin="round" />
+            <path d={`${line}L${x(last)} ${HEIGHT}L0 ${HEIGHT}Z`} fill="url(#fade)" className="shade" />
+            <path
+              className="trace"
+              pathLength={1}
+              d={line}
+              fill="none"
+              stroke="#0a4a37"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
           </>
         )}
         {marks.map((mark) => (
@@ -81,7 +89,7 @@ export function PriceChart({
           />
         ))}
         {picked !== null && <path d={`M${x(at)} 0V${HEIGHT}`} stroke="#8d9a94" />}
-        <circle cx={x(at)} cy={y(points[at])} r="5.5" fill="#0a4a37" stroke="#fff" strokeWidth="2.5" />
+        <circle className="end" cx={x(at)} cy={y(points[at])} r="5.5" fill="#0a4a37" stroke="#fff" strokeWidth="2.5" />
       </svg>
       {marks.map(({ label, isCost, price }) => (
         <span

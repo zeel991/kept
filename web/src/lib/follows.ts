@@ -1,6 +1,6 @@
 // What this browser remembers of trades that follow a price. The open ones are on the network.
 
-import { useSyncExternalStore } from "react";
+import { stored } from "./stored";
 
 export interface Follow {
   what: "opened" | "closed" | "paid";
@@ -15,21 +15,11 @@ export interface Follow {
   time: number;
 }
 
-const KEY = "pata.follows";
-const listeners = new Set<() => void>();
-let follows: Follow[] = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+const follows = stored<Follow[]>("pata.follows", []);
+export const useFollows = follows.use;
 
-export function rememberFollow(follow: Omit<Follow, "time">) {
-  follows = [{ ...follow, time: Math.floor(Date.now() / 1000) }, ...follows];
-  localStorage.setItem(KEY, JSON.stringify(follows));
-  listeners.forEach((listener) => listener());
-}
-
-export const useFollows = () =>
-  useSyncExternalStore(
-    (listener) => (listeners.add(listener), () => listeners.delete(listener)),
-    () => follows,
-  );
+export const rememberFollow = (follow: Omit<Follow, "time">) =>
+  follows.change((old) => [{ ...follow, time: Math.floor(Date.now() / 1000) }, ...old]);
 
 /** What a trade brought over what was put in, or `null` if it only opened. */
 export const profitOf = ({ dollars, brought }: Follow) => (brought === null ? null : BigInt(brought) - BigInt(dollars));

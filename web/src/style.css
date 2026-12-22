@@ -778,6 +778,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .sheet > div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 28px 20px calc(22px + env(safe-area-inset-bottom));
 }
@@ -896,6 +897,7 @@ input[type="range"]::-moz-range-thumb {
 .home {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   margin-top: -28px;
   padding: 24px 20px 104px;
@@ -944,9 +946,11 @@ section > header svg {
 .paying {
   min-height: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
 .paying main {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   padding: 0 20px calc(22px + env(safe-area-inset-bottom));
@@ -1279,6 +1283,18 @@ section > header svg {
   width: 58px;
   height: 24px;
 }
+.behind {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 8px 20px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
 .markets .panel {
   margin-top: 10px;
 }
@@ -1473,6 +1489,162 @@ details[open] {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Motion. Everything answers a tap at once: only what is new on the screen moves, and nothing waits for it. */
+
+.screen {
+  --quick: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.screen > * {
+  animation: appear 0.16s ease-out;
+}
+.screen[data-enter="forward"] > :not(.top) {
+  animation: from-right 0.26s var(--quick);
+}
+.screen[data-enter="back"] > :not(.top) {
+  animation: from-left 0.26s var(--quick);
+}
+.screen[data-enter="tab"] > .tab section > * {
+  animation: lift 0.26s var(--quick);
+}
+.finished h1,
+.finished h2,
+.finished .when {
+  animation: lift 0.36s 0.12s var(--quick) both;
+}
+.finished .slip {
+  animation: lift 0.36s 0.2s var(--quick) both;
+}
+.finished footer {
+  animation: appear 0.3s 0.28s ease-out both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes from-right {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+}
+@keyframes lift {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+.tabs {
+  animation: appear 0.16s ease-out;
+}
+.tabs [aria-current] svg {
+  animation: pop 0.24s var(--quick, ease-out);
+}
+@keyframes pop {
+  from {
+    transform: scale(0.82);
+  }
+}
+.sheet::backdrop {
+  animation: appear 0.24s ease-out;
+}
+.sheet.leaving {
+  display: block;
+  z-index: 10;
+  pointer-events: none;
+  animation: sink 0.2s ease-in both;
+}
+@keyframes sink {
+  to {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+}
+.sum b {
+  font-weight: inherit;
+  animation: lift 0.16s ease-out;
+}
+.problem,
+.behind,
+.panel > a {
+  animation: lift 0.22s ease-out;
+}
+.trace {
+  animation: trace 0.55s ease-out;
+}
+.shade {
+  animation: appear 0.6s ease-out;
+}
+.end {
+  animation: appear 0.2s 0.4s ease-out both;
+}
+@keyframes trace {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+.button,
+.round,
+.option,
+.people a,
+.hero nav a,
+.filters button {
+  transition:
+    transform 0.12s ease-out,
+    background-color 0.16s,
+    color 0.16s,
+    opacity 0.16s;
+}
+.button:active:not(:disabled, [aria-disabled="true"]),
+.option:active,
+.people a:active,
+.hero nav a:active,
+.filters button:active {
+  transform: scale(0.97);
+}
+.round:active {
+  transform: scale(0.92);
+}
+.keys button {
+  border-radius: 18px;
+  transition: background-color 0.24s;
+}
+.keys button:active {
+  background: var(--mist);
+  transition-duration: 0s;
+}
+section > a,
+.panel > a {
+  transition: opacity 0.16s;
+}
+section > a:active,
+.panel > a:active {
+  opacity: 0.6;
+}
+/* What the knob has passed. */
+.slide s {
+  position: absolute;
+  inset: 0 calc(100% - 62px) 0 calc(62px - 100%);
+  border-radius: 31px;
+  background: #ffffff1a;
+  transition: transform 0.25s;
+}
+.slide.moving s {
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,13 +12,12 @@ import {
   type Recipient,
 } from "../lib/chain";
 import { toEmail, toHandle } from "../lib/claim";
-import { rememberFollow } from "../lib/follows";
 import * as format from "../lib/format";
-import { remember } from "../lib/history";
 import { paySelling, type Quote } from "../lib/market";
+import { expectPayment, recordPayment, type Draft } from "../lib/pending";
 import { newAccount } from "../lib/practice";
 import { SPARE, xlmToKeep, xlmToSell } from "../lib/terms";
-import { profitOn, rememberSale } from "../lib/trades";
+import { profitOn } from "../lib/trades";
 import { partFor, payFromTrade, worthOf, type OpenTrade } from "../lib/trading";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
 import { sideOf } from "../parts/FollowLine";
@@ -42,15 +41,17 @@ type Source = "keep" | "sell" | "dollars" | "earning" | `trade-${number}`;
 const isAtOnce = (source: Source) => source === "sell" || source === "earning" || source.startsWith("trade");
 
 export function PayPage({ query }: { query: URLSearchParams }) {
+  const { address } = useAccount();
   const to = query.get("to") ?? "";
   const wanted = query.get("from") ?? "";
   const from = (/^(dollars|trade-\d+)$/.test(wanted) ? wanted : "keep") as Source;
   const person = format.readPerson(to);
-  if (!person) return <PersonStep start={to} from={from} />;
+  if (!person || person.value === address) return <PersonStep start={to} from={from} />;
   return <AmountStep key={person.value} person={person} start={query.get("amount") ?? ""} from={from} />;
 }
 
 function PersonStep({ start, from }: { start: string; from: Source }) {
+  const { address } = useAccount();
   const [text, setText] = useState(start);
   const person = format.readPerson(text);
   const people = recentPeople().filter(({ name, value }) =>
@@ -68,7 +69,7 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
           className="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (person) location.hash = payLink(person, from);
+            if (person && person.value !== address) location.hash = payLink(person, from);
           }}
         >
           <MagnifyingGlass />
@@ -83,7 +84,9 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
             spellCheck={false}
           />
         </form>
-        {person ? (
+        {person?.value === address ? (
+          <p className="quiet">That is your own address. Pay someone else.</p>
+        ) : person ? (
           <a href={payLink(person, from)}>
             <Line icon={<Avatar person={person} />} title={person.name} detail={EXPLAINED[person.kind]} />
           </a>
@@ -113,9 +116,10 @@ export function PracticeShop({ from }: { from?: Source }) {
     const [shop] = format.practiceShops();
     if (shop) return visit(shop);
     task.run("Opening a shop on the test network", async () => {
+      const here = location.hash;
       const address = (await newAccount()).publicKey();
       format.addPracticeShop(address);
-      visit(address);
+      if (location.hash === here) visit(address);
     });
   };
   return (
@@ -325,7 +329,7 @@ function Review({
     if (isEditing) return;
     let isStale = false;
     setPrepared(null);
-    trial.run("Checking with the network", async () => {
+    trial.restart("Checking with the network", async () => {
       await Promise.resolve();
       if (isStale) return;
       if (quote) {
@@ -361,25 +365,20 @@ function Review({
 
   const submit = () =>
     paying.run("Paying", async () => {
-      const { hash, id, sold } = await prepared!.send();
-      remember(
-        {
-          id: id ?? hash,
+      const draft: Draft = {
+        payment: {
           isReceived: false,
-          isTransfer: id === null,
+          isTransfer: false,
           person: person.kind === "handle" ? person.name : person.value,
           note: note.trim(),
           amount: amount.toString(),
           keptXlm: kept?.toString() ?? null,
         },
-        hash,
-      );
-      if (picked) {
-        const { market, is_up: isUp, number } = picked.trade;
-        const [dollars, brought] = [sold!.toString(), amount.toString()];
-        rememberFollow({ what: "paid", market, isUp, dollars, brought, number, hash });
-      }
-      if (quote) rememberSale({ ...quote, xlm: sold!, hash, place: quote.venue });
+        follow: picked ? { market: picked.trade.market, isUp: picked.trade.is_up, number: picked.trade.number } : undefined,
+        sale: quote?.venue,
+      };
+      const { hash, id, sold } = await prepared!.send((hash) => expectPayment(draft, hash));
+      recordPayment(draft, hash, { id, sold });
       await account.refresh().catch(() => {});
       location.hash = `#/paid/${id ?? hash}`;
     });

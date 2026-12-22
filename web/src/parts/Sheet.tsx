@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 /** Comes up from the bottom of the app, over the page. */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
@@ -6,6 +6,20 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   useEffect(() => {
     if (!dialog.current!.open) dialog.current!.showModal();
     dialog.current!.focus(); // Otherwise the first control inside gets it.
+  }, []);
+  // The sheet is gone at once, so that nothing has to wait for it. A picture of it moves out.
+  useLayoutEffect(() => {
+    const own = dialog.current!;
+    const opened = Date.now();
+    return () => {
+      if (Date.now() - opened < 100) return;
+      const picture = own.cloneNode(true) as HTMLElement;
+      picture.removeAttribute("aria-label");
+      picture.classList.add("leaving");
+      picture.inert = true;
+      document.body.append(picture);
+      setTimeout(() => picture.remove(), 200);
+    };
   }, []);
   return (
     <dialog

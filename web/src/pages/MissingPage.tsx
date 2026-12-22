@@ -1,6 +1,6 @@
 import { TopBar } from "../parts/bits";
 
-export const MissingPage = ({ text = "This payment isn't in this browser." }: { text?: string }) => (
+export const MissingPage = ({ text = "There is nothing at this address." }: { text?: string }) => (
   <>
     <TopBar />
     <main className="page">

@@ -16,7 +16,7 @@ export function TradedPage({ hash }: { hash: string }) {
   const follow = useFollows().find((one) => one.hash === hash);
   const trade = trades.find((one) => one.hash === hash);
   if (follow) return <FollowedPage follow={follow} />;
-  if (!trade) return <MissingPage />;
+  if (!trade) return <MissingPage text="This trade isn't in this browser." />;
   const { isBuy, xlm, dollars, profit } = trade;
   const dollarsText = format.dollars(BigInt(dollars));
   return (

@@ -38,7 +38,7 @@ export function PaymentPage({ id }: { id: string }) {
   const share = useShare();
   const [isEditing, setIsEditing] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
-  if (!entry) return <MissingPage />;
+  if (!entry) return <MissingPage text="This payment isn't in this browser." />;
 
   const person = format.readPerson(entry.person)!;
   const loan = view?.loan;

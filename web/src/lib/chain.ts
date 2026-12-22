@@ -6,6 +6,7 @@ import {
   Keypair,
   Networks,
   rpc,
+  scValToNative,
   SorobanDataBuilder,
   Transaction,
   TransactionBuilder,
@@ -238,10 +239,16 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return turn;
 }
 
+const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 /** The network took the transaction and undid all of it, except for the fee. */
 class FailedOnNetwork extends Error {}
 
-async function finish<T>(ready: contract.AssembledTransaction<T>): Promise<Sent & { result: T }> {
+/** `onSend` gets the hash just before the transaction leaves. */
+async function finish<T>(
+  ready: contract.AssembledTransaction<T>,
+  onSend?: (hash: string) => void,
+): Promise<Sent & { result: T }> {
   sentCount++;
   const { transactionData } = ready.simulationData; // Throws if the trial run failed.
   const fee = (storageFees.get(ready.simulation!)! * 6n) / 5n;
@@ -254,6 +261,7 @@ async function finish<T>(ready: contract.AssembledTransaction<T>): Promise<Sent 
   const payer = await payerOf(fee);
   const outer = TransactionBuilder.buildFeeBumpTransaction(payer, `${10 * Number(BASE_FEE)}`, inner, NETWORK);
   outer.sign(payer);
+  onSend?.(toHex(outer.hash()));
 
   const { hash, status, errorResult } = await server.sendTransaction(outer);
   if (status !== "PENDING") throw new Error(`The network didn't take ${hash}: ${status} ${JSON.stringify(errorResult)}`);
@@ -279,27 +287,40 @@ export interface Order {
 
 /** A payment that has passed its trial run, and only has to be sent. */
 export interface Prepared {
-  /** Money that goes straight to an address has no id. `sold` is the XLM that it took, if any. */
-  send: () => Promise<Sent & { id: string | null; sold?: bigint }>;
+  send: (onSend?: (hash: string) => void) => Promise<Sent & Outcome>;
+}
+export interface Outcome {
+  /** Money that goes straight to an address has none. */
+  id: string | null;
+  /** The XLM that a payment took, or the part of a trade. */
+  sold?: bigint;
 }
 
-export async function prepare<T>(
-  start: () => Call<T>,
-  read: (result: T) => { id: string | null; sold?: bigint },
-): Promise<Prepared> {
+const idOf = (address: string, number: number) => `${address}-${number}`;
+
+/** What became of a payment that was sent. `null` while the network doesn't know it. */
+export async function readOutcome(hash: string): Promise<Outcome | "failed" | null> {
+  const found = await server.getTransaction(hash);
+  if (found.status !== "SUCCESS") return found.status === "FAILED" ? "failed" : null;
+  const result = found.returnValue && scValToNative(found.returnValue);
+  if (Array.isArray(result)) return { id: idOf(result[0], result[1]) };
+  return { id: null, ...(typeof result === "bigint" && { sold: result }) };
+}
+
+export async function prepare<T>(start: () => Call<T>, read: (result: T) => Outcome): Promise<Prepared> {
   const tryOut = async () => {
     const ready = await start();
     ready.simulationData; // Throws if the trial run failed.
     return ready;
   };
   const [first, count] = await inTurn(async () => [await tryOut(), sentCount] as const);
-  const send = () =>
+  const send = (onSend?: (hash: string) => void) =>
     inTurn(async () => {
       // If the account has sent something since then, the number of this transaction is taken.
       let ready = count === sentCount ? first : await tryOut();
       for (let triesLeft = 5; ; triesLeft--) {
         try {
-          const { hash, result } = await finish(ready);
+          const { hash, result } = await finish(ready, onSend);
           return { hash, ...read(result) };
         } catch (error) {
           // Someone else may have taken the same free contract a moment before. Nothing was paid then.
@@ -319,7 +340,7 @@ export async function preparePayment(payer: Keypair, order: Order): Promise<Prep
   const client = await desk(payer);
   return prepare(
     () => client.pay({ payer: payer.publicKey(), keep: undefined, ...order, salt }),
-    ([address, number]) => ({ id: `${address}-${number}` }),
+    ([address, number]) => ({ id: idOf(address, number) }),
   );
 }
 
@@ -344,6 +365,7 @@ export interface PaymentView {
 
 /** `null` once the payment is over and its contract has moved on to another one. */
 export async function readPayment(id: string): Promise<PaymentView | null> {
+  if (!/^C[A-Z2-7]{55}-\d+$/.test(id)) return null;
   const { client, number } = await payment(id);
   const [status, loan] = await Promise.all([read(client.status({ number })), read(client.loan({ number }))]);
   return status && { id, terms: status.terms, isWaiting: status.is_waiting, loan };

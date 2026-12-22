@@ -10,6 +10,7 @@ import { Practice } from "../parts/Practice";
 import { PriceChart } from "../parts/PriceChart";
 import { Sheet } from "../parts/Sheet";
 import { Slide } from "../parts/Slide";
+import { useSmooth } from "../parts/useSmooth";
 import { Gain } from "../parts/TradeLine";
 import { useTask } from "../parts/useTask";
 import { MissingPage } from "./MissingPage";
@@ -23,7 +24,9 @@ export function PositionPage({ number }: { number: number }) {
   const trade = openTrades.find((one) => one.number === number);
   const past = useFollows().filter((follow) => follow.number === number);
   const worth = useWorth(trade);
-  if (!trade) return past.length ? <Over number={number} /> : <MissingPage />;
+  const shown = useSmooth(worth ?? 0n);
+  const price = useSmooth(board[trade?.market ?? ""]?.price ?? 0n);
+  if (!trade) return past.length ? <Over number={number} /> : <MissingPage text="You have no trade with this number." />;
 
   const { market: symbol, is_up: isUp, dollars, price: start, opened } = trade;
   const { name } = marketOf(symbol)!;
@@ -46,15 +49,15 @@ export function PositionPage({ number }: { number: number }) {
         ) : (
           <>
             <header className="ticker">
-              <strong>{format.dollars(worth)}</strong>
+              <strong>{format.dollars(shown)}</strong>
               <p>
-                <Gain value={worth - dollars} />, <Gain value={worth - dollars}>{format.percent(dollars, worth)}</Gain> on
+                <Gain value={shown - dollars} />, <Gain value={shown - dollars}>{format.percent(dollars, shown)}</Gain> on
                 what you put in
               </p>
             </header>
             <PriceChart
               past={quote.past}
-              price={quote.price}
+              price={price}
               marks={[{ price: start, label: "Started at", isCost: true }]}
               name={name}
               show={format.quote}

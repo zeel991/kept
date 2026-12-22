@@ -9,6 +9,7 @@ import { FollowedTrade, FollowLine } from "../parts/FollowLine";
 import { MarketIcon } from "../parts/MarketIcon";
 import { Practice } from "../parts/Practice";
 import { PriceChart } from "../parts/PriceChart";
+import { useSmooth } from "../parts/useSmooth";
 import { Gain } from "../parts/TradeLine";
 
 export function MarketPage({ market }: { market: Market }) {
@@ -16,6 +17,7 @@ export function MarketPage({ market }: { market: Market }) {
   const [picked, setPicked] = useState<number | null>(null);
   const { symbol, name, fee } = market;
   const quote = board[symbol];
+  const price = useSmooth(quote?.price ?? 0n);
   const open = openTrades.filter((trade) => trade.market === symbol);
   const done = useFollows().filter((follow) => follow.market === symbol && follow.what !== "opened");
   const taken = done.reduce((sum, follow) => sum + profitOf(follow)!, 0n);
@@ -30,7 +32,7 @@ export function MarketPage({ market }: { market: Market }) {
       </>
     );
   }
-  const { price, past } = quote;
+  const { past } = quote;
   return (
     <>
       <TopBar back="#/trade" title={title} />
@@ -42,7 +44,11 @@ export function MarketPage({ market }: { market: Market }) {
               hoursAgo((past.length - picked) / 2)
             ) : (
               <>
-                <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain> since yesterday
+                {past.length > 0 && (
+                  <>
+                    <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain> since yesterday
+                  </>
+                )}
               </>
             )}
           </p>

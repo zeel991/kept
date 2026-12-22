@@ -19,6 +19,7 @@ import { EarnLine } from "../parts/EarnLine";
 import { EntryLine } from "../parts/EntryLine";
 import { FollowedTrade } from "../parts/FollowLine";
 import { Lines, Wordmark } from "../parts/Mark";
+import { useSmooth } from "../parts/useSmooth";
 import { PriceRange } from "../parts/PriceRange";
 import { PracticeShop, STANDARD } from "./PayPage";
 
@@ -37,7 +38,7 @@ export function HomePage() {
   const history = useHistory();
   const { trades } = useTrades();
   const people = recentPeople().slice(0, 5);
-  const most = format.dollars(mostDollars(balances.xlm, (price * STANDARD.low) / 100n, lending.lends)).split(".");
+  const most = format.dollars(useSmooth(mostDollars(balances.xlm, (price * STANDARD.low) / 100n, lending.lends))).split(".");
   const { held, cost, loans } = usePosition();
   const profit = profitOn(held, (held * price) / ONE, cost);
   const first = loans[0];
