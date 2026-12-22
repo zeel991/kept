@@ -21,7 +21,7 @@ import { explain } from "./lib/explain";
 import { dollars } from "./lib/format";
 import { isOpen, readHistory, useHistory, type Entry } from "./lib/history";
 import { recoverPayments } from "./lib/pending";
-import { isPractice, practice } from "./lib/network";
+import { isPractice, NOTICE, practice } from "./lib/network";
 import { giveDollars, newAccount } from "./lib/practice";
 import { startBook, useTrades } from "./lib/trades";
 import { readTrading, type Board, type OpenTrade } from "./lib/trading";
@@ -155,6 +155,7 @@ const Welcome = () => (
     <Wordmark size={64} />
     <p>Trade, and pay from your position. Your XLM and your dollars stay in your own wallet.</p>
     <ConnectWallet />
+    <small>{NOTICE}</small>
   </main>
 );
 
