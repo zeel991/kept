@@ -1441,6 +1441,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "practice-moves"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "practice-price"
 version = "0.1.0"
 dependencies = [
@@ -2190,6 +2197,15 @@ name = "tinyvec"
 version = "1.13.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
+name = "trading"
+version = "0.1.0"
+dependencies = [
+ "shared",
+ "soroban-sdk",
+ "testkit",
+]
 
 [[package]]
 name = "typenum"

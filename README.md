@@ -9,8 +9,13 @@ XLM aside, and [Blend](https://blend.capital) lends the dollars against it and p
 You choose two prices. If XLM falls to the low one or rises to the high one, just enough of it is
 sold to pay off the loan, and the rest comes back to you. Until then the profit or loss is still yours.
 
-Under **Trade** you buy and sell XLM and see what you paid for it, what it's worth, and what stands
-behind your payments. If you'd rather take the profit now, a payment can also sell just enough XLM.
+Around that, three more things work:
+
+- **Trade** buys and sells XLM on [Soroswap](https://soroswap.finance), and shows what you paid, what
+  it's worth, and what stands behind your payments.
+- **Pay off a loan by selling.** Just enough of the XLM behind it goes to Soroswap. This also happens
+  by itself at your two prices, without anyone else's dollars.
+- **Earn** lends your spare dollars at Blend, and a payment to a shop can come straight from there.
 
 You can pay three kinds of people:
 
@@ -32,14 +37,16 @@ npm start
 The app opens in your browser and makes a practice account with 10,000 test XLM. There is nothing to
 sign up for, and no key or wallet to add. Then:
 
-1. Open **Trade** and buy some XLM with free test dollars. Then drag **Try another price** up. It
-   stands beside the app, or at the bottom of **Trade** on a phone, and moves XLM for your account
-   only. Your profit follows it.
+1. Open **Trade** and buy some XLM on Soroswap with free test dollars. Then drag **Try another price**
+   up. It stands beside the app, or at the bottom of **Trade** on a phone, and moves XLM for your
+   account only. Your profit follows it.
 2. Press **Pay from this position**, pick **A practice shop**, type 40 and slide to pay. The shop has
    its dollars, and your XLM is set aside, not sold.
 3. Drag the price down past the one that sells. Just enough XLM is sold to pay off the loan, and the
    rest comes back.
-4. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
+4. Open **Earn on your dollars** and put your test dollars to work. The next time you pay the shop, tap
+   **Keep my XLM** and pick the dollars that earn.
+5. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
    dollars arrive once it reaches the test inbox, which takes from one to ten minutes.
 
 To run the tests, you also need Rust and the
@@ -53,25 +60,18 @@ npm --prefix web run test:app           # the app itself, in Chrome
 
 ## How it works
 
-```
-            pay                        a contract for this payment
-  payer ───────────▶ desk ───────────▶ payment ──── XLM set aside ────▶ Blend pool
-                                          │  ◀───── dollars lent ────────┘
-                                          │
-              address: paid at once ◀─────┤
-        email or X: waits here until ◀────┘──── reads the email ────▶ mail
-```
+![The payer signs a payment. The desk opens a contract for it, which sets XLM aside at Blend and borrows dollars. A shop gets them at once. For an inbox they wait, until the mail contract has checked the owner's signed email. At a price limit, XLM is sold on Soroswap.](docs/how-it-works.svg)
 
 | Contract | What it does |
 | --- | --- |
 | [`desk`](contracts/desk) | Opens payments, and gives finished contracts to new ones. Holds no money, has no owner, can't be changed. |
 | [`payment`](contracts/payment) | One for each open payment. Holds the loan, the two prices and any dollars that wait. |
 | [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
-| [`seller`](contracts/seller) | Sells just enough XLM on Soroswap to pay someone. Holds nothing. |
+| [`seller`](contracts/seller) | Sells XLM on Soroswap to pay a shop or a loan. Holds nothing. |
 | [`practice-price`](contracts/practice-price) | Only for trying the app: Reflector's XLM price, times a percentage you set for yourself. |
 | [`practice-market`](contracts/practice-market) | Only for trying the app: swaps XLM and test dollars at that price, for 0.3%, and gives away test dollars. |
 
-**Trades go to [Soroswap](https://soroswap.finance).** The app asks its router for a quote, shows how
+**Trades go to Soroswap.** The app asks its router for a quote, shows how
 far that is from the live price, and signs for at most 1% worse. When you pay by selling, our
 [`seller`](contracts/seller) contract buys exactly the dollars that are owed and passes them on, in a
 single transaction, because Soroswap's router only pays out to whoever signs.
@@ -87,9 +87,10 @@ over 12% off, trades go to a practice market of our own, and the app says so bef
 XLM crashes before the owner of an inbox collects, the loan is paid off from the XLM and the dollars
 stay where they are.
 
-**Anyone can do the work, nobody can redirect it.** Once a price is reached, anyone may bring the
-dollars that are owed. They get XLM worth 0.5% more, and the payer gets the rest. Anyone may deliver
-an email too, because it can only do what its subject says: `Claim <payment> to <address>`.
+**Anyone can do the work, nobody can redirect it.** Once a price is reached, anyone may have the
+contract sell. It takes XLM out of Blend, sells it on Soroswap and repays, a few rounds in one
+transaction, and refuses any price more than 5% under the feed's. Or someone brings the dollars that
+are owed and takes XLM worth 0.5% more. Either way the payer gets the rest. Anyone may deliver an email too, because it can only do what its subject says: `Claim <payment> to <address>`.
 
 **Finished contracts are used again.** Blend keeps one loan per address, so payments can't share a
 contract while they are open. But storing a new borrower at Blend is most of what a payment costs. So
@@ -114,6 +115,35 @@ payment, since handles change hands. That email also holds private links. So the
 private part on your device and sends only the hash's state and the last lines
 ([`sha256.rs`](crates/dkim/src/sha256.rs)).
 
+### Use the email check in your own contract
+
+`mail` keeps no state and isn't tied to Pata. This is most of [a contract](examples/email-link) that
+links a Stellar address to an inbox, as a vote, an airdrop or an account recovery might need:
+
+```rust
+// Fails if the signature is wrong, or if the sender's own domain didn't make it.
+let letter = MailClient::new(&env, &mail_contract).read(&mail);
+// Which provider keys are real is for your app to decide.
+if !trusted_keys.contains(&letter.key) { panic_with_error!(&env, Error::Provider); }
+// The subject has to say all that the email may do.
+if letter.subject != subject { panic_with_error!(&env, Error::Subject); }
+env.storage().persistent().set(&Key::Link(letter.from), &address); // `from` is a hash
+```
+
+## How it differs from what exists
+
+From each project's own pages, read on December 22, 2026:
+
+| | A claim link from a wallet | [Sendzz](https://sendzz.io) | [Zarf](https://zarf.to) | Pata |
+| --- | --- | --- | --- | --- |
+| Who can collect | Whoever has the link | Whoever signs in to Sendzz | Whoever gets a code by email | Whoever owns the inbox, or the handle on X |
+| How that's checked | It isn't | A sign-in | A 6-digit code | A contract checks the email's own signature |
+| Where the money comes from | Your balance | Your USDC | Your USDC, XLM or other tokens | A loan against XLM you keep, a sale of it, or your dollars |
+| Better there than here | Instant | Open for real money, with cash-out to a bank | Paying many people, on a schedule | |
+
+Collecting from Pata takes more effort than typing a code: you send an email and wait a few minutes.
+That is the price of having nobody in the middle.
+
 ## On the test network
 
 The addresses are in [`deployments/testnet.json`](deployments/testnet.json).
@@ -122,38 +152,59 @@ Storing anything there has become dear: a payment that keeps XLM can cost 30 tes
 is used again, and over 400 in a new one, which is more than a plain transaction can even offer. So the
 app opens a throwaway account that pays all the fees, in fee-bump transactions, and your XLM stays whole.
 
-These are from a run of `test:network`:
+These are from one run of `test:network`:
 
-| Payment | Paid | What came after |
+| What | Transaction | What came after |
 | --- | --- | --- |
-| $40 to a shop, XLM kept | [paid](https://stellar.expert/explorer/testnet/tx/44c6b3f2d8d0a069444f4671196e6c5fa51f5d77b7730f186301c3b7b99f0ace) | [settled at the low price](https://stellar.expert/explorer/testnet/tx/20d3e750c8db09b4a9616116eb1c992190157fc8943f8e82eb9dd54d1afd4304) |
-| $40 to an email address, XLM kept | [paid](https://stellar.expert/explorer/testnet/tx/8c924fbc9852de75c2405be7b49d42f669480ed8301ef40996932011ec50da7a) | [collected with one email](https://stellar.expert/explorer/testnet/tx/d7e3d64a8adb9bb0bc476bed7b24d9a0c1435f4d1c3c8cdbce57a5269239dbe6), then [the loan paid off](https://stellar.expert/explorer/testnet/tx/4c71912829cbf02ee2329f4809f5696f9ca7b00140a3a26b8d21920084ec4828) |
-| $10 to a handle on X | [paid](https://stellar.expert/explorer/testnet/tx/7bb95b76907da6b90e36226ad34cc327418b6d7dff9e489804ba0d376c5285de) | [collected with two emails](https://stellar.expert/explorer/testnet/tx/9e075369769a737e4dd07e2910d36bfb37c6dc18c6dfe43f6668fd6971a966ee) |
-| $40 to an inbox that never answers | | [taken back](https://stellar.expert/explorer/testnet/tx/3ea0274dd7ad24b92d558aaba219384ca008175d6fde5779119c94ed7d9950bc) |
+| $40 to a shop, XLM kept | [paid](https://stellar.expert/explorer/testnet/tx/0c27033bfce5ca682be946f0d9dd11044363da808382f6424af293f817d53b34) | [settled at the low price](https://stellar.expert/explorer/testnet/tx/f159fbc0f97ebf582b9643db83329f5702dfe6b8a37f4985fb4a72190b25540d) |
+| $40 to an email address, XLM kept | [paid](https://stellar.expert/explorer/testnet/tx/a0de63a08827b093271a18577c0a6c7fc34edadee992071d56419f972173f0d2) | [collected with one email](https://stellar.expert/explorer/testnet/tx/e88c81e12319b4d81fc98c7794cb018d20585f17ad4f0f3328cff78621bcfdfe), then [the loan paid off](https://stellar.expert/explorer/testnet/tx/66e756d2208e09b6219e02620eb92734e404c29e241da1dcacdc37c316fdf8b1) |
+| $10 to a handle on X | [paid](https://stellar.expert/explorer/testnet/tx/a86f9864226bc523ab758c7e66422e82a95faa7987ae41e9c4bbc325804a3f07) | [collected with two emails](https://stellar.expert/explorer/testnet/tx/26abbf8c4fc068dec89cf9293fe4e49b219c5c19a10088f1aa659e2d9d785c17) |
+| $40 to an inbox that never answers | [paid](https://stellar.expert/explorer/testnet/tx/737cdd5fac057ede973715ba58acbc091d8a6e722b8c4674f76165ceb8bdfcc4) | [taken back](https://stellar.expert/explorer/testnet/tx/bce4c27c3d5c836852c6908397b1399ad69117c58b73803352b8fe8d6442d328) |
+| Trading on Soroswap | [bought](https://stellar.expert/explorer/testnet/tx/be03a4777fec2c08d70dd7996497d9c32b21535714014e1c8e3126752979eee8) | [sold](https://stellar.expert/explorer/testnet/tx/c461ca8a76e649673971bfbf0e516c896961b7841eacc2f98bd1f78c0063c918), and [paid a shop by selling](https://stellar.expert/explorer/testnet/tx/c19d2a71bd4dcec1c223e9fa5a2591b935488c998d8c848d30feda9c15924178) |
+| A loan that ends early | | [paid off by selling on Soroswap](https://stellar.expert/explorer/testnet/tx/57a37b1fdc169f279d87ed4c8e4d1a04d34153b14141d797f30106ae7953e22d) |
+| Dollars that earn | [put to work at Blend](https://stellar.expert/explorer/testnet/tx/d85067af2326a3e80e6ef591a0a842d062525a94d9ec4172d7b5d2a9a4a45198) | [paid a shop from there](https://stellar.expert/explorer/testnet/tx/aee29253faae7f0c010433e83141d561064288b18886cb1a35bb1f763ce3ade7) |
 
 The emails in that run are signed with keys that the test makes itself. We also collected a payment
 with a real email from Gmail. It isn't linked here, because it shows its sender's address. A handle on
 X hasn't been tried with a real email from X yet, only with emails that the test signs in the same form.
 
-## What to know before trusting it
+## What could go wrong
 
-- It has had no audit and has never held real money.
-- **Email addresses become public.** The signed headers of a claim go on chain: sender, recipient,
-  subject and date. Before a claim, the chain holds only a hash, which anyone can test guesses against.
-- **An email provider could collect its users' payments**, because it can sign as them. So could
-  someone who breaks into the inbox.
-- **Providers change their keys.** If one does before the owner collects, that email no longer
-  matches, and the payer takes the money back after the time is up.
-- **A fast crash can cost more than the low price suggests.** The contract asks for 8% more XLM than
-  Blend needs at the low price. If XLM falls through that before anyone acts, Blend can sell it.
+It has had no audit and has never held real money.
+
+| What | Who could do it | What stops it, or doesn't |
+| --- | --- | --- |
+| Sending someone's money to another address | Whoever delivers the email | The address is in the signed subject. Changing it breaks the signature. |
+| Using a claim twice, or for another payment | Anyone who sees it on chain | Every claim names the number of its payment, and a payment is collected once. |
+| Signing an email as someone else | The email provider, or whoever breaks into the inbox | **Nothing does.** Trusting an inbox means trusting its provider. |
+| Using a provider's old or stolen key | Whoever has it | The payer fixes the keys when paying, so later ones don't count. One that had already leaked would. |
+| Losing a payment because the provider changed its key | Nobody, it just happens | The payer takes the money back after the time is up. |
+| Finding out who was paid | Anyone | Before a claim the chain has a hash, and guesses can be tested against it. **A claim makes the signed headers public:** sender, recipient, subject and date. |
+| Selling the XLM too cheaply | Whoever moves Soroswap's price first | At a price limit, the contract refuses more than 5% under Reflector's price. |
+| Selling before a limit is reached | Whoever controls the price feed | Nothing but Reflector's own design. |
+| A crash too fast for the low price | The market | The contract asks for 8% more XLM than Blend needs at that price. Past that, Blend may sell all of it. |
+| Taking what waits in a contract | Its owner | It has none, and nobody can change its code. A mistake in it can't be fixed either. |
+| Holding up an email | Whoever fills the test inbox (maildrop.cc is public) | They can delay a claim, not redirect it. You can also hand over a saved email yourself. |
+
+And some limits:
+
+- **Blend's main pool isn't taking new loans.** On December 22 its status on the public network was "On
+  Ice". Launching for real needs it to open again, or a second lender. On the test network it lends.
+- **Dollars that earn can be stuck for a while** if all of them are lent out, and lenders carry a loss
+  that Blend's insurance fund can't cover.
 - **Dollars count as $1.** The contract doesn't watch the price of USDC.
-- The test inbox (maildrop.cc) is public. A real deployment would run its own. It can't take money,
-  only delay an email, and you can also hand over a saved email yourself.
 - **Your average price lives in your browser.** The chain has every trade, but the app doesn't read
   old ones back. Another browser starts a new practice account.
-- The practice price, the practice market, the practice accounts and the person who pays off your
-  loan are there for the test network. The rest of the code is what would run for real.
+- The practice price, the practice market, the practice accounts and the person who pays off your loan
+  after you move the slider are there for the test network. The rest is what would run for real.
+
+We left two things out because they would mislead. Aquarius also trades XLM on the test network, but at a
+price about 25% too high, so comparing it with Soroswap shows nothing. XOXNO lends there too, but in test
+dollars that Soroswap and Blend don't take.
 
 ## License
 
 MIT. `vendor/blend` holds Blend's compiled contracts, also MIT, for the tests.
+
+Much of the code and text was written with the help of an AI coding assistant. The tests, and the
+transactions above, are there to judge the result by.

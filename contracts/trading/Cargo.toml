@@ -1,0 +1,19 @@
+[package]
+name = "trading"
+description = "Follow a price up or down with dollars, against a pool that can always pay."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+shared = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+testkit = { workspace = true }
