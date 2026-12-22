@@ -238,14 +238,15 @@ async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | nu
   const send = () =>
     inTurn(async () => {
       // If the account has sent something since then, the number of this transaction is taken.
-      const ready = count === sentCount ? first : await tryOut();
-      try {
-        return { ...(await finish(ready)), id: idOf(ready.result) };
-      } catch (error) {
-        // Someone else may have taken the same free contract a moment before. Nothing was paid then.
-        if (!(error instanceof FailedOnNetwork)) throw error;
-        const again = await tryOut();
-        return { ...(await finish(again)), id: idOf(again.result) };
+      let ready = count === sentCount ? first : await tryOut();
+      for (let triesLeft = 2; ; triesLeft--) {
+        try {
+          return { ...(await finish(ready)), id: idOf(ready.result) };
+        } catch (error) {
+          // Someone else may have taken the same free contract a moment before. Nothing was paid then.
+          if (!(error instanceof FailedOnNetwork) || !triesLeft) throw error;
+          ready = await tryOut();
+        }
       }
     });
   return { fee, send };
