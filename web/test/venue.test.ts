@@ -23,13 +23,5 @@ test("the real network", { timeout: 240_000 }, async () => {
   const client: any = await contract.Client.from({ contractId: AQUA, networkPassphrase: Networks.PUBLIC, rpcUrl: url }).catch((error) => log("aqua", String(error).slice(0, 300)));
   if (!client) return;
   log("aqua", client.spec.funcs().map((f: any) => `${f.name}(${f.inputs.map((x: any) => x.name)})`).filter((x: string) => /swap/i.test(x)));
-  const tokens = [XLM, USDC].sort();
-  log("sorted", tokens);
-  const pools = await call(AQUA, "get_pools", { tokens });
-  const list: [Uint8Array, string][] = pools instanceof Map ? [...pools] : (pools as any);
-  log("pools", list.map(([k, v]) => [Buffer.from(k).toString("hex"), v]));
-  for (const [index, address] of list) {
-    log(address, "reserves", await call(address, "get_reserves"), "fee", await call(address, "get_fee_fraction"));
-    for (const dollars of [10, 100, 500, 5000]) log("sell xlm for", dollars, await call(AQUA, "estimate_swap_strict_receive", { tokens, token_in: XLM, token_out: USDC, pool_index: index, out_amount: BigInt(dollars * 1e7) }), "buy with", await call(AQUA, "estimate_swap", { tokens, token_in: USDC, token_out: XLM, pool_index: index, in_amount: BigInt(dollars * 1e7) }));
-  }
+  for (const f of client.spec.funcs()) if (/swap/i.test(f.name.toString())) log(f.name.toString(), show(f.inputs.map((x: any) => [x.name.toString(), x.type])).replaceAll('"type":', ""), "->", show(f.outputs));
 });
