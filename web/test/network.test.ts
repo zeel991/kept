@@ -175,8 +175,7 @@ test("earns at Blend, and pays a shop straight from there", async () => {
   // Someone who hasn't accepted USDC yet can't be paid, and nothing leaves.
   const stranger = Keypair.random();
   await chain.server.fundAddress(stranger.publicKey());
-  const pay = async () => (await chain.prepareTakingOut(payer, stranger.publicKey(), ONE)).send();
-  await expect(pay()).rejects.toThrow();
+  await expect(chain.prepareTakingOut(payer, stranger.publicKey(), ONE)).rejects.toThrow("#13");
   const own = await chain.readBalances(id);
   await (await chain.prepareTakingOut(payer, id, 2n ** 63n - 1n)).send();
   expect(await chain.readEarning(id)).toBe(0n);

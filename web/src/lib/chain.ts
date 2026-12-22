@@ -291,11 +291,16 @@ async function prepare<T>(
   start: () => Call<T>,
   read: (result: T) => { id: string | null; sold?: bigint },
 ): Promise<Prepared> {
-  const [first, count] = await inTurn(async () => [await start(), sentCount] as const);
+  const tryOut = async () => {
+    const ready = await start();
+    ready.simulationData; // Throws if the trial run failed.
+    return ready;
+  };
+  const [first, count] = await inTurn(async () => [await tryOut(), sentCount] as const);
   const send = () =>
     inTurn(async () => {
       // If the account has sent something since then, the number of this transaction is taken.
-      let ready = count === sentCount ? first : await start();
+      let ready = count === sentCount ? first : await tryOut();
       for (let triesLeft = 2; ; triesLeft--) {
         try {
           const { hash, result } = await finish(ready);
@@ -303,7 +308,7 @@ async function prepare<T>(
         } catch (error) {
           // Someone else may have taken the same free contract a moment before. Nothing was paid then.
           if (!(error instanceof FailedOnNetwork) || !triesLeft) throw error;
-          ready = await start();
+          ready = await tryOut();
         }
       }
     });
