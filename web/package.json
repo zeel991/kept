@@ -1,5 +1,5 @@
 {
-  "name": "kept-web",
+  "name": "pata-web",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,8 +14,11 @@
     "test:app": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@stellar/stellar-sdk": "^17.5.0",
+    "jsqr": "^1.4.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

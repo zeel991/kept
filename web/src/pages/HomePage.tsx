@@ -1,0 +1,112 @@
+import { Bell, MagnifyingGlass, PaperPlaneTilt, QrCode, TrayArrowDown } from "@phosphor-icons/react";
+import { useAccount } from "../account";
+import * as format from "../lib/format";
+import { isOpen, readHistory, useHistory } from "../lib/history";
+import { mostDollars } from "../lib/terms";
+import { Amount, Avatar, Coin, Line } from "../parts/bits";
+import { EntryLine } from "../parts/EntryLine";
+import { Lines, Wordmark } from "../parts/Mark";
+import { PriceRange } from "../parts/PriceRange";
+import { STANDARD } from "./PayPage";
+
+/** The people paid most recently, each once. */
+export function recentPeople(): format.Person[] {
+  const texts = new Set(readHistory().filter((entry) => !entry.isReceived).map((entry) => entry.person));
+  return [...texts].flatMap((text) => format.readPerson(text) ?? []);
+}
+
+export function HomePage() {
+  const { balances, price, lending, payments } = useAccount();
+  const history = useHistory();
+  const people = recentPeople().slice(0, 5);
+  const most = format.dollars(mostDollars(balances.xlm, (price * STANDARD.low) / 100n, lending.lends)).split(".");
+  const kept = history.filter(isOpen).flatMap((entry) => {
+    const loan = payments[entry.id]?.loan;
+    return loan ? [{ entry, loan }] : [];
+  });
+  const first = kept[0];
+  return (
+    <>
+      <div className="hero">
+        <Lines x={332} y={150} />
+        <header>
+          <a className="round" href="#/account" aria-label="Account">
+            Me
+          </a>
+          <Wordmark size={27} />
+          <a className="round" href="#/activity" aria-label="Activity">
+            <Bell />
+          </a>
+        </header>
+        <p className="most">
+          You can pay up to
+          <strong>
+            {most[0]}
+            <span>.{most[1]}</span>
+          </strong>
+          <em>{format.xlm(balances.xlm, 2)} stays yours</em>
+        </p>
+        <nav aria-label="Actions">
+          <a className="main" href="#/pay">
+            <PaperPlaneTilt />
+            Pay
+          </a>
+          <a href="#/receive">
+            <QrCode />
+            Receive
+          </a>
+          <a href="#/collect">
+            <TrayArrowDown />
+            Collect
+          </a>
+        </nav>
+      </div>
+      <main className="home">
+        <section>
+          <header>
+            <h2>People</h2>
+            <a href="#/pay" aria-label="Find someone">
+              <MagnifyingGlass />
+            </a>
+          </header>
+          {people.length ? (
+            <div className="people">
+              {people.map((person) => (
+                <a key={person.value} href={payLink(person)}>
+                  <Avatar person={person} size={56} />
+                  <span>{person.kind === "email" ? person.name.split(" ")[0] : person.name}</span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="quiet">Pay an email, an @handle on X or a Stellar address. The people you pay show here.</p>
+          )}
+        </section>
+        {first && (
+          <a className="panel" href={`#/payment/${first.entry.id}`}>
+            <Line
+              icon={<Coin of="xlm" />}
+              title={`${format.xlm(first.loan.xlm)} kept`}
+              detail={`For ${format.dollars(BigInt(first.entry.amount))} to ${format.readPerson(first.entry.person)?.name}`}
+              end={<Amount value={format.worth(first.loan.xlm, price)} detail={kept.length > 1 && `1 of ${kept.length}`} />}
+            />
+            <PriceRange limits={first.loan.limits} price={price} />
+          </a>
+        )}
+        {history.length > 0 && (
+          <section>
+            <header>
+              <h2>Recent</h2>
+              <a href="#/history">See all</a>
+            </header>
+            {history.slice(0, 4).map((entry) => (
+              <EntryLine key={entry.id + entry.isReceived} entry={entry} view={payments[entry.id]} />
+            ))}
+          </section>
+        )}
+      </main>
+    </>
+  );
+}
+
+export const payLink = (person: format.Person) => `#/pay?to=${encodeURIComponent(person.kind === "handle" ? person.name : person.value)}`;

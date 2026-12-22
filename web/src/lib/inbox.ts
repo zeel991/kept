@@ -3,7 +3,7 @@
 
 const API = "https://api.maildrop.cc/graphql";
 
-const mailboxOf = (payment: string) => `kept-${payment.slice(-12).toLowerCase()}`;
+const mailboxOf = (payment: string) => `pata-${payment.slice(-12).toLowerCase()}`;
 export const claimAddress = (payment: string) => `${mailboxOf(payment)}@maildrop.cc`;
 
 async function ask<T>(query: string, variables: Record<string, string>): Promise<T> {

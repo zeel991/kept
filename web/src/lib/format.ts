@@ -4,31 +4,64 @@ import { ONE } from "./chain";
 
 const number = (value: bigint) => Number(value) / Number(ONE);
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const coins = (digits: number) => new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const dollars = (value: bigint) => usd.format(number(value));
-export const xlm = (value: bigint) =>
-  `${number(value).toLocaleString("en-US", { maximumFractionDigits: number(value) < 100 ? 1 : 0 })} XLM`;
-export const price = (value: bigint) => `$${number(value).toFixed(number(value) < 1 ? 4 : 2)}`;
-export const day = (seconds: bigint | number) =>
-  new Date(Number(seconds) * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+export const xlm = (value: bigint, digits = 1) => `${coins(digits).format(number(value))} XLM`;
+export const price = (value: bigint) => `$${number(value).toFixed(number(value) < 1 ? 3 : 2)}`;
+/** What some XLM is worth, in dollars. */
+export const worth = (amount: bigint, at: bigint) => dollars((amount * at) / ONE);
+
+const inMs = (seconds: bigint | number) => new Date(Number(seconds) * 1000);
+export const date = (seconds: bigint | number) => inMs(seconds).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+export const time = (seconds: bigint | number) => inMs(seconds).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+export function day(seconds: number): string {
+  const daysAgo = Math.round((new Date().setHours(0, 0, 0, 0) - inMs(seconds).setHours(0, 0, 0, 0)) / 86_400_000);
+  return daysAgo === 0 ? "Today" : daysAgo === 1 ? "Yesterday" : date(seconds);
+}
+
 export const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 export const transactionUrl = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
+export const contractUrl = (id: string) => `https://stellar.expert/explorer/testnet/contract/${id}`;
 
 /** An amount in dollars, with at most two decimals. `null` if it isn't one. */
 export function readDollars(text: string): bigint | null {
-  const match = text.trim().match(/^\$?(\d{1,6})(?:\.(\d{1,2}))?$/);
+  const match = text.trim().match(/^\$?(\d{1,6})(?:\.(\d{0,2}))?$/);
   const value = match && BigInt(match[1]) * ONE + (BigInt((match[2] ?? "").padEnd(2, "0")) * ONE) / 100n;
   return value || null;
 }
 
-export type Payee = { kind: "address" | "email" | "handle"; value: string; label: string };
+export interface Person {
+  kind: "address" | "email" | "handle";
+  /** What a payment needs: the address, the email address, or the handle without its @. */
+  value: string;
+  name: string;
+  /** What stands under the name, if that says more. */
+  detail: string;
+}
 
-export function readPayee(text: string): Payee | null {
+const PRACTICE_SHOPS = "pata.shops";
+const practiceShops = (): string[] => JSON.parse(localStorage.getItem(PRACTICE_SHOPS) ?? "[]");
+export const addPracticeShop = (address: string) =>
+  localStorage.setItem(PRACTICE_SHOPS, JSON.stringify([...practiceShops(), address]));
+
+export function readPerson(text: string): Person | null {
   const value = text.trim();
   if (StrKey.isValidEd25519PublicKey(value) || StrKey.isValidContract(value)) {
-    return { kind: "address", value, label: short(value) };
+    const isShop = practiceShops().includes(value);
+    return { kind: "address", value, name: isShop ? "Practice shop" : short(value), detail: isShop ? short(value) : "Stellar address" };
   }
   const handle = readHandle(value);
-  if (handle) return { kind: "handle", value: handle, label: value };
-  return normalize(value) ? { kind: "email", value, label: value } : null;
+  if (handle) return { kind: "handle", value: handle, name: value, detail: "on X" };
+  return normalize(value) ? { kind: "email", value, name: nameIn(value), detail: value } : null;
 }
+
+/** meera.nair@… is Meera Nair. */
+const nameIn = (email: string) =>
+  email
+    .split("@")[0]
+    .split("+")[0]
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(" ") || email;

@@ -1,8 +1,8 @@
 // Goes through the app as a person would, on Stellar's test network. `npm run test:app`
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-const sizes = { laptop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
+const sizes = { laptop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 
 for (const [size, viewport] of Object.entries(sizes)) {
   test(`on a ${size}`, async ({ page }) => {
@@ -11,53 +11,82 @@ for (const [size, viewport] of Object.entries(sizes)) {
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => message.type() === "error" && console.log(message.text().slice(0, 1500)));
     const picture = async (name: string) => {
-      await page.screenshot({ path: `pictures/${size}-${name}.png`, fullPage: true });
-      const isTooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+      await page.waitForTimeout(700); // Lets the movement end.
+      await page.screenshot({ path: `pictures/${size}-${name}.png` });
+      const isTooWide = await page.locator(".screen").evaluate((screen) => screen.scrollWidth > screen.clientWidth);
       expect(isTooWide, `${name} scrolls sideways`).toBe(false);
+    };
+    const pay = async (keys: string) => {
+      for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
+      await picture(`amount-${keys}`);
+      await page.getByRole("button", { name: "Review" }).click();
+      const slide = page.getByRole("button", { name: "Slide to pay" });
+      await expect(slide).toBeEnabled();
+      await picture(`review-${keys}`);
+      await slide.press("Enter");
+      await expect(page.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+      await picture(`paid-${keys}`);
     };
 
     await page.goto("/");
-    await picture("1-opening");
-    await expect(page.getByRole("heading", { name: "Pay someone" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Pay $40.00" })).toBeDisabled();
-    await page.getByRole("button", { name: "Use a practice shop" }).click();
-    await expect(page.getByText("They get the dollars at once.")).toBeVisible();
-    await picture("2-pay-a-shop");
-    await page.getByRole("button", { name: "Pay $40.00" }).click();
-    await expect(page.getByRole("heading", { name: /You owe \$40/ })).toBeVisible();
-    await picture("3-paid");
+    await expect(page.getByText("You can pay up to")).toBeVisible();
+    await picture("home-new");
 
-    await moveTo(page, "Practice price of XLM", 72);
-    await expect(page.getByRole("heading", { name: "Nothing is owed" })).toBeVisible({ timeout: 150_000 });
-    await picture("4-paid-off");
+    // A shop, from XLM that is kept.
+    await page.getByRole("link", { name: "Pay", exact: true }).click();
+    await picture("who");
+    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await expect(page.getByText("Practice shop")).toBeVisible();
+    await pay("40");
+    await page.getByRole("link", { name: /kept/ }).click();
+    await expect(page.getByText("since yesterday")).toBeVisible();
+    await picture("payment");
 
-    await page.goto("/#/pay?to=somebody@gmail.com&amount=12.50");
-    await picture("5-pay-an-inbox");
-    await page.getByRole("button", { name: "Pay $12.50" }).click();
-    await expect(page.getByText("It waits for them until")).toBeVisible();
-    await picture("6-waiting");
-    await page.getByRole("link", { name: "Open it here" }).click();
-    await expect(page.getByRole("heading", { name: "$12.50 is waiting for you" })).toBeVisible();
-    await picture("7-collect");
+    // XLM falls past the low price, so just enough of it is sold.
+    if (size === "phone") await page.goto("/#/account");
+    const slider = page.getByRole("slider", { name: "Practice price of XLM" });
+    await slider.fill("73");
+    await slider.press("ArrowLeft");
+    await expect(page.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
+    await picture("sold");
+    await page.getByRole("button", { name: /Back to the real price/ }).click();
+    await expect(page.getByRole("button", { name: /Back to the real price/ })).toBeHidden();
 
-    await page.goto("/#/pay?to=@somebody&amount=5");
-    await page.getByLabel("Dollars").check();
-    await picture("8-pay-a-handle");
-    await page.getByRole("button", { name: "Pay $5.00" }).click();
-    await page.getByRole("link", { name: "Open it here" }).click();
+    // An inbox, and a handle on X.
+    await page.goto("/#/pay?to=meera.nair@gmail.com");
+    await page.getByLabel("Note").fill("Dinner on Saturday");
+    await pay("12.5");
+    const inbox = page.url().split("/").pop();
+    await page.goto("/#/pay?to=@devana_k");
+    await page.getByRole("button", { name: /Keep my XLM/ }).click();
+    await picture("source");
+    await page.getByRole("button", { name: /^Dollars/ }).click();
+    await pay("5");
+    const handle = page.url().split("/").pop();
+
+    await page.goto("/#/");
+    await picture("home");
+    await page.goto("/#/kept");
+    await picture("kept");
+    await page.goto("/#/history");
+    await expect(page.getByText("Meera Nair")).toBeVisible();
+    await picture("history");
+    await page.getByRole("button", { name: "Waiting", exact: true }).click();
+    await expect(page.getByText("Practice shop")).toBeHidden();
+    await page.goto("/#/activity");
+    await picture("activity");
+    await page.goto("/#/receive");
+    await picture("receive");
+    await page.goto(`/#/collect/${inbox}`);
+    await expect(page.getByText("is waiting for your email address")).toBeVisible();
+    await picture("collect");
+    await page.goto(`/#/collect/${handle}`);
     await expect(page.getByText("Show that the handle is yours")).toBeVisible();
-    await picture("9-collect-by-handle");
-
-    await page.getByRole("link", { name: "Payments" }).click();
-    await expect(page.getByRole("listitem")).toHaveCount(3);
-    await picture("10-payments");
+    await picture("collect-handle");
+    await page.goto("/#/scan");
+    await picture("scan");
+    await page.goto("/#/account");
+    await picture("account");
     expect(errors).toEqual([]);
   });
-}
-
-/** Sets a slider one step away and presses an arrow key for the last step, as a keyboard would. */
-async function moveTo(page: Page, name: string, value: number) {
-  const slider = page.getByRole("slider", { name });
-  await slider.fill(String(value + 1));
-  await slider.press("ArrowLeft");
 }

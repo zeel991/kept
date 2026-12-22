@@ -1,6 +1,6 @@
 // Everything that this app asks of the contracts, or tells them.
 
-import { contract, Keypair, Networks, rpc, SorobanDataBuilder } from "@stellar/stellar-sdk";
+import { BASE_FEE, contract, Keypair, Networks, rpc, SorobanDataBuilder } from "@stellar/stellar-sdk";
 import addresses from "../../../deployments/testnet.json";
 
 export { addresses };
@@ -83,6 +83,10 @@ interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
   lastprice(args: { asset: Enum<"Stellar", string> }): Call<{ price: bigint } | null>;
 }
+interface Oracle {
+  last_timestamp(): Call<bigint>;
+  price(args: { asset: Enum<"Other", string>; timestamp: bigint }): Call<{ price: bigint } | null>;
+}
 interface Token {
   balance(args: { id: string }): Call<bigint>;
   transfer(args: { from: string; to: string; amount: bigint }): Call<void>;
@@ -136,9 +140,15 @@ function addRoom({ simulationData }: contract.AssembledTransaction<unknown>) {
   Object.assign(data, roomy.build());
 }
 
-async function send(call: Call<unknown>): Promise<Sent> {
-  const ready = await call;
-  addRoom(ready);
+/** An account's transactions carry a running number, so each has to wait for the one before. */
+let lastSent: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const turn = lastSent.then(work, work);
+  lastSent = turn.catch(() => {});
+  return turn;
+}
+
+async function finish(ready: contract.AssembledTransaction<unknown>): Promise<Sent> {
   const sent = await ready.signAndSend();
   const hash = sent.sendTransactionResponse!.hash;
   const done = sent.getTransactionResponse;
@@ -148,6 +158,13 @@ async function send(call: Call<unknown>): Promise<Sent> {
   }
   return { hash };
 }
+
+const send = (start: () => Call<unknown>): Promise<Sent> =>
+  inTurn(async () => {
+    const ready = await start();
+    addRoom(ready);
+    return finish(ready);
+  });
 const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
 
 // Paying.
@@ -159,16 +176,32 @@ export interface Order {
   expires: bigint;
 }
 
-/** Opens a payment, and returns its address with the transaction. */
-export async function pay(payer: Keypair, order: Order): Promise<Sent & { id: string }> {
+/** A payment that has passed its trial run, and only has to be sent. */
+export interface Prepared {
+  /** The payment's contract. Dollars that go straight to an address have none. */
+  id: string | null;
+  /** The most that the network can charge for it, in XLM. */
+  fee: bigint;
+  send: () => Promise<Sent>;
+}
+
+async function prepare<T>(call: Call<T>, idOf: (result: T) => string | null): Promise<Prepared> {
+  const ready = await call;
+  addRoom(ready);
+  const fee = BigInt(ready.simulationData.transactionData.resourceFee) + BigInt(BASE_FEE);
+  return { id: idOf(ready.result), fee, send: () => inTurn(() => finish(ready)) };
+}
+
+/** Opens a payment contract, which holds the loan and any dollars that wait. */
+export async function preparePayment(payer: Keypair, order: Order): Promise<Prepared> {
   const salt = crypto.getRandomValues(new Uint8Array(32));
-  const call = await (await desk(payer)).pay({ payer: payer.publicKey(), keep: undefined, ...order, salt });
-  return { id: call.result, ...(await send(Promise.resolve(call))) };
+  const call = (await desk(payer)).pay({ payer: payer.publicKey(), keep: undefined, ...order, salt });
+  return prepare(call, (id) => id);
 }
 
 /** Dollars to an address need no payment contract. */
-export async function transferDollars(from: Keypair, to: string, amount: bigint): Promise<Sent> {
-  return send((await token(addresses.dollars, from)).transfer({ from: from.publicKey(), to, amount }));
+export async function prepareTransfer(from: Keypair, to: string, amount: bigint): Promise<Prepared> {
+  return prepare((await token(addresses.dollars, from)).transfer({ from: from.publicKey(), to, amount }), () => null);
 }
 
 export interface PaymentView {
@@ -187,16 +220,26 @@ export async function readPayment(id: string): Promise<PaymentView> {
 /** Interest grows between signing and arriving. This leaves room for it, and what's left comes back. */
 export const withRoom = (owed: bigint) => owed + owed / 1000n + ONE / 100n;
 
-export const settle = async (id: string, helper: Keypair, owed: bigint) =>
-  send((await payment(id, helper)).settle({ helper: helper.publicKey(), most: withRoom(owed) }));
-export const close = async (id: string, payer: Keypair, owed: bigint) =>
-  send((await payment(id, payer)).close({ most: withRoom(owed) }));
-export const setLimits = async (id: string, payer: Keypair, limits: Limits) =>
-  send((await payment(id, payer)).set_limits({ limits }));
-export const takeBack = async (id: string, helper: Keypair, missing: bigint) =>
-  send((await payment(id, helper)).take_back({ helper: helper.publicKey(), most: withRoom(missing) }));
-export const claim = async (id: string, sender: Keypair, to: string, mail: SignedMail, notice?: [SignedMail, Ending]) =>
-  send((await payment(id, sender)).claim({ to, mail, notice }));
+export const settle = async (id: string, helper: Keypair, owed: bigint) => {
+  const client = await payment(id, helper);
+  return send(() => client.settle({ helper: helper.publicKey(), most: withRoom(owed) }));
+};
+export const close = async (id: string, payer: Keypair, owed: bigint) => {
+  const client = await payment(id, payer);
+  return send(() => client.close({ most: withRoom(owed) }));
+};
+export const setLimits = async (id: string, payer: Keypair, limits: Limits) => {
+  const client = await payment(id, payer);
+  return send(() => client.set_limits({ limits }));
+};
+export const takeBack = async (id: string, helper: Keypair, missing: bigint) => {
+  const client = await payment(id, helper);
+  return send(() => client.take_back({ helper: helper.publicKey(), most: withRoom(missing) }));
+};
+export const claim = async (id: string, sender: Keypair, to: string, mail: SignedMail, notice?: [SignedMail, Ending]) => {
+  const client = await payment(id, sender);
+  return send(() => client.claim({ to, mail, notice }));
+};
 
 // Prices and balances.
 
@@ -206,9 +249,23 @@ export async function readPrice(person: string): Promise<bigint> {
   return last.price / 10n ** 7n; // Reflector's prices have 14 decimals.
 }
 
+/** The real price of XLM through the past day, oldest first, straight from Reflector's contract. */
+export async function readPastDay(points: number): Promise<bigint[]> {
+  const client = await connect<Oracle>(addresses.reflector);
+  const latest = await read(client.last_timestamp());
+  const step = (23 * 3600) / (points - 1);
+  const times = Array.from({ length: points }, (_, i) => latest - BigInt(Math.round(((points - 1 - i) * step) / 300) * 300));
+  const prices = await Promise.all(
+    times.map((timestamp) => read(client.price({ asset: { tag: "Other", values: ["XLM"] }, timestamp }))),
+  );
+  return prices.flatMap((found) => (found ? [found.price / 10n ** 7n] : []));
+}
+
 /** Moves the price that this person's payments go by, as a percentage of the real one. */
-export const setPrice = async (person: Keypair, percent: number) =>
-  send((await feed(person)).set({ person: person.publicKey(), percent }));
+export const setPrice = async (person: Keypair, percent: number) => {
+  const client = await feed(person);
+  return send(() => client.set({ person: person.publicKey(), percent }));
+};
 
 export interface Balances {
   xlm: bigint;
@@ -254,5 +311,6 @@ export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrowe
     { request_type: 2, address: addresses.xlm, amount: xlm },
     { request_type: 4, address: addresses.dollars, amount },
   ];
-  return send((await pool(borrower)).submit({ from, spender, to, requests }));
+  const client = await pool(borrower);
+  return send(() => client.submit({ from, spender, to, requests }));
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { explain } from "./lib/explain";
+import { explain } from "../lib/explain";
 
 /** Runs one slow thing at a time, and keeps what to tell the person about it. */
 export function useTask() {
