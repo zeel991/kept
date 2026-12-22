@@ -1,26 +1,25 @@
 <!doctype html><html lang=en><meta charset=utf-8><style>@font-face{font-family:'schibsted-grotesk';src:url(fonts/schibsted-grotesk.woff2);font-weight:100 900}
-:root{--ink:#16183d;--act:#3926cc;--soft:#565b7a;--ground:#ffdbea;--mid:#fabcd8;--line:#dfdce7;--paper:#ffffff;}*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+:root{--ink:#1e1311;--act:#d41c0d;--soft:#665754;--ground:#f6f0ef;--mid:#fcb2a5;--line:#e3dcdb;}*{box-sizing:border-box;margin:0;padding:0;min-width:0}
 body{width:920px;height:924px;background:#cfd3d4;display:flex;justify-content:center;gap:44px;padding:40px 0;color:var(--ink);-webkit-font-smoothing:antialiased}
 .p{width:390px;height:844px;background:#fff;border-radius:36px;overflow:hidden;position:relative;display:flex;flex-direction:column}
 body{font:400 16px/1.42 'schibsted-grotesk'}
-.p{background:var(--act)}
-.top{display:flex;justify-content:space-between;align-items:center;padding:24px 24px 18px;color:#fff}.logo{display:inline-flex;gap:10px;align-items:center;font-weight:700;font-size:21px;letter-spacing:-.035em}.logo path:last-child{fill:#fff}
-.net{font-size:14px;color:#d8d4ff}
-.slip{margin:0 14px;position:relative}
-.they{background:#fff;border-radius:14px 14px 0 0;padding:24px 22px 30px;height:300px}
-.keep{background:var(--ground);border-radius:0 0 14px 14px;padding:30px 22px 22px;height:344px}
-.perf{height:0;border-top:3px dotted var(--act);margin:0 12px;position:relative;z-index:1}
-.perf:before,.perf:after{content:'';position:absolute;top:-14px;width:25px;height:25px;border-radius:50%;background:var(--act)}.perf:before{left:-26px}.perf:after{right:-26px}
-h3{font-size:16px;font-weight:500}.big{font-size:64px;font-weight:700;letter-spacing:-.055em;line-height:1;margin-top:8px}
-.f{margin-top:26px;border-bottom:1.5px solid var(--ink);padding-bottom:8px;font-size:19px;font-weight:500}.f small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
-table{width:100%;border-collapse:collapse;margin-top:18px;font-size:16px}td{padding:11px 0;border-top:1px solid var(--mid)}td:last-child{text-align:right;font-weight:600}
-.k{font-size:46px;font-weight:700;letter-spacing:-.05em;line-height:1;margin-top:6px}.k small{font-size:20px;letter-spacing:-.02em}
-.go{margin:auto 14px 20px;height:58px;border-radius:12px;background:#fff;color:var(--act);font-size:18px;font-weight:700;display:grid;place-items:center}
-.torn{background:#fff;margin:0 14px;border-radius:14px 14px 0 0;padding:28px 22px 40px;-webkit-mask:radial-gradient(circle at 50% 100%,#0000 5px,#000 5.5px) 0 0/16px 100%}
-.torn p{margin-top:14px;font-size:17px}.steps{padding:30px 24px 0;color:#fff;font-size:17px}.steps li{list-style:none;padding:13px 0;border-top:1px solid #6d5ee0;overflow-wrap:anywhere}.steps small{display:block;color:#d8d4ff;font-size:14px}</style><div class=p><div class=top><span class=logo><svg width="34" height="22" viewBox="0 0 34 22"><path d="M0 2a2 2 0 0 1 2-2h7.6a2.4 2.4 0 0 0 0 0V22H2a2 2 0 0 1-2-2z" fill="var(--mid)"/><path d="M12.4 0H32a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H12.4z" fill="var(--act)"/></svg>counterfoil</span><span class=net>9,998 XLM</span></div>
-<div class=slip><div class=they><h3>They get</h3><div class=big>$40.00</div><div class=f><small>Pay to</small>ana@gmail.com</div><p style="margin-top:12px;font-size:15px;color:var(--soft)">They collect it by email. No app needed.</p></div><div class=perf></div>
-<div class=keep><h3>You keep</h3><div class=k>601 <small>XLM</small></div><table><tr><td>Pay it off yourself<td>601 back<tr><td>XLM falls to $0.083<td>119 back<tr><td>XLM rises to $0.155<td>343 back</table><p style="font-size:14px;color:var(--soft);margin-top:10px">Only what the loan needs is sold.</p></div></div>
-<div class=go>Pay $40.00</div></div><div class=p><div class=top><span class=logo><svg width="34" height="22" viewBox="0 0 34 22"><path d="M0 2a2 2 0 0 1 2-2h7.6a2.4 2.4 0 0 0 0 0V22H2a2 2 0 0 1-2-2z" fill="var(--mid)"/><path d="M12.4 0H32a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H12.4z" fill="var(--act)"/></svg>counterfoil</span><span class=net>Test network</span></div>
-<div class=torn><h3>Someone sent you</h3><div class=big>$40.00</div><p>It waits for whoever can send email from the address that was paid.</p></div>
-<ul class=steps><li><small>To</small>claims@counterfoil.app<li><small>Subject</small>Claim CDZT…V4EPLS to GA7K…9QXM<li>Gmail signs what you send, so the subject can't be changed on the way.</ul>
-<div class=go>Write it in Gmail</div></div></html>
+.p{flex-direction:row}
+.stub{width:122px;background:var(--act);color:#fff;position:relative;flex:none}
+.stub:after{content:'';position:absolute;right:-1.5px;top:0;bottom:0;border-right:3px dotted #fff}
+.stub b{position:absolute;left:61px;top:50%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;font-size:112px;line-height:1;font-weight:700;letter-spacing:-.06em}
+.stub b small{font-size:44px;letter-spacing:-.04em}
+.stub p{position:absolute;left:20px;top:28px;font-weight:600;line-height:1.2}.stub p.b{top:auto;bottom:30px}
+.part{flex:1;padding:26px 22px 24px;display:flex;flex-direction:column}
+.logo{display:inline-flex;gap:10px;align-items:center;font-weight:700;font-size:22px;letter-spacing:-.04em;line-height:1}
+.part h3{font-size:16px;font-weight:400;color:var(--soft);margin-top:46px}
+.big{font-size:62px;font-weight:700;letter-spacing:-.055em;line-height:1;margin-top:4px}
+.f{border-bottom:1.5px solid var(--ink);padding:4px 0 10px;font-size:19px;font-weight:600}
+.l{margin-top:32px;border-top:1px solid var(--line)}.l div{padding:11px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--soft);line-height:1.35}.l b{display:block;color:var(--ink);font-size:18px;font-weight:600}
+.go{margin-top:auto;height:58px;border-radius:4px;background:var(--ink);color:#fff;font-size:18px;font-weight:700;display:grid;place-items:center}
+.tx{margin-top:14px;font-size:16px}</style><div class=p><div class=stub><p>You<br>keep</p><b>601 <small>XLM</small></b></div>
+<div class=part><span class=logo><svg width="33" height="24" viewBox="0 0 33 24"><path fill="var(--act)" d="M0 0h9v24H0z"/><path fill="var(--ink)" d="M12 0h21v24H12z"/></svg>counterfoil</span><h3>They get</h3><div class=big>$40.00</div><h3 style="margin-top:26px">Pay to</h3><div class=f>ana@gmail.com</div>
+<div class=l><div><b>All 601 back</b>if you pay the $40.00 yourself</div><div><b>118 back</b>if XLM falls to $0.083</div><div><b>342 back</b>if XLM rises to $0.155</div></div>
+<div class=go>Pay $40.00</div></div></div><div class=p><div class=stub style="width:26px"></div>
+<div class=part style="padding-left:28px"><span class=logo><svg width="33" height="24" viewBox="0 0 33 24"><path fill="var(--act)" d="M0 0h9v24H0z"/><path fill="var(--ink)" d="M12 0h21v24H12z"/></svg>counterfoil</span><h3>Someone paid you</h3><div class=big style="font-size:84px">$40.00</div><p class=tx style="font-size:17px">Collect it with one email from the address that was paid. You don’t need an app.</p>
+<div class=l><div>To<b>claims@counterfoil.app</b></div><div>Subject<b>Claim CDZT…V4EPLS to GA7K…9QXM</b></div></div><p class=tx style="color:var(--soft)">Gmail signs what you send, so nobody can change the subject on the way.</p>
+<div class=go>Write it in Gmail</div></div></div></html>
