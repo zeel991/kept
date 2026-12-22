@@ -10,5 +10,8 @@ test("faucet", { timeout: 200_000 }, async () => {
   log("faucet", answer.status, text.slice(0, 200));
   if (!answer.ok) return;
   const tx = new Transaction(text.replaceAll('"', ""), Networks.TESTNET);
-  log("source", tx.source === key.publicKey(), "fee", tx.fee, tx.operations.map((op: any) => ({ type: op.type, source: op.source === key.publicKey() ? "me" : op.source, to: op.destination === key.publicKey() ? "me" : op.destination, asset: op.asset?.code ?? op.line?.code, amount: op.amount })));
+  log("source", tx.source === key.publicKey(), "fee", tx.fee, tx.operations.map((op: any) => ({ type: op.type, source: op.source === key.publicKey() ? "me" : op.source, to: op.destination === key.publicKey() ? "me" : op.destination, asset: `${op.asset?.code ?? op.line?.code}:${op.asset?.issuer ?? op.line?.issuer}`, limit: op.limit, amount: op.amount })));
+  const { hash } = await (tx.sign(key), chain.server.sendTransaction(tx));
+  const done = await chain.server.pollTransaction(hash, { attempts: 30 });
+  log("done", done.status, await chain.readBalances(key.publicKey()));
 });
