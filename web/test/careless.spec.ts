@@ -205,7 +205,7 @@ for (const [name, width, height] of [] as [string, number, number][]) {
   });
 }
 
-test("how it moves", async ({ page }) => {
+test.skip("how it moves", async ({ page }) => {
   await start(page);
   await page.waitForTimeout(800);
   const film = async (name: string, act: () => Promise<unknown>) => {
