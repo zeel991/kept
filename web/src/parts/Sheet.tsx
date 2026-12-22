@@ -5,10 +5,12 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialog.current!.open) dialog.current!.showModal();
+    dialog.current!.focus(); // Otherwise the first control inside gets it.
   }, []);
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="sheet"
       aria-label={label}
       onCancel={(event) => {

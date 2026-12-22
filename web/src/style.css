@@ -64,6 +64,13 @@ button {
 button:disabled {
   cursor: default;
 }
+p {
+  text-wrap: pretty;
+}
+.gift p,
+.scan p {
+  text-wrap: balance;
+}
 h1,
 h2 {
   font-weight: 600;
@@ -723,6 +730,7 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 32px 32px var(--radius) var(--radius);
   background: #fff;
   color: inherit;
+  outline: 0;
   overflow: hidden auto;
   animation: rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
@@ -1100,6 +1108,7 @@ section > header svg {
   border-top: 1px solid var(--line);
 }
 .paid footer {
+  display: grid;
   align-self: stretch;
   margin-top: auto;
 }

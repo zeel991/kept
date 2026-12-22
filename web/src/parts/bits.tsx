@@ -20,7 +20,7 @@ const initials = (name: string) =>
     .toUpperCase();
 
 const TINTS = ["rose", "slate", "plum", "sand", "sage"];
-const tintOf = (text: string) => TINTS[[...text].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % TINTS.length];
+const tintOf = (text: string) => TINTS[[...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7) % TINTS.length];
 
 export function Avatar({ person, size = 44 }: { person: Person; size?: number }) {
   const { kind, value, name } = person;
