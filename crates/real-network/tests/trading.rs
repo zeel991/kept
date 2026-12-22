@@ -43,10 +43,10 @@ fn real(env: &Env) -> HistoryClient<'_> {
     HistoryClient::new(env, &env.storage().instance().get(&"feed").unwrap())
 }
 
-/// The posts of the past hour are there already, so the clock goes back and lives through it again.
+/// The posts of the past 80 minutes are there already, so the clock goes back and lives through it again.
 #[test]
 #[ignore = "needs the internet"]
-fn trades_bitcoin_and_gold_through_the_past_hour() {
+fn trades_bitcoin_and_gold_through_the_past_80_minutes() {
     let env = real_network::copy();
     env.mock_all_auths();
     env.cost_estimate().budget().reset_unlimited();
@@ -63,7 +63,7 @@ fn trades_bitcoin_and_gold_through_the_past_hour() {
     issuer.mint(&person, &(200 * ONE));
 
     let go_on = |minutes: u64| env.ledger().with_mut(|now| now.timestamp += minutes * 60);
-    env.ledger().with_mut(|now| now.timestamp -= 60 * 60);
+    env.ledger().with_mut(|now| now.timestamp -= 80 * 60);
     for market in ["BTC", "XAU"] {
         let market = Symbol::new(&env, market);
         let number = trading.open(&person, &market, &true, &(100 * ONE), &i128::MAX).number;
