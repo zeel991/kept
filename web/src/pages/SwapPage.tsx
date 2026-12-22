@@ -3,6 +3,7 @@ import { GIFT, topUp, useAccount, usePosition } from "../account";
 import { atLeast, MOST_SWAP } from "../lib/chain";
 import * as format from "../lib/format";
 import { swap, type Quote } from "../lib/market";
+import { isPractice, network } from "../lib/network";
 import { SPARE } from "../lib/terms";
 import { profitOn, rememberBuy, rememberSale } from "../lib/trades";
 import { Coin, Line, Problem, TopBar } from "../parts/bits";
@@ -22,7 +23,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
   const task = useTask("market");
 
   const amount = format.readDollars(text);
-  const quote = useQuote(isBuy, amount, attempt);
+  const { quote, refusal } = useQuote(isBuy, amount, attempt);
   const isTooMuch =
     amount !== null && (isBuy ? amount > balances.dollars : quote !== null && quote.xlm + SPARE > balances.xlm);
   const problem =
@@ -30,7 +31,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
       ? `One trade can be up to ${format.dollars(MOST_SWAP)}`
       : isTooMuch
         ? "More than you have"
-        : "";
+        : refusal;
 
   const getDollars = () =>
     task.run("Getting test dollars", async () => {
@@ -72,7 +73,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
                 ? "Asking for a price…"
                 : "How much?")}
         </p>
-        {isBuy && !balances.dollars ? (
+        {isPractice && isBuy && !balances.dollars ? (
           <button className="source" disabled={task.isBusy} onClick={getDollars}>
             <Line
               icon={<Coin of="dollars" />}
@@ -98,8 +99,8 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
         )}
         <Keypad onChange={setText} />
         <dl>
-          <dt>{quote?.venue ?? "Soroswap"}</dt>
-          <dd>0.3% fee, in the price</dd>
+          <dt>{quote?.venue ?? network.exchange}</dt>
+          <dd>{network.exchangeFee} fee, in the price</dd>
           <dt>Price</dt>
           <dd>{quote ? `${format.rate(quote.rate)}, ${format.gap(quote.gap)}` : "Not asked yet"}</dd>
           <dt>You get at least</dt>

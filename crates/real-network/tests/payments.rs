@@ -101,9 +101,10 @@ impl Scene<'_> {
 
     /// What the last call took from a transaction's limits.
     fn cost(&self, name: &str) {
-        let used = self.env.cost_estimate().resources();
+        let (used, fee) = (self.env.cost_estimate().resources(), self.env.cost_estimate().fee());
         println!(
-            "{name}: {}M of 400M instructions, {} entries read, {} written, {} bytes written",
+            "{name}: {:.2} XLM, {}M of 400M instructions, {} entries read, {} written, {} bytes written",
+            fee.total as f64 / ONE as f64,
             used.instructions / 1_000_000,
             used.disk_read_entries + used.memory_read_entries,
             used.write_entries,

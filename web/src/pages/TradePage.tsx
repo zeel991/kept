@@ -2,6 +2,7 @@ import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useAccount, usePosition } from "../account";
 import * as format from "../lib/format";
+import { network } from "../lib/network";
 import { MARKETS } from "../lib/trading";
 import { Amount, Line } from "../parts/bits";
 import { FollowedTrade } from "../parts/FollowLine";
@@ -10,7 +11,7 @@ import { Spark } from "../parts/Spark";
 import { Gain } from "../parts/TradeLine";
 
 const FILTERS = ["All", "Coins", "Metals", "Currencies"] as const;
-/** The only one that people own here. It trades on Soroswap, and payments can keep it. */
+/** The only one that people own here. It trades on an exchange, and payments can keep it. */
 const XLM = { symbol: "XLM", name: "XLM", group: "Coins" };
 
 export function TradePage() {
@@ -26,24 +27,28 @@ export function TradePage() {
   return (
     <main className="page tab markets">
       <h1>Trade</h1>
-      <label className="search">
-        <MagnifyingGlass />
-        <input
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          placeholder="Bitcoin, gold, euro"
-          aria-label="Search the markets"
-          autoComplete="off"
-          spellCheck={false}
-        />
-      </label>
-      <div className="filters">
-        {FILTERS.map((name) => (
-          <button key={name} aria-pressed={name === filter} onClick={() => setFilter(name)}>
-            {name}
-          </button>
-        ))}
-      </div>
+      {MARKETS.length > 0 && (
+        <>
+          <label className="search">
+            <MagnifyingGlass />
+            <input
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Bitcoin, gold, euro"
+              aria-label="Search the markets"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+          <div className="filters">
+            {FILTERS.map((name) => (
+              <button key={name} aria-pressed={name === filter} onClick={() => setFilter(name)}>
+                {name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {openTrades.length > 0 && !words && filter === "All" && (
         <section>
           <h2>Your open trades</h2>
@@ -85,8 +90,9 @@ export function TradePage() {
         )}
       </section>
       <p className="small">
-        You own the XLM that you buy, on Soroswap. Everything else follows a price: you put test dollars in, and they grow or
-        shrink with it. That market is our own, and a pool that we filled pays the winners.
+        You own the XLM that you buy, on {network.exchange}.
+        {MARKETS.length > 0 &&
+          " Everything else follows a price: you put test dollars in, and they grow or shrink with it. That market is our own, and a pool that we filled pays the winners."}
       </p>
     </main>
   );

@@ -1,9 +1,10 @@
 // Our own trading contract: following a price up or down with dollars. This also reads what Reflector
 // knows about each price, in one question for all of them.
 
-import { Address, Keypair, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import list from "../../../deployments/markets.json";
-import { addresses, connect, ONE, prepare, read, send, server, type Call } from "./chain";
+import { connect, ONE, prepare, read, send, server, type Call, type Signer } from "./chain";
+import { addresses, isPractice, practice } from "./network";
 
 export interface Market {
   symbol: string;
@@ -14,7 +15,8 @@ export interface Market {
   /** What it costs to get in, and to get out again, as a percentage. */
   fee: number;
 }
-export const MARKETS: Market[] = list;
+/** Our own markets. They are only there in practice, until someone has checked their contract. */
+export const MARKETS: Market[] = isPractice ? list : [];
 export const marketOf = (symbol: string) => MARKETS.find((market) => market.symbol === symbol.toUpperCase());
 
 /** Prices have 14 decimals here, as Reflector gives them. */
@@ -53,12 +55,12 @@ interface Reflector {
   assets(): Call<{ values: readonly [string] }[]>;
 }
 
-const trading = (signer?: Keypair) => connect<Trading>(addresses.trading, signer);
+const trading = (signer?: Signer) => connect<Trading>(practice.trading, signer);
 
 // Prices.
 
 const { temporary, persistent } = xdr.ContractDataDurability;
-const FEEDS = [addresses.reflector, addresses.currencies];
+const FEEDS = isPractice ? [practice.reflector, practice.currencies] : [addresses.reflector];
 /** Reflector posts every five minutes, and what it posts can take that long to arrive. */
 const POST_MS = 300_000;
 const OLDEST_MS = 900_000;
@@ -131,8 +133,8 @@ export async function readTrading(person: string): Promise<{ board: Board; openT
   const newest = slot(Date.now());
   const times = [0, 1, 2, 3].map((back) => newest - back * POST_MS);
   const percentKey = (symbol: string) =>
-    keyOf(addresses.moves, enumKey("Percent", addressOf(person), nativeToScVal(symbol, { type: "symbol" })));
-  const tradesKey = keyOf(addresses.trading, enumKey("Trades", addressOf(person)), persistent);
+    keyOf(practice.moves, enumKey("Percent", addressOf(person), nativeToScVal(symbol, { type: "symbol" })));
+  const tradesKey = keyOf(practice.trading, enumKey("Trades", addressOf(person)), persistent);
   const [where, history, found] = await Promise.all([
     places,
     readPast(),
@@ -156,8 +158,8 @@ export async function readTrading(person: string): Promise<{ board: Board; openT
 }
 
 /** Moves a price for this person alone, to a percentage of the real one. */
-export async function movePrice(person: Keypair, market: string, percent: number) {
-  const client = await connect<Moves>(addresses.moves, person);
+export async function movePrice(person: Signer, market: string, percent: number) {
+  const client = await connect<Moves>(practice.moves, person);
   return send(() => client.set({ person: person.publicKey(), market, percent }));
 }
 
@@ -183,7 +185,7 @@ export const partFor = ({ dollars }: OpenTrade, worth: bigint, amount: bigint) =
 
 const SLIP = 5n;
 
-export async function openTrade(person: Keypair, market: Market, isUp: boolean, dollars: bigint, price: bigint) {
+export async function openTrade(person: Signer, market: Market, isUp: boolean, dollars: bigint, price: bigint) {
   const client = await trading(person);
   const start = withFee(price, market, isUp);
   const limit = (start * (isUp ? 1000n + SLIP : 1000n - SLIP)) / 1000n;
@@ -192,14 +194,14 @@ export async function openTrade(person: Keypair, market: Market, isUp: boolean, 
 }
 
 /** Ends a trade, for about `worth`. */
-export async function closeTrade(person: Keypair, { number, dollars }: OpenTrade, worth: bigint) {
+export async function closeTrade(person: Signer, { number, dollars }: OpenTrade, worth: bigint) {
   const client = await trading(person);
   const least = worth - (dollars * SLIP) / 1000n;
   return send(() => client.close({ person: person.publicKey(), number, least: least > 0n ? least : 0n }));
 }
 
 /** Pays `to` out of a trade. What it takes of what was put in comes back as `sold`. */
-export async function payFromTrade(person: Keypair, trade: OpenTrade, worth: bigint, to: string, amount: bigint) {
+export async function payFromTrade(person: Signer, trade: OpenTrade, worth: bigint, to: string, amount: bigint) {
   const client = await trading(person);
   const part = partFor(trade, worth, amount);
   const most = part + (part * SLIP) / 1000n + 1n;

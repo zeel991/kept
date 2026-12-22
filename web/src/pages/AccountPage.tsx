@@ -1,14 +1,21 @@
 import { ArrowUpRight, CaretRight } from "@phosphor-icons/react";
 import { useAccount } from "../account";
-import { addresses } from "../lib/chain";
 import * as format from "../lib/format";
+import { addresses, isPractice, network, practice } from "../lib/network";
+import { connected, switchTo } from "../lib/wallet";
 import { Amount, Coin, Line } from "../parts/bits";
+import { ConnectWallet } from "../parts/ConnectWallet";
 
 const CONTRACTS = [
   ["Opens payments", addresses.desk],
-  ["Trades XLM (Soroswap)", addresses.soroswap],
+  [`Sells XLM (${network.exchange})`, addresses.seller],
   ["Reads signed emails", addresses.mail],
-  ["Swaps XLM and dollars, for practice", addresses.market],
+  ...(isPractice
+    ? [
+        ["Our own markets", practice.trading],
+        ["Swaps XLM and dollars, for practice", practice.market],
+      ]
+    : []),
   ["Lends the dollars (Blend)", addresses.pool],
   ["Knows the price (Reflector)", addresses.reflector],
 ];
@@ -33,16 +40,35 @@ export function AccountPage() {
             detail={
               earning
                 ? `${format.dollars(earning)} of it earns ${rate}% a year`
-                : `Test dollars. They can earn ${rate}% a year`
+                : `${isPractice ? "Test dollars. They" : "They"} can earn ${rate}% a year`
             }
             end={<CaretRight />}
           />
         </a>
       </div>
       <section>
-        <h2>On the test network</h2>
-        <a href={`https://stellar.expert/explorer/testnet/account/${address}`} target="_blank" rel="noreferrer">
-          <Line icon={null} title="This practice account" detail={format.short(address)} end={<ArrowUpRight />} />
+        <h2>{connected ? `Your ${connected.name} wallet` : "Use your own wallet"}</h2>
+        {connected ? (
+          <button className="wide" onClick={() => switchTo(null)}>
+            <Line
+              icon={null}
+              title="Disconnect"
+              detail={isPractice ? "Back to the practice account of this browser" : "What you own stays in your wallet"}
+            />
+          </button>
+        ) : (
+          <ConnectWallet />
+        )}
+      </section>
+      <section>
+        <h2>On {network.name}</h2>
+        <a href={`${network.explorer}/account/${address}`} target="_blank" rel="noreferrer">
+          <Line
+            icon={null}
+            title={connected ? "Your account" : "This practice account"}
+            detail={format.short(address)}
+            end={<ArrowUpRight />}
+          />
         </a>
         {CONTRACTS.map(([what, id]) => (
           <a key={id} href={format.contractUrl(id)} target="_blank" rel="noreferrer">
@@ -50,7 +76,12 @@ export function AccountPage() {
           </a>
         ))}
       </section>
-      <p className="small">The key of this account is kept in this browser only. Nothing here has any value.</p>
+      <p className="small">
+        {connected
+          ? "The key of this account never leaves your wallet."
+          : "The key of this account is kept in this browser only."}
+        {isPractice && " Nothing here has any value."}
+      </p>
     </main>
   );
 }

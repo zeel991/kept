@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { topUp, useAccount, usePosition } from "../account";
 import {
-  askSoroswap,
+  askExchange,
   close,
   ONE,
   readBalances,
@@ -14,6 +14,7 @@ import {
 } from "../lib/chain";
 import * as format from "../lib/format";
 import { addEvent, EVENT_NAMES, stateOf, STATE_NAMES, useHistory } from "../lib/history";
+import { isPractice, network } from "../lib/network";
 import { newHelper } from "../lib/practice";
 import { profitOn, rememberSale, useTrades, type Trade } from "../lib/trades";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
@@ -59,17 +60,18 @@ export function PaymentPage({ id }: { id: string }) {
     task.run("Selling just enough XLM", async () => {
       const { hash } = await sellToClose(id, key, xlm);
       const { xlm: after } = await readBalances(key.publicKey());
-      // All of the fees are paid for us, so what came back is exactly the difference.
+      // In practice, the fees are paid for us. Elsewhere this has the network's fee in it.
       const sold = loan.xlm - (after - account.balances.xlm);
       addEvent(id, "sold", hash);
-      rememberSale({ xlm: sold, dollars: loan.owed, hash, place: "Soroswap" });
+      rememberSale({ xlm: sold, dollars: loan.owed, hash, place: network.exchange });
       await refresh();
     });
   const back = () =>
     task.run("Taking it back", async (say) => {
       const missing = loan && loan.owed > view.terms.amount ? loan.owed - view.terms.amount : 0n;
-      if (missing > 0n) say("Finding someone to cover the interest");
-      const helper = missing > 0n ? await newHelper(withRoom(missing)) : key;
+      const needsHelper = isPractice && missing > 0n;
+      if (needsHelper) say("Finding someone to cover the interest");
+      const helper = needsHelper ? await newHelper(withRoom(missing)) : key;
       say("Taking it back");
       const { hash } = await takeBack(id, helper, missing);
       addEvent(id, "returned", hash);
@@ -224,17 +226,19 @@ function PayOff({
 }) {
   const { balances } = useAccount();
   const { cost } = usePosition();
-  const quote = useSoroswapSale(loan.owed);
+  const quote = useSale(loan.owed);
   return (
     <Sheet label="Pay it off" onClose={onClose}>
       <h2>Pay off {format.dollars(loan.owed)}</h2>
-      <button className="option" onClick={onDollars}>
+      <button className="option" disabled={!isPractice && balances.dollars < loan.owed} onClick={onDollars}>
         <Line
           icon={<Coin of="dollars" />}
           title="With dollars"
           detail={
             balances.dollars < loan.owed
-              ? "The app gets you free test dollars. All the XLM comes back"
+              ? isPractice
+                ? "The app gets you free test dollars. All the XLM comes back"
+                : `You have ${format.dollars(balances.dollars)}`
               : "All the XLM comes back"
           }
         />
@@ -246,12 +250,13 @@ function PayOff({
           detail={
             quote ? (
               <>
-                On Soroswap, <Gain value={profitOn(quote, loan.owed, cost)} />. {format.xlm(loan.xlm - quote)} comes back
+                On {network.exchange}, <Gain value={profitOn(quote, loan.owed, cost)} />. {format.xlm(loan.xlm - quote)}{" "}
+                comes back
               </>
             ) : quote === null ? (
-              "Asking Soroswap for a price…"
+              `Asking ${network.exchange} for a price…`
             ) : (
-              "Soroswap can't fill this right now"
+              `${network.exchange} can't fill this right now`
             )
           }
         />
@@ -260,11 +265,11 @@ function PayOff({
   );
 }
 
-/** What Soroswap takes for `dollars`: `null` while it asks, 0 if it can't. */
-function useSoroswapSale(dollars: bigint): bigint | null {
+/** What the exchange takes for `dollars`: `null` while it asks, 0 if it can't. */
+function useSale(dollars: bigint): bigint | null {
   const [xlm, setXlm] = useState<bigint | null>(null);
   useEffect(() => {
-    askSoroswap(false, dollars).then(setXlm, () => setXlm(0n));
+    askExchange(false, dollars).then(setXlm, () => setXlm(0n));
   }, [dollars]);
   return xlm;
 }

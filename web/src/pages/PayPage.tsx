@@ -14,6 +14,8 @@ import {
 import { toEmail, toHandle } from "../lib/claim";
 import * as format from "../lib/format";
 import { paySelling, type Quote } from "../lib/market";
+import { hasInbox } from "../lib/inbox";
+import { isPractice } from "../lib/network";
 import { expectPayment, recordPayment, type Draft } from "../lib/pending";
 import { newAccount } from "../lib/practice";
 import { SPARE, xlmToKeep, xlmToSell } from "../lib/terms";
@@ -46,7 +48,8 @@ export function PayPage({ query }: { query: URLSearchParams }) {
   const wanted = query.get("from") ?? "";
   const from = (/^(dollars|trade-\d+)$/.test(wanted) ? wanted : "keep") as Source;
   const person = format.readPerson(to);
-  if (!person || person.value === address) return <PersonStep start={to} from={from} />;
+  if (!person || person.value === address || (person.kind !== "address" && !hasInbox))
+    return <PersonStep start={to} from={from} />;
   return <AmountStep key={person.value} person={person} start={query.get("amount") ?? ""} from={from} />;
 }
 
@@ -69,7 +72,8 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
           className="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (person && person.value !== address) location.hash = payLink(person, from);
+            if (person && person.value !== address && (person.kind === "address" || hasInbox))
+              location.hash = payLink(person, from);
           }}
         >
           <MagnifyingGlass />
@@ -77,7 +81,7 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
             autoFocus
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Email, @handle or address"
+            placeholder={hasInbox ? "Email, @handle or address" : "A Stellar address"}
             aria-label="Who to pay"
             autoComplete="off"
             autoCapitalize="none"
@@ -86,6 +90,10 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
         </form>
         {person?.value === address ? (
           <p className="quiet">That is your own address. Pay someone else.</p>
+        ) : person && person.kind !== "address" && !hasInbox ? (
+          <p className="quiet">
+            Paying an email address or a handle on X isn't open here yet. Pay a Stellar address for now.
+          </p>
         ) : person ? (
           <a href={payLink(person, from)}>
             <Line icon={<Avatar person={person} />} title={person.name} detail={EXPLAINED[person.kind]} />
@@ -97,7 +105,9 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
                 <Line icon={<Avatar person={one} />} title={one.name} detail={one.detail} />
               </a>
             ))}
-            {!text && !people.some(({ value }) => format.practiceShops().includes(value)) && <PracticeShop from={from} />}
+            {isPractice && !text && !people.some(({ value }) => format.practiceShops().includes(value)) && (
+              <PracticeShop from={from} />
+            )}
             {text && !people.length && (
               <p className="quiet">Type a whole email address, an X handle with its @, or a Stellar address.</p>
             )}
@@ -161,7 +171,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
     return now ? [{ trade, worth: worthOf(trade, now.price) }] : [];
   });
   const picked = trades.find(({ trade }) => source === `trade-${trade.number}`) ?? null;
-  const quote = useQuote(false, source === "sell" ? amount : null);
+  const { quote, refusal } = useQuote(false, source === "sell" ? amount : null);
   const needed = source === "keep" ? kept : source === "sell" ? quote && atMost(quote.xlm) + SPARE : null;
   const problem =
     needed && needed > balances.xlm
@@ -172,7 +182,9 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
           ? `Only ${format.dollars(earning)} is earning`
           : picked && amount && amount > picked.worth
             ? `This trade is worth ${format.dollars(picked.worth)}`
-            : "";
+            : !isPractice && source === "dollars" && amount && amount > balances.dollars
+              ? `You have ${format.dollars(balances.dollars)}`
+              : refusal;
 
   const have = `You have ${format.xlm(balances.xlm)}`;
   const xlm = <Coin of="xlm" />;
@@ -194,7 +206,10 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
       icon: cash,
       title: "Dollars",
       detail: `You have ${format.dollars(balances.dollars)}`,
-      about: balances.dollars ? `You have ${format.dollars(balances.dollars)}` : "The app gets you free test dollars",
+      about:
+        balances.dollars || !isPractice
+          ? `You have ${format.dollars(balances.dollars)}`
+          : "The app gets you free test dollars",
     },
     earning: {
       icon: cash,
@@ -463,7 +478,9 @@ function Review({
           </>
         )}
         <dt>Network fee</dt>
-        <dd>Paid for you on testnet</dd>
+        <dd>
+          {isPractice ? "Paid for you on testnet" : prepared ? `At most ${format.xlm(prepared.fee, 2)}` : "Not known yet"}
+        </dd>
         {isWaiting && (
           <>
             <dt>If {first} doesn't collect</dt>

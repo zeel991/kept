@@ -1,5 +1,7 @@
 // Says in plain words why something didn't work, and what to do about it.
 
+import { WalletError } from "./wallet";
+
 const PAYMENT_ERRORS: Record<number, string> = {
   2: "The time to collect has already passed.",
   3: "The low price has to be under today's price, and the high price over it.",
@@ -50,6 +52,7 @@ const ERRORS = { payment: PAYMENT_ERRORS, market: { ...PAYMENT_ERRORS, ...MARKET
 export function explain(error: unknown, asked: Asked = "payment"): string {
   const text = error instanceof Error ? error.message : JSON.stringify(error);
   console.error(error);
+  if (error instanceof WalletError) return text;
   // These come from the token contract, whose error numbers overlap with ours.
   if (/trustline entry is missing/i.test(text)) {
     return "That account can't receive dollars yet. Its owner has to accept USDC first.";
@@ -62,9 +65,9 @@ export function explain(error: unknown, asked: Asked = "payment"): string {
   if (/InvalidAction|HostError|Simulation/i.test(text))
     return "The network turned this down, most likely because the price just moved. Try again.";
   if (/maximum uint32|InsufficientFee/i.test(text)) {
-    return "Storing this payment costs too much on the test network right now. Try again later.";
+    return "Storing this payment costs too much on the network right now. Try again later.";
   }
-  if (/queue full|retry later/i.test(text)) return "The test network is busy. Try again in a moment.";
-  if (/fetch|network|timeout/i.test(text)) return "The test network didn't answer. Check your connection and try again.";
+  if (/queue full|retry later/i.test(text)) return "The network is busy. Try again in a moment.";
+  if (/fetch|network|timeout/i.test(text)) return "The network didn't answer. Check your connection and try again.";
   return text;
 }
