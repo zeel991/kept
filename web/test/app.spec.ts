@@ -42,7 +42,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
       if (verb === "Buy" && (await gift.isVisible())) {
         await picture("buy-empty");
         await gift.click();
-        await expect(page.getByRole("button", { name: "Max" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "$100" })).toBeVisible();
       }
       for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
       const slide = page.getByRole("button", { name: `Slide to ${verb.toLowerCase()}` });
