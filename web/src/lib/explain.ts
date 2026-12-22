@@ -40,6 +40,8 @@ export function explain(error: unknown, ofMarket = false): string {
   }
   if (/balance is not sufficient|resulting balance/i.test(text)) return "There isn't enough in the account for this.";
   const code = text.match(/Error\(Contract, #(\d+)\)/)?.[1];
+  // Someone else can trade in the seconds between the quote and the trade.
+  if (ofMarket && text.includes("failed on the network")) return MOVED;
   if (code && ofMarket && MARKET_ERRORS[Number(code)]) return MARKET_ERRORS[Number(code)];
   if (code && PAYMENT_ERRORS[Number(code)]) return PAYMENT_ERRORS[Number(code)];
   if (/InvalidAction|HostError|Simulation/i.test(text))

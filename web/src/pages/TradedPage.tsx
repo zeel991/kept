@@ -7,7 +7,7 @@ import { Gain, rateOf } from "../parts/TradeLine";
 import { MissingPage } from "./MissingPage";
 
 export function TradedPage({ hash }: { hash: string }) {
-  const { balances } = useAccount();
+  const { balances, lending } = useAccount();
   const { trades, cost } = useTrades();
   const trade = trades.find((one) => one.hash === hash);
   if (!trade) return <MissingPage />;
@@ -42,6 +42,11 @@ export function TradedPage({ hash }: { hash: string }) {
       <a className="button light" href={isBuy ? "#/pay" : "#/pay?from=dollars"}>
         {isBuy ? "Pay from it" : "Pay someone with it"}
       </a>
+      {!isBuy && (
+        <a className="button bare" href="#/earn">
+          Earn {(lending.earns * 100).toFixed(0)}% until then
+        </a>
+      )}
       <a className="button bare" href="#/trade">
         Done
       </a>

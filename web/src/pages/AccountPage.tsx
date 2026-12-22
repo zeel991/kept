@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "@phosphor-icons/react";
+import { ArrowUpRight, CaretRight } from "@phosphor-icons/react";
 import { useAccount } from "../account";
 import { addresses } from "../lib/chain";
 import * as format from "../lib/format";
@@ -6,6 +6,7 @@ import { Amount, Coin, Line } from "../parts/bits";
 
 const CONTRACTS = [
   ["Opens payments", addresses.desk],
+  ["Trades XLM (Soroswap)", addresses.soroswap],
   ["Reads signed emails", addresses.mail],
   ["Swaps XLM and dollars, for practice", addresses.market],
   ["Lends the dollars (Blend)", addresses.pool],
@@ -13,7 +14,8 @@ const CONTRACTS = [
 ];
 
 export function AccountPage() {
-  const { address, balances, price } = useAccount();
+  const { address, balances, price, earning, lending } = useAccount();
+  const rate = (lending.earns * 100).toFixed(0);
   return (
     <main className="page tab">
       <h1>Account</h1>
@@ -24,11 +26,18 @@ export function AccountPage() {
           detail="Free to use"
           end={<Amount value={format.worth(balances.xlm, price)} />}
         />
-        <Line
-          icon={<Coin of="dollars" />}
-          title={format.dollars(balances.dollars)}
-          detail="USDC on Stellar's test network"
-        />
+        <a href="#/earn">
+          <Line
+            icon={<Coin of="dollars" />}
+            title={format.dollars(balances.dollars + earning)}
+            detail={
+              earning
+                ? `${format.dollars(earning)} of it earns ${rate}% a year`
+                : `Test dollars. They can earn ${rate}% a year`
+            }
+            end={<CaretRight />}
+          />
+        </a>
       </div>
       <section>
         <h2>On the test network</h2>

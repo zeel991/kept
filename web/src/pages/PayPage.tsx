@@ -5,6 +5,7 @@ import {
   atMost,
   MOST_SWAP,
   preparePayment,
+  prepareTakingOut,
   prepareTransfer,
   type Limits,
   type Prepared,
@@ -31,8 +32,8 @@ import { payLink, recentPeople } from "./HomePage";
 export const STANDARD = { low: 75n, high: 130n };
 const WAITS = { "10 minutes": 600, "1 day": 86_400, "7 days": 604_800, "30 days": 2_592_000 };
 type Wait = keyof typeof WAITS;
-/** What the dollars come from: a loan against XLM, a sale of it, or the person's own. */
-type Source = "keep" | "sell" | "dollars";
+/** What the dollars come from: a loan against XLM, a sale of it, or the person's own, which may be earning. */
+type Source = "keep" | "sell" | "dollars" | "earning";
 
 export function PayPage({ query }: { query: URLSearchParams }) {
   const to = query.get("to") ?? "";
@@ -131,7 +132,7 @@ const EXPLAINED = {
 };
 
 function AmountStep({ person, start, from }: { person: format.Person; start: string; from: Source }) {
-  const { balances, price, lending } = useAccount();
+  const { balances, price, lending, earning } = useAccount();
   const [text, setText] = useState(start);
   const [note, setNote] = useState("");
   const [source, setSource] = useState<Source>(from);
@@ -147,7 +148,9 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
       ? `That needs ${format.xlm(needed)}, more than you have`
       : source === "sell" && amount && amount > MOST_SWAP
         ? `One sale can be up to ${format.dollars(MOST_SWAP)}`
-        : "";
+        : source === "earning" && amount && amount > earning
+          ? `Only ${format.dollars(earning)} is earning`
+          : "";
 
   const have = `You have ${format.xlm(balances.xlm)}`;
   const sources: Record<Source, { of: "xlm" | "dollars"; title: string; detail: string; about: string }> = {
@@ -169,9 +172,17 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
       detail: `You have ${format.dollars(balances.dollars)}`,
       about: balances.dollars ? `You have ${format.dollars(balances.dollars)}` : "The app gets you free test dollars",
     },
+    earning: {
+      of: "dollars",
+      title: "Dollars that earn",
+      detail: `${format.dollars(earning)} at Blend`,
+      about: "They go straight from Blend to the shop, and the rest keeps earning",
+    },
   };
-  // A sale pays out at once, so it can't wait for someone to collect.
-  const choices = (Object.keys(sources) as Source[]).filter((one) => one !== "sell" || person.kind === "address");
+  // These two pay out at once, so they can't wait for someone to collect.
+  const choices = (Object.keys(sources) as Source[]).filter(
+    (one) => (one !== "sell" && one !== "earning") || (person.kind === "address" && (one === "sell" || earning > 0n)),
+  );
   return (
     <div className="paying">
       <TopBar
@@ -230,6 +241,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
           note={note}
           kept={source === "keep" ? kept : null}
           quote={quote}
+          isEarning={source === "earning"}
           limits={limits}
           onLimits={setLimits}
           onClose={() => setOpen("")}
@@ -252,6 +264,7 @@ function Review({
   note,
   kept,
   quote,
+  isEarning,
   limits,
   onLimits,
   onClose,
@@ -262,6 +275,8 @@ function Review({
   /** XLM to set aside, or a quote for selling it. Without either, this pays with dollars. */
   kept: bigint | null;
   quote: Quote | null;
+  /** Whether the dollars come straight out of Blend. */
+  isEarning: boolean;
   limits: Limits;
   onLimits: (limits: Limits) => void;
   onClose: () => void;
@@ -290,6 +305,11 @@ function Review({
         if (!isStale) setPrepared(sale);
         return;
       }
+      if (isEarning) {
+        const payment = await prepareTakingOut(account.key, person.value, amount);
+        if (!isStale) setPrepared(payment);
+        return;
+      }
       if (kept === null) await topUp(account, amount);
       const expires = BigInt(Math.floor(Date.now() / 1000) + WAITS[wait]);
       const next =
@@ -308,7 +328,7 @@ function Review({
 
   const submit = () =>
     paying.run("Paying", async () => {
-      const { hash, id } = await prepared!.send();
+      const { hash, id, sold } = await prepared!.send();
       remember(
         {
           id: id ?? hash,
@@ -321,7 +341,7 @@ function Review({
         },
         hash,
       );
-      if (quote) rememberSale({ ...quote, hash, place: quote.venue });
+      if (quote) rememberSale({ ...quote, xlm: sold!, hash, place: quote.venue });
       await account.refresh().catch(() => {});
       location.hash = `#/paid/${id ?? hash}`;
     });

@@ -1,10 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { topUp, useAccount, usePosition } from "../account";
-import { close, ONE, setLimits, takeBack, withRoom, type Limits, type Loan } from "../lib/chain";
+import {
+  askSoroswap,
+  close,
+  ONE,
+  readBalances,
+  sellToClose,
+  setLimits,
+  takeBack,
+  withRoom,
+  type Limits,
+  type Loan,
+} from "../lib/chain";
 import * as format from "../lib/format";
 import { addEvent, EVENT_NAMES, stateOf, STATE_NAMES, useHistory } from "../lib/history";
 import { newHelper } from "../lib/practice";
-import { profitOn, useTrades, type Trade } from "../lib/trades";
+import { profitOn, rememberSale, useTrades, type Trade } from "../lib/trades";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
 import { PriceChart, usePastDay } from "../parts/PriceChart";
 import { PriceSliders } from "../parts/PriceRange";
@@ -26,6 +37,7 @@ export function PaymentPage({ id }: { id: string }) {
   const task = useTask();
   const share = useShare();
   const [isEditing, setIsEditing] = useState(false);
+  const [isPaying, setIsPaying] = useState(false);
   if (!entry) return <MissingPage />;
 
   const person = format.readPerson(entry.person)!;
@@ -41,6 +53,16 @@ export function PaymentPage({ id }: { id: string }) {
       say("Paying it off");
       const { hash } = await close(id, key, loan.owed);
       addEvent(id, "cleared", hash);
+      await refresh();
+    });
+  const sellOff = (loan: Loan, xlm: bigint) =>
+    task.run("Selling just enough XLM", async () => {
+      const { hash } = await sellToClose(id, key, xlm);
+      const { xlm: after } = await readBalances(key.publicKey());
+      // All of the fees are paid for us, so what came back is exactly the difference.
+      const sold = loan.xlm - (after - account.balances.xlm);
+      addEvent(id, "sold", hash);
+      rememberSale({ xlm: sold, dollars: loan.owed, hash, place: "Soroswap" });
       await refresh();
     });
   const back = () =>
@@ -143,7 +165,7 @@ export function PaymentPage({ id }: { id: string }) {
             </button>
           )}
           {loan && !isLate && (
-            <button className="button" disabled={task.isBusy} onClick={() => payOff(loan)}>
+            <button className="button" disabled={task.isBusy} onClick={() => setIsPaying(true)}>
               Pay it off
             </button>
           )}
@@ -167,6 +189,14 @@ export function PaymentPage({ id }: { id: string }) {
           ))}
         </section>
       </main>
+      {isPaying && loan && (
+        <PayOff
+          loan={loan}
+          onClose={() => setIsPaying(false)}
+          onDollars={() => (setIsPaying(false), payOff(loan))}
+          onSell={(xlm) => (setIsPaying(false), sellOff(loan, xlm))}
+        />
+      )}
       {isEditing && loan && <EditPrices id={id} loan={loan} onClose={() => setIsEditing(false)} />}
     </>
   );
@@ -179,6 +209,65 @@ const Sale = ({ trade }: { trade?: Trade }) =>
       . {format.xlm(BigInt(trade.xlm))} sold, <Gain value={BigInt(trade.profit!)} />
     </>
   );
+
+/** The two ways to end a loan early. */
+function PayOff({
+  loan,
+  onClose,
+  onDollars,
+  onSell,
+}: {
+  loan: Loan;
+  onClose: () => void;
+  onDollars: () => void;
+  onSell: (xlm: bigint) => void;
+}) {
+  const { balances } = useAccount();
+  const { cost } = usePosition();
+  const quote = useSoroswapSale(loan.owed);
+  return (
+    <Sheet label="Pay it off" onClose={onClose}>
+      <h2>Pay off {format.dollars(loan.owed)}</h2>
+      <button className="option" onClick={onDollars}>
+        <Line
+          icon={<Coin of="dollars" />}
+          title="With dollars"
+          detail={
+            balances.dollars < loan.owed
+              ? "The app gets you free test dollars. All the XLM comes back"
+              : "All the XLM comes back"
+          }
+        />
+      </button>
+      <button className="option" disabled={!quote} onClick={() => quote && onSell(quote)}>
+        <Line
+          icon={<Coin of="xlm" />}
+          title={quote ? `By selling ${format.xlm(quote)}` : "By selling just enough XLM"}
+          detail={
+            quote ? (
+              <>
+                On Soroswap, <Gain value={profitOn(quote, loan.owed, cost)} />. {format.xlm(loan.xlm - quote)} comes back
+              </>
+            ) : quote === null ? (
+              "Asking Soroswap for a price…"
+            ) : (
+              "Soroswap can't fill this right now"
+            )
+          }
+        />
+      </button>
+    </Sheet>
+  );
+}
+
+/** What Soroswap takes for `dollars`: `null` while it asks, 0 if it can't. */
+function useSoroswapSale(dollars: bigint): bigint | null {
+  const [xlm, setXlm] = useState<bigint | null>(null);
+  useEffect(() => {
+    askSoroswap(false, dollars).then(setXlm, () => setXlm(0n));
+  }, [dollars]);
+  return xlm;
+}
 
 function EditPrices({ id, loan, onClose }: { id: string; loan: Loan; onClose: () => void }) {
   const { key, price, refresh } = useAccount();

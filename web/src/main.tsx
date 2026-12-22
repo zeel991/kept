@@ -6,6 +6,7 @@ import { AccountProvider } from "./account";
 import { AccountPage } from "./pages/AccountPage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { CollectPage, CollectStart } from "./pages/CollectPage";
+import { EarnPage } from "./pages/EarnPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { HomePage } from "./pages/HomePage";
 import { PaidPage } from "./pages/PaidPage";
@@ -56,6 +57,8 @@ function Page({ page, id, query }: ReturnType<typeof useRoute>) {
       return <ScanPage />;
     case "trade":
       return id ? <SwapPage key={id} isBuy={id === "buy"} /> : <TradePage />;
+    case "earn":
+      return <EarnPage />;
     case "traded":
       return <TradedPage hash={id} />;
     case "history":

@@ -528,6 +528,36 @@ dd {
   color: #8a2419;
   font-size: 14px;
 }
+.warning {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--mist);
+  font-size: 14px;
+}
+.warning svg {
+  width: 22px;
+  height: 22px;
+  color: var(--action);
+}
+.warning b {
+  color: var(--ink);
+}
+.earning h1 {
+  font-size: 46px;
+}
+.earning h1 span {
+  font-size: 0.6em;
+  letter-spacing: -0.02em;
+  color: #87948e;
+}
+.earning p {
+  margin-top: 6px;
+}
+.earning b {
+  color: var(--in);
+}
 .small {
   font-size: 13px;
   color: var(--soft);
