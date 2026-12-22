@@ -103,7 +103,8 @@ These are from a run of `test:network`:
 | $40 to an inbox that never answers | | [taken back](https://stellar.expert/explorer/testnet/tx/54048a37c28adb05226762ae5bb130b1ef494d70b27b9b5ae7660d3a9b25e3f3) |
 
 The emails in that run are signed with keys that the test makes itself. We also collected a payment
-with a real email from Gmail. It isn't linked here, because it shows its sender's address.
+with a real email from Gmail. It isn't linked here, because it shows its sender's address. A handle on
+X hasn't been tried with a real email from X yet, only with emails that the test signs in the same form.
 
 ## What to know before trusting it
 

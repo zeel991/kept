@@ -56,7 +56,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await expect(page.getByText(/Moving XLM/)).toBeHidden();
 
     // An inbox, and a handle on X.
-    await page.goto("/#/pay?to=meera.nair@gmail.com");
+    await page.goto("/#/pay?to=meera@gmail.com");
     await page.getByLabel("Note").fill("Dinner on Saturday");
     await pay("12.5");
     const inbox = page.url().split("/").pop();
@@ -72,7 +72,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.goto("/#/kept");
     await picture("kept");
     await page.goto("/#/history");
-    await expect(page.getByText("Meera Nair", { exact: true })).toBeVisible();
+    await expect(page.getByText("Meera", { exact: true })).toBeVisible();
     await picture("history");
     await page.getByRole("button", { name: "Waiting", exact: true }).click();
     await expect(page.getByText("Practice shop", { exact: true })).toBeHidden();
