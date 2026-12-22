@@ -1,6 +1,6 @@
 [package]
-name = "practice-dollars"
-description = "Testnet only: gives test dollars to whoever wants to try the app."
+name = "practice-market"
+description = "Testnet only: swaps XLM and test dollars at the price feed's price."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+shared = { workspace = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
