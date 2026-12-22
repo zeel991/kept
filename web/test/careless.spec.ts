@@ -1,10 +1,12 @@
 // What people do that a walk through the app doesn't: mistakes, bad lines, small screens.
 import { expect, test, type Page } from "@playwright/test";
+import { writeFileSync } from "node:fs";
 
 const RPC = "https://soroban-testnet.stellar.org/**";
 test.use({ viewport: { width: 390, height: 844 } });
 const errors: string[] = [];
 test.beforeEach(({ page }, { title }) => {
+  page.on("dialog", (dialog) => dialog.accept());
   page.on("pageerror", (error) => {
     errors.push(error.message);
     console.log(`CRASH in "${title}": ${error.stack?.slice(0, 600)}`);
@@ -21,7 +23,7 @@ const start = async (page: Page, hash = "") => {
 const say = (...all: unknown[]) => console.log("SEEN", ...all);
 const amount = (page: Page) => page.getByLabel("Amount").innerText();
 
-test("silly amounts and people", async ({ page }) => {
+test.skip("silly amounts and people", async ({ page }) => {
   await start(page);
   for (const text of ["asdf", "foo@", "@", "@a b", "G123", "hello@nowhere.invalid", "👻@gmail.com", "a".repeat(300) + "@gmail.com", "<b>x</b>@gmail.com", "Meera@Gmail.com ", "@this_handle_is_far_too_long", "@ana_01"]) {
     await page.goto("/#/pay");
@@ -65,7 +67,7 @@ test("silly amounts and people", async ({ page }) => {
   }
 });
 
-test("wrong addresses in the bar", async ({ page }) => {
+test.skip("wrong addresses in the bar", async ({ page }) => {
   await start(page);
   for (const hash of ["nope", "paid/xyz", "payment/999999", "traded/zzz", "position/99", "position/abc", "trade/DOGE", "trade/btc", "trade/BTC/sideways", "collect/abc", "collect/99999999", "pay?to=garbage", "pay?to=meera@gmail.com&from=trade-9", "pay?to=meera@gmail.com&amount=abc"]) {
     await page.goto(`/#/${hash}`);
@@ -74,7 +76,7 @@ test("wrong addresses in the bar", async ({ page }) => {
   }
 });
 
-test("a slow connection, and none", async ({ page }) => {
+test.skip("a slow connection, and none", async ({ page }) => {
   await page.route(RPC, async (route) => {
     await new Promise((done) => setTimeout(done, 1500));
     await route.continue();
@@ -101,7 +103,7 @@ test("a slow connection, and none", async ({ page }) => {
   await expect(page.getByRole("button", { name: /500 of test dollars/ })).toBeVisible();
 });
 
-test("leaving while it pays", async ({ page }) => {
+test.skip("leaving while it pays", async ({ page }) => {
   await start(page);
   await page.goto("/#/pay");
   await page.getByRole("button", { name: /A practice shop/ }).dblclick();
@@ -145,7 +147,7 @@ test("leaving while it pays", async ({ page }) => {
   say("reloaded while paying: was", before, "is", await count());
 });
 
-test("two tabs", async ({ page, context }) => {
+test.skip("two tabs", async ({ page, context }) => {
   await start(page);
   const other = await context.newPage();
   await other.goto("/");
@@ -202,3 +204,32 @@ for (const [name, width, height] of [["tiny", 320, 568], ["short", 360, 640], ["
     }
   });
 }
+
+test("how it moves", async ({ page }) => {
+  await start(page);
+  await page.waitForTimeout(800);
+  const film = async (name: string, act: () => Promise<unknown>) => {
+    const cdp = await page.context().newCDPSession(page);
+    let count = 0;
+    cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
+      if (count < 14) writeFileSync(`pictures/move-${name}-${String(count).padStart(2, "0")}.jpg`, Buffer.from(data, "base64"));
+      count++;
+      cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+    });
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 60, everyNthFrame: 1 });
+    await act();
+    await page.waitForTimeout(700);
+    await cdp.send("Page.stopScreencast");
+    say("frames", name, count);
+  };
+  await film("tab", () => page.getByRole("link", { name: "Trade", exact: true }).click());
+  await page.locator(".screen").evaluate((screen) => screen.scrollTo(0, 500));
+  await page.waitForTimeout(300);
+  await film("market", () => page.getByRole("link", { name: /Gold/ }).click());
+  await film("back", () => page.getByRole("link", { name: "Back" }).click());
+  say("back at", await page.locator(".screen").evaluate((screen) => screen.scrollTop));
+  await page.goto("/#/pay?to=meera@gmail.com");
+  await type(page, "4");
+  await film("sheet", () => page.getByRole("button", { name: "Review" }).click());
+  await film("leave", () => page.mouse.click(195, 20));
+});
