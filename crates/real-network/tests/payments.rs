@@ -112,6 +112,7 @@ impl Scene<'_> {
             used.write_entries,
             used.write_bytes
         );
+        println!("DEBUG {used:?} {fee:?}");
     }
 }
 
