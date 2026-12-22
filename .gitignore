@@ -4,3 +4,5 @@ dist/
 .env
 *.eml
 test_snapshots/
+pictures
+test-results

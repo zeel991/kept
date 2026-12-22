@@ -1,0 +1,31 @@
+// Says in plain words why something didn't work, and what to do about it.
+
+const PAYMENT_ERRORS: Record<number, string> = {
+  2: "The time to collect has already passed.",
+  3: "The low price has to be under today's price, and the high price over it.",
+  4: "That isn't enough XLM to cover the payment at the low price.",
+  5: "There is no recent XLM price. Try again in a few minutes.",
+  6: "This loan is already paid off.",
+  7: "XLM hasn't reached either price yet.",
+  8: "These dollars have already been collected or taken back.",
+  9: "They still have time to collect.",
+  10: "The subject of that email isn't the one shown here.",
+  11: "That email isn't from the address that this payment is for.",
+  12: "This payment also needs an email from X.",
+  13: "That email from X is for another handle, or X sent it before this payment was made.",
+};
+
+export function explain(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  console.error(error);
+  // These come from the token contract, whose error numbers overlap with ours.
+  if (/trustline entry is missing/i.test(text)) {
+    return "That account can't receive dollars yet. Its owner has to accept USDC first.";
+  }
+  if (/balance is not sufficient|resulting balance/i.test(text)) return "There isn't enough in the account for this.";
+  const code = text.match(/Error\(Contract, #(\d+)\)/)?.[1];
+  if (code && PAYMENT_ERRORS[Number(code)]) return PAYMENT_ERRORS[Number(code)];
+  if (/InvalidAction|HostError|Simulation/i.test(text)) return "The test network refused this. Reload the page and try again.";
+  if (/fetch|network|timeout/i.test(text)) return "The test network didn't answer. Check your connection and try again.";
+  return text;
+}

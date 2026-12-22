@@ -2,11 +2,11 @@ name: try it on testnet
 on:
   workflow_dispatch:
   push:
-    paths: ["web/src/lib/**", "web/src/mail/**", "web/test/**", "deployments/**", ".github/workflows/network.yml"]
+    paths: ["web/**", "deployments/**", ".github/workflows/network.yml"]
 permissions:
   contents: read
 jobs:
-  network:
+  contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -19,3 +19,23 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:network
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npm run test:app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: |
+            web/pictures
+            web/test-results
+          retention-days: 5

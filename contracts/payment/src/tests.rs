@@ -2,7 +2,7 @@ extern crate std;
 
 use crate::{Error, Payment, PaymentClient};
 use shared::{Asset, Ending, Handle, Inbox, Keep, Limits, PriceOf, Recipient, Setup, SignedMail, Terms, ONE};
-use soroban_sdk::{testutils::Address as _, vec, Address, Env};
+use soroban_sdk::{vec, Address, Env};
 use std::{format, string::String, sync::LazyLock};
 use testkit::{ending, fingerprint, Market, Provider, NOW};
 
