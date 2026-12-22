@@ -1,8 +1,11 @@
 // Records the app on a phone screen while it is used on Stellar's test network.
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Frame, type Locator } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: false, trace: "off" });
+// The app runs in a frame of a phone's size that is drawn larger, so the film is sharp.
+const SCALE = 2.5;
+test.use({ viewport: { width: 390 * SCALE, height: 844 * SCALE }, trace: "off" });
+const STAGE = `<!doctype html><style>*{margin:0}body{overflow:hidden}iframe{border:0;width:390px;height:844px;transform:scale(${SCALE});transform-origin:0 0}</style><iframe name="app" src="/"></iframe>`;
 
 test("film", async ({ page }) => {
   mkdirSync("film/frames", { recursive: true });
@@ -11,6 +14,7 @@ test("film", async ({ page }) => {
   const mark = (name: string) => void (marks[name] = Date.now() / 1000);
   await page.addInitScript(() => {
     addEventListener("DOMContentLoaded", () => {
+      if (window === window.top) return;
       const dot = document.createElement("div");
       dot.style.cssText =
         "position:fixed;z-index:99999;left:-60px;top:0;width:34px;height:34px;margin:-17px;border-radius:50%;pointer-events:none;background:rgba(16,24,21,.22);border:1.5px solid rgba(255,255,255,.75);opacity:0;transition:opacity .25s";
@@ -26,7 +30,9 @@ test("film", async ({ page }) => {
     });
   });
   const wait = (ms: number) => page.waitForTimeout(ms);
-  let at = [195, 700];
+  let app: Frame;
+  const open = (hash: string) => app.evaluate((next) => void (location.hash = next), hash);
+  let at = [195 * SCALE, 700 * SCALE];
   const go = async (x: number, y: number, ms = 380) => {
     const [fromX, fromY] = at;
     const steps = Math.round(ms / 16);
@@ -48,31 +54,34 @@ test("film", async ({ page }) => {
   };
   const type = async (keys: string) => {
     for (const key of keys) {
-      await tap(page.getByRole("button", { name: key, exact: true }));
+      await tap(app.getByRole("button", { name: key, exact: true }));
       await wait(130);
     }
   };
   const slideToPay = async (name: string) => {
-    const slide = page.getByRole("button", { name: "Slide to pay" });
+    const slide = app.getByRole("button", { name: "Slide to pay" });
     await expect(slide).toBeEnabled();
     await wait(1200);
     mark(`${name}-ready`);
     await wait(2600);
     const box = (await slide.boundingBox())!;
-    await go(box.x + 32, box.y + 31, 500);
+    await go(box.x + 32 * SCALE, box.y + 31 * SCALE, 500);
     mark(`${name}-slide`);
     await page.mouse.down();
-    await go(box.x + box.width - 26, box.y + 31, 800);
+    await go(box.x + box.width - 26 * SCALE, box.y + 31 * SCALE, 800);
     await wait(150);
     await page.mouse.up();
     mark(`${name}-sent`);
-    await expect(page.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+    await expect(app.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
     mark(`${name}-paid`);
     await wait(4200);
   };
 
-  await page.goto("/");
-  await expect(page.getByText("You can pay up to")).toBeVisible();
+  await page.route("**/stage", (route) => route.fulfill({ contentType: "text/html", body: STAGE }));
+  await page.goto("/stage");
+  await expect.poll(() => page.frame("app")?.url()).toMatch(/4173/);
+  app = page.frame("app")!;
+  await expect(app.getByText("You can pay up to")).toBeVisible();
   await wait(1500);
   const cdp = await page.context().newCDPSession(page);
   cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
@@ -81,75 +90,75 @@ test("film", async ({ page }) => {
     frames.push({ file, time: metadata.timestamp! });
     cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
   });
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 94, maxWidth: 1170, maxHeight: 2532, everyNthFrame: 1 });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 94, maxWidth: 1000, maxHeight: 2200, everyNthFrame: 1 });
   mark("home");
   await wait(3500);
 
-  await tap(page.getByRole("link", { name: "Pay", exact: true }));
+  await tap(app.getByRole("link", { name: "Pay", exact: true }));
   mark("who");
   await wait(1300);
-  await tap(page.getByRole("button", { name: /A practice shop/ }));
-  await expect(page.getByText("Practice shop", { exact: true })).toBeVisible();
+  await tap(app.getByRole("button", { name: /A practice shop/ }));
+  await expect(app.getByText("Practice shop", { exact: true })).toBeVisible();
   mark("shop-amount");
   await wait(900);
   await type("40");
   await wait(1200);
-  await tap(page.getByRole("button", { name: "Review" }));
+  await tap(app.getByRole("button", { name: "Review" }));
   mark("shop-review");
   await slideToPay("shop");
-  await tap(page.getByRole("link", { name: /kept/ }));
-  await expect(page.getByText("since yesterday")).toBeVisible();
+  await tap(app.getByRole("link", { name: /kept/ }));
+  await expect(app.getByText("since yesterday")).toBeVisible();
   mark("payment");
   await wait(4500);
-  const payment = page.url();
+  const payment = new URL(app.url()).hash;
 
-  await page.goto("/#/account");
-  const slider = page.getByRole("slider", { name: "Practice price of XLM" });
+  await open("#/account");
+  const slider = app.getByRole("slider", { name: "Practice price of XLM" });
   await slider.scrollIntoViewIfNeeded();
   await wait(900);
   mark("price");
   await wait(1200);
   const box = (await slider.boundingBox())!;
   const [low, high, now] = await slider.evaluate((el: HTMLInputElement) => [+el.min, +el.max, +el.value]);
-  const x = (value: number) => box.x + 10 + ((value - low) / (high - low)) * (box.width - 20);
+  const x = (value: number) => box.x + 10 * SCALE + ((value - low) / (high - low)) * (box.width - 20 * SCALE);
   await go(x(now), box.y + box.height / 2, 500);
   await page.mouse.down();
   await go(x(73), box.y + box.height / 2, 2200);
   await wait(300);
   await page.mouse.up();
   mark("price-set");
-  await expect(page.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
+  await expect(app.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
   mark("sold");
   await wait(5000);
-  await page.goto(payment);
+  await open(payment);
   mark("settled");
   await wait(3500);
-  await page.goto("/#/account");
+  await open("#/account");
   mark("reset");
-  await page.getByRole("slider", { name: "Practice price of XLM" }).fill("99");
-  await page.getByRole("slider", { name: "Practice price of XLM" }).press("ArrowRight");
+  await app.getByRole("slider", { name: "Practice price of XLM" }).fill("99");
+  await app.getByRole("slider", { name: "Practice price of XLM" }).press("ArrowRight");
   await wait(1000);
-  await expect(page.getByText(/Moving XLM/)).toBeHidden();
+  await expect(app.getByText(/Moving XLM/)).toBeHidden();
 
-  await page.goto("/#/pay");
+  await open("#/pay");
   await wait(800);
   mark("email-who");
-  await page.getByLabel("Who to pay").pressSequentially("meera@gmail.com", { delay: 85 });
+  await app.getByLabel("Who to pay").pressSequentially("meera@gmail.com", { delay: 85 });
   await wait(1100);
-  await tap(page.getByRole("link", { name: /Meera/ }));
+  await tap(app.getByRole("link", { name: /Meera/ }));
   mark("email-amount");
   await wait(700);
   await type("12.5");
   await wait(900);
-  await tap(page.getByRole("button", { name: "Review" }));
+  await tap(app.getByRole("button", { name: "Review" }));
   mark("email-review");
   await slideToPay("email");
-  const id = page.url().split("/").pop();
-  await page.goto(`/#/collect/${id}`);
-  await expect(page.getByText("is waiting for your email address")).toBeVisible();
+  const id = app.url().split("/").pop();
+  await open(`#/collect/${id}`);
+  await expect(app.getByText("is waiting for your email address")).toBeVisible();
   mark("collect");
   await wait(6500);
-  await page.goto("/#/");
+  await open("#/");
   mark("end");
   await wait(5000);
   await cdp.send("Page.stopScreencast");

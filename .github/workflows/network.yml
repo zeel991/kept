@@ -81,7 +81,7 @@ jobs:
       - name: Keep the film on its own branch
         run: |
           cd film
-          ffmpeg -v error -f concat -safe 0 -i list.txt -vf "fps=60,scale=780:-2:flags=lanczos,format=yuv420p" -c:v libx264 -crf 12 -preset slow film.mp4
+          ffmpeg -v error -f concat -safe 0 -i list.txt -vf "fps=60,crop=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p" -c:v libx264 -crf 12 -preset slow film.mp4
           mkdir out && cp film.mp4 marks.json out/ && cp frames/00000.jpg out/ && cd out
           ls -la
           git init -q -b shots && git add -A
