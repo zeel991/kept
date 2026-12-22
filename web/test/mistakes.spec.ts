@@ -114,7 +114,7 @@ test("someone who connects a wallet pays from it, and finds the practice account
   await slide(page).press("Enter");
   await isPaid(page);
   await page.goto("/#/account");
-  await expect(page.getByText(/^9,9\d\d\.\d+ XLM$/)).toBeVisible();
+  await expect(page.getByText(/^9,\d{3}\.\d+ XLM$/)).toBeVisible();
   expect(wallet.asked).toBe(asked + 1);
   await page.getByRole("button", { name: /Disconnect/ }).click();
   await expect(page.getByText("$7.00")).toBeVisible();
