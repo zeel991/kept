@@ -36,7 +36,15 @@ export function PriceRange({
 }
 
 /** Both prices as sliders. They go by percentages of today's price, and can't cross it. */
-export function PriceSliders({ limits, price, onChange }: { limits: Limits; price: bigint; onChange: (limits: Limits) => void }) {
+export function PriceSliders({
+  limits,
+  price,
+  onChange,
+}: {
+  limits: Limits;
+  price: bigint;
+  onChange: (limits: Limits) => void;
+}) {
   const slider = (label: string, mark: keyof Limits, min: number, max: number) => {
     const percent = Math.round(Number((limits[mark] * 1000n) / price) / 10);
     return (

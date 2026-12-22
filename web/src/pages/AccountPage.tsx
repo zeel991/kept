@@ -3,11 +3,11 @@ import { useAccount } from "../account";
 import { addresses } from "../lib/chain";
 import * as format from "../lib/format";
 import { Amount, Coin, Line } from "../parts/bits";
-import { Practice } from "../parts/Practice";
 
 const CONTRACTS = [
   ["Opens payments", addresses.desk],
   ["Reads signed emails", addresses.mail],
+  ["Swaps XLM and dollars, for practice", addresses.market],
   ["Lends the dollars (Blend)", addresses.pool],
   ["Knows the price (Reflector)", addresses.reflector],
 ];
@@ -24,10 +24,11 @@ export function AccountPage() {
           detail="Free to use"
           end={<Amount value={format.worth(balances.xlm, price)} />}
         />
-        <Line icon={<Coin of="dollars" />} title={format.dollars(balances.dollars)} detail="USDC on Stellar's test network" />
-      </div>
-      <div className="narrow-only">
-        <Practice />
+        <Line
+          icon={<Coin of="dollars" />}
+          title={format.dollars(balances.dollars)}
+          detail="USDC on Stellar's test network"
+        />
       </div>
       <section>
         <h2>On the test network</h2>

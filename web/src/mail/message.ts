@@ -60,7 +60,9 @@ function readSignature(line: string, fields: { name: string; line: string }[]): 
     return at < 0 ? [] : left.splice(at, 1).map((field) => relaxed(field.line) + "\r\n");
   });
   const own = relaxed(line.replace(/([;:\s]b\s*=)[^;]*/, "$1"));
-  return [{ domain: domain.toLowerCase(), selector, signature: fromBase64(signature), headers: toBytes(signed.join("") + own) }];
+  return [
+    { domain: domain.toLowerCase(), selector, signature: fromBase64(signature), headers: toBytes(signed.join("") + own) },
+  ];
 }
 
 function relaxed(line: string): string {

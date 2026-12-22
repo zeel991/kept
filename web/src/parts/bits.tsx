@@ -85,7 +85,7 @@ export const Line = ({
   </div>
 );
 
-export const Amount = ({ value, detail, isIn = false }: { value: string; detail?: ReactNode; isIn?: boolean }) => (
+export const Amount = ({ value, detail, isIn = false }: { value: ReactNode; detail?: ReactNode; isIn?: boolean }) => (
   <div className={isIn ? "amount in" : "amount"}>
     <b>{value}</b>
     {detail && <small>{detail}</small>}

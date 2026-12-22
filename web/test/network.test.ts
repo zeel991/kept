@@ -6,7 +6,7 @@ import { beforeAll, expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
 import { readNotice, signedMail, subjectFor } from "../src/lib/claim";
 import { giveDollars, newAccount, newHelper } from "../src/lib/practice";
-import { xlmToKeep } from "../src/lib/terms";
+import { dollarsFor, xlmFor, xlmToGet, xlmToKeep } from "../src/lib/terms";
 import { readMessage } from "../src/mail/message";
 import { sha256 } from "../src/mail/sha256";
 import { Provider } from "./provider";
@@ -94,6 +94,36 @@ test("pays a handle on X, whose owner collects with two signed emails", async ()
   );
   await note("collected", await chain.claim(paid.id, to, to.publicKey(), mail, notice));
   expect((await chain.readBalances(to.publicKey())).dollars).toBe(10n * ONE);
+});
+
+test("buys XLM, sells it for a profit, and pays a shop by selling", async () => {
+  const { buyXlm, sellXlm, prepareSale, readBalances, setPrice } = chain;
+  const id = payer.publicKey();
+  await setPrice(payer, 100);
+  await giveDollars(id, 50n * ONE);
+  const before = await readBalances(id);
+  const bought = await buyXlm(payer, 50n * ONE, xlmFor(50n * ONE, await chain.readPrice(id)));
+  await note("bought XLM", bought);
+  expect((await readBalances(id)).dollars).toBe(before.dollars - 50n * ONE);
+
+  await setPrice(payer, 120);
+  const higher = await chain.readPrice(id);
+  const sold = await sellXlm(payer, bought.result, dollarsFor(bought.result, higher));
+  await note("sold it", sold);
+  console.log(`bought ${Number(bought.result) / 1e7} XLM for $50, sold for $${Number(sold.result) / 1e7}`);
+  // 20% up, less 0.3% each way.
+  expect(near(sold.result, (50n * ONE * 12n * 997n * 997n) / 10_000_000n)).toBe(true);
+
+  const paidBefore = (await readBalances(shop.publicKey())).dollars;
+  const most = xlmToGet(10n * ONE, higher);
+  await note("sold XLM to pay the shop", await (await prepareSale(payer, shop.publicKey(), 10n * ONE, most)).send());
+  expect((await readBalances(shop.publicKey())).dollars - paidBefore).toBe(10n * ONE);
+
+  // Nobody gets a worse price than the one they saw.
+  await setPrice(payer, 90);
+  await expect(sellXlm(payer, 100n * ONE, dollarsFor(100n * ONE, higher))).rejects.toThrow("#2");
+  await expect(prepareSale(payer, shop.publicKey(), 10n * ONE, most)).rejects.toThrow("#2");
+  await setPrice(payer, 100);
 });
 
 test("takes back what nobody collected", async () => {

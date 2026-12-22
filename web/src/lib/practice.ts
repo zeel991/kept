@@ -1,7 +1,8 @@
 // Accounts and dollars for trying the app on the test network. Nothing here has any value.
 
 import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { borrowFor, NETWORK, ONE, server, takePracticeDollars } from "./chain";
+import { addresses, borrowFor, giveXlm, NETWORK, ONE, server, takePracticeDollars } from "./chain";
+import { isRunOut } from "./explain";
 
 /** The issuer of the test dollars that Blend lends on the test network. */
 const DOLLARS = new Asset("USDC", "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56");
@@ -35,6 +36,20 @@ export async function giveDollars(to: string, amount: bigint) {
     await takePracticeDollars(to, amount, giver);
   } catch {
     await borrowFor(to, amount, 9_000n * ONE, giver);
+  }
+}
+
+/** Runs a swap. If the practice market can't cover it, a throwaway account fills it up first. */
+export async function withFullMarket<T>(swap: () => Promise<T>): Promise<T> {
+  try {
+    return await swap();
+  } catch (error) {
+    if (!isRunOut(error)) throw error;
+    const [borrower, giver] = [Keypair.random(), Keypair.random()];
+    await Promise.all([borrower, giver].map((account) => server.fundAddress(account.publicKey())));
+    await borrowFor(addresses.market, 600n * ONE, 9_000n * ONE, borrower);
+    await giveXlm(addresses.market, 9_000n * ONE, giver);
+    return swap();
   }
 }
 

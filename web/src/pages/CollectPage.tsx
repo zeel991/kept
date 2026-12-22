@@ -116,9 +116,7 @@ export function CollectPage({ id }: { id: string }) {
       <>
         <TopBar title="Collect" />
         <main className="page">
-          <p className="quiet">
-            {problem || (view ? NOTHING : "Loading…")}
-          </p>
+          <p className="quiet">{problem || (view ? NOTHING : "Loading…")}</p>
         </main>
       </>
     );
@@ -154,8 +152,8 @@ export function CollectPage({ id }: { id: string }) {
           <section className="step">
             <h2>1. Show that the handle is yours</h2>
             <p>
-              Log in to X in a private window. X emails you “New login to X”, which names your handle. Save that email as a file
-              and choose it here. Only its headers and last lines leave this device.
+              Log in to X in a private window. X emails you “New login to X”, which names your handle. Save that email as a
+              file and choose it here. Only its headers and last lines leave this device.
             </p>
             {notice ? (
               <p className="good">
@@ -173,8 +171,8 @@ export function CollectPage({ id }: { id: string }) {
         <section className="step">
           <h2>{steps === 2 ? "2. Send this email" : "Send this email"}</h2>
           <p>
-            From {isForHandle ? "the address that X writes to" : "the address that was paid"}, with the subject as it is. Your
-            email provider signs it, and that signature is the proof.
+            From {isForHandle ? "the address that X writes to" : "the address that was paid"}, with the subject as it is.
+            Your email provider signs it, and that signature is the proof.
           </p>
           <dl className="letter">
             <dt>To</dt>
@@ -186,7 +184,13 @@ export function CollectPage({ id }: { id: string }) {
             <a className="button quiet" aria-disabled={!isReady} href={isReady ? elsewhere : undefined}>
               Another app
             </a>
-            <a className="button" aria-disabled={!isReady} href={isReady ? inGmail : undefined} target="_blank" rel="noreferrer">
+            <a
+              className="button"
+              aria-disabled={!isReady}
+              href={isReady ? inGmail : undefined}
+              target="_blank"
+              rel="noreferrer"
+            >
               Write in Gmail
             </a>
           </div>
@@ -203,8 +207,8 @@ export function CollectPage({ id }: { id: string }) {
           <details>
             <summary>It doesn't arrive?</summary>
             <p>
-              Send the same email to another address of yours, save the copy that arrives there, and choose it here. A copy from
-              the Sent folder doesn't work, because providers sign an email as it leaves.
+              Send the same email to another address of yours, save the copy that arrives there, and choose it here. A copy
+              from the Sent folder doesn't work, because providers sign an email as it leaves.
             </p>
             <FileButton label="Choose the saved email" onFile={collect} />
           </details>

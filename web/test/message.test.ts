@@ -13,7 +13,9 @@ const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 20
 function signed(relaxedHeaders: string, relaxedBody: string, names: string) {
   const hash = createHash("sha256").update(relaxedBody, "latin1").digest("base64");
   const tags = `v=1; a=rsa-sha256; c=relaxed/relaxed; d=example.com; s=one; h=${names}; bh=${hash}; b=`;
-  const signature = createSign("sha256").update(`${relaxedHeaders}dkim-signature:${tags}`, "latin1").sign(privateKey, "base64");
+  const signature = createSign("sha256")
+    .update(`${relaxedHeaders}dkim-signature:${tags}`, "latin1")
+    .sign(privateKey, "base64");
   const folded = signature.match(/.{1,60}/g)!.join("\r\n        ");
   return `DKIM-Signature: ${tags.replaceAll("; ", ";\r\n        ")}${folded}\r\n`;
 }

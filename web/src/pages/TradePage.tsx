@@ -1,0 +1,137 @@
+import { CaretRight, PaperPlaneTilt } from "@phosphor-icons/react";
+import { useState } from "react";
+import { useAccount, usePosition } from "../account";
+import { ONE } from "../lib/chain";
+import * as format from "../lib/format";
+import { profitOn, useTrades } from "../lib/trades";
+import { Amount, Avatar, Coin, Line } from "../parts/bits";
+import { Practice } from "../parts/Practice";
+import { PriceChart, usePastDay } from "../parts/PriceChart";
+import { PriceRange } from "../parts/PriceRange";
+import { Gain, TradeLine } from "../parts/TradeLine";
+
+export function TradePage() {
+  const { balances, price } = useAccount();
+  const { held, kept, cost, loans } = usePosition();
+  const { trades } = useTrades();
+  const past = usePastDay();
+  const [picked, setPicked] = useState<number | null>(null);
+  const shown = (picked !== null && past?.[picked]) || price;
+  const profit = profitOn(held, (held * price) / ONE, cost);
+  const booked = trades.reduce((sum, trade) => sum + BigInt(trade.profit ?? 0), 0n);
+  return (
+    <main className="page tab trade">
+      <header className="ticker">
+        <Coin of="xlm" size={30} />
+        <h1>XLM</h1>
+        <strong>{format.rate(shown)}</strong>
+        <p>
+          {picked !== null && picked < (past?.length ?? 0)
+            ? hoursAgo(past!.length - picked)
+            : past?.length && (
+                <>
+                  <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain> since yesterday
+                </>
+              )}
+        </p>
+      </header>
+      <PriceChart
+        past={past}
+        price={price}
+        marks={[{ price: cost, label: "You paid", isCost: true }]}
+        picked={picked}
+        onPick={setPicked}
+      />
+      <div className="panel position">
+        <Line
+          icon={null}
+          title={format.worth(held, price)}
+          detail={`Your ${format.xlm(held)}`}
+          end={<Amount value={<Gain value={profit} />} detail={format.percent(cost, price)} />}
+        />
+        <dl>
+          <dt>You paid, on average</dt>
+          <dd>{format.rate(cost)}</dd>
+          {kept > 0n && (
+            <>
+              <dt>Free to sell</dt>
+              <dd>{format.xlm(balances.xlm)}</dd>
+              <dt>Behind your payments</dt>
+              <dd>{format.xlm(kept)}</dd>
+            </>
+          )}
+          {trades.length > 0 && (
+            <>
+              <dt>Profit already taken</dt>
+              <dd>
+                <Gain value={booked} />
+              </dd>
+            </>
+          )}
+        </dl>
+      </div>
+      <div className="buttons">
+        <a className="button quiet" href="#/trade/sell">
+          Sell
+        </a>
+        <a className="button" href="#/trade/buy">
+          Buy
+        </a>
+      </div>
+      <a className="panel" href="#/pay">
+        <Line
+          icon={
+            <span className="avatar plain">
+              <PaperPlaneTilt />
+            </span>
+          }
+          title="Pay from this position"
+          detail="Keep the XLM, or sell just enough of it"
+          end={<CaretRight />}
+        />
+      </a>
+      {loans.length > 0 && (
+        <section>
+          <h2>Behind your payments</h2>
+          <p className="small">Yours all along. Just enough is sold if XLM gets to one of these prices.</p>
+          {loans.map(({ entry, loan }) => {
+            const person = format.readPerson(entry.person)!;
+            return (
+              <a className="panel" key={entry.id} href={`#/payment/${entry.id}`}>
+                <Line
+                  icon={<Avatar person={person} />}
+                  title={format.xlm(loan.xlm)}
+                  detail={`For ${format.dollars(BigInt(entry.amount))} to ${person.name}`}
+                  end={
+                    <Amount
+                      value={format.worth(loan.xlm, price)}
+                      detail={<Gain value={profitOn(loan.xlm, (loan.xlm * price) / ONE, cost)} />}
+                    />
+                  }
+                />
+                <PriceRange limits={loan.limits} price={price} />
+              </a>
+            );
+          })}
+        </section>
+      )}
+      {trades.length > 0 && (
+        <section>
+          <h2>Your trades</h2>
+          {trades.map((trade) => (
+            <TradeLine key={trade.hash} trade={trade} />
+          ))}
+        </section>
+      )}
+      <div className="narrow-only">
+        <Practice />
+      </div>
+      <p className="small">
+        The price is Reflector's, which follows real exchanges. Nobody trades XLM for these dollars on the test network, so
+        our own practice market takes the other side, for 0.3% of each trade.
+      </p>
+    </main>
+  );
+}
+
+const hoursAgo = (hours: number) => (hours === 1 ? "An hour ago" : `${hours} hours ago`);

@@ -17,7 +17,18 @@ const PAYMENT_ERRORS: Record<number, string> = {
   15: "This payment is over.",
 };
 
-export function explain(error: unknown): string {
+const MARKET_ERRORS: Record<number, string> = {
+  1: "One swap can move up to $1,000.",
+  2: "The price moved while you were deciding. Look at the new one and try again.",
+  3: "There is no recent XLM price. Try again in a few minutes.",
+  4: "The practice market has run out. Try a smaller amount.",
+};
+
+/** Whether the practice market had too little of what someone wanted. */
+export const isRunOut = (error: unknown) => String(error instanceof Error ? error.message : error).includes("Contract, #4)");
+
+/** `ofMarket` is for the calls that go to the practice market, whose error numbers overlap with the payment's. */
+export function explain(error: unknown, ofMarket = false): string {
   const text = error instanceof Error ? error.message : JSON.stringify(error);
   console.error(error);
   // These come from the token contract, whose error numbers overlap with ours.
@@ -26,6 +37,7 @@ export function explain(error: unknown): string {
   }
   if (/balance is not sufficient|resulting balance/i.test(text)) return "There isn't enough in the account for this.";
   const code = text.match(/Error\(Contract, #(\d+)\)/)?.[1];
+  if (code && ofMarket && MARKET_ERRORS[Number(code)]) return MARKET_ERRORS[Number(code)];
   if (code && PAYMENT_ERRORS[Number(code)]) return PAYMENT_ERRORS[Number(code)];
   if (/InvalidAction|HostError|Simulation/i.test(text))
     return "The network turned this down, most likely because XLM's price just moved. Try again.";
