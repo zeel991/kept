@@ -4,8 +4,9 @@ import * as format from "../lib/format";
 import { readHistory, useHistory } from "../lib/history";
 import { ONE } from "../lib/chain";
 import { mostDollars } from "../lib/terms";
-import { profitOn } from "../lib/trades";
+import { profitOn, useTrades } from "../lib/trades";
 import { Amount, Avatar, Coin, Line } from "../parts/bits";
+import { EarnLine } from "../parts/EarnLine";
 import { EntryLine } from "../parts/EntryLine";
 import { Lines, Wordmark } from "../parts/Mark";
 import { PriceRange } from "../parts/PriceRange";
@@ -24,6 +25,7 @@ export function recentPeople(): format.Person[] {
 export function HomePage() {
   const { balances, price, lending, payments } = useAccount();
   const history = useHistory();
+  const { trades } = useTrades();
   const people = recentPeople().slice(0, 5);
   const most = format.dollars(mostDollars(balances.xlm, (price * STANDARD.low) / 100n, lending.lends)).split(".");
   const { held, cost, loans } = usePosition();
@@ -105,6 +107,20 @@ export function HomePage() {
             />
             <PriceRange limits={first.loan.limits} price={price} />
           </a>
+        )}
+        {history.length + trades.length === 0 && (
+          <section>
+            <h2>More to try</h2>
+            <a href="#/trade">
+              <Line
+                icon={<Coin of="xlm" size={44} />}
+                title="Trade XLM"
+                detail="Buy and sell on Soroswap, a real exchange"
+                end={<CaretRight />}
+              />
+            </a>
+            <EarnLine />
+          </section>
         )}
         {history.length > 0 && (
           <section>

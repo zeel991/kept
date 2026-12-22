@@ -935,7 +935,8 @@ section > header svg {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  line-height: 1.25;
 }
 
 /* Paying */

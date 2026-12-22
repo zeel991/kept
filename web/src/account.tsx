@@ -5,6 +5,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   addresses,
+  ONE,
   openFeePayer,
   readBalances,
   readEarning,
@@ -137,6 +138,9 @@ export function usePosition(): Position {
   const kept = loans.reduce((sum, { loan }) => sum + loan.xlm, 0n);
   return { held: balances.xlm + kept, kept, cost: BigInt(cost!), fair: BigInt(fair!), loans };
 }
+
+/** The test dollars that someone gets who asks for some. */
+export const GIFT = 500n * ONE;
 
 /** Makes sure that the account has `amount` dollars. Test dollars are free. */
 export async function topUp({ key, balances }: AccountState, amount: bigint) {

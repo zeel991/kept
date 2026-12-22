@@ -58,7 +58,7 @@ export interface Person {
 }
 
 const PRACTICE_SHOPS = "pata.shops";
-const practiceShops = (): string[] => JSON.parse(localStorage.getItem(PRACTICE_SHOPS) ?? "[]");
+export const practiceShops = (): string[] => JSON.parse(localStorage.getItem(PRACTICE_SHOPS) ?? "[]");
 export const addPracticeShop = (address: string) =>
   localStorage.setItem(PRACTICE_SHOPS, JSON.stringify([...practiceShops(), address]));
 
