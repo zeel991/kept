@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:network": "vitest run --config vitest.network.ts",
     "ready": "vitest run --config vitest.ready.ts",
-    "test:app": "playwright test"
+    "test:app": "playwright test",
+    "test:wallet": "playwright test --config playwright.wallet.ts"
   },
   "dependencies": {
     "@albedo-link/intent": "^0.13.0",
