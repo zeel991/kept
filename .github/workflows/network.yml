@@ -6,7 +6,21 @@ on:
 permissions:
   contents: write
 jobs:
+  cost:
+    if: inputs.step == 'cost'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npx vitest run --config vitest.cost.ts
   film:
+    if: inputs.step == 'film'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
