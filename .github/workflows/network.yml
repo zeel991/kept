@@ -5,6 +5,7 @@ on:
       step: { required: true }
       contracts: { default: '3' }
       days: { default: '14' }
+      only: { default: '' }
 permissions:
   contents: write
 jobs:
@@ -33,9 +34,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
-      - run: npm run ready
+      - run: npm run ready -- -t "$ONLY"
         env:
           CONTRACTS: ${{ inputs.contracts }}
+          ONLY: ${{ inputs.only }}
   keepcode:
     if: inputs.step == 'keepcode'
     runs-on: ubuntu-latest
