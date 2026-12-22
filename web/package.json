@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:network": "vitest run --config vitest.network.ts",
+    "ready": "vitest run --config vitest.ready.ts",
     "test:app": "playwright test"
   },
   "dependencies": {

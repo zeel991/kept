@@ -1,7 +1,7 @@
 // Accounts and dollars for trying the app on the test network. Nothing here has any value.
 
 import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { borrowFor, NETWORK, ONE, server } from "./chain";
+import { borrowFor, NETWORK, ONE, server, takePracticeDollars } from "./chain";
 
 /** The issuer of the test dollars that Blend lends on the test network. */
 const DOLLARS = new Asset("USDC", "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56");
@@ -27,11 +27,15 @@ async function acceptDollars(account: Keypair) {
   if (done.status !== "SUCCESS") throw new Error("The test network didn't accept the new account.");
 }
 
-/** Gives `to` test dollars. A throwaway account borrows them from Blend, so no faucet is needed. */
+/** Gives `to` test dollars. If the practice contract has run out, a throwaway account borrows them. */
 export async function giveDollars(to: string, amount: bigint) {
-  const borrower = Keypair.random();
-  await server.fundAddress(borrower.publicKey());
-  await borrowFor(to, amount, 9_000n * ONE, borrower);
+  const giver = Keypair.random();
+  await server.fundAddress(giver.publicKey());
+  try {
+    await takePracticeDollars(to, amount, giver);
+  } catch {
+    await borrowFor(to, amount, 9_000n * ONE, giver);
+  }
 }
 
 /** Someone with dollars, who can settle a loan or take back a payment. */

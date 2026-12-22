@@ -33,13 +33,14 @@ impl PracticePrice {
         env.storage().instance().set(&Key::Asset, &asset);
     }
 
-    /// Sets the price that `person` sees, as a percentage of the real one.
+    /// Sets the price that `person` sees, as a percentage of the real one. After about an hour, it
+    /// is the real one again.
     pub fn set(env: Env, person: Address, percent: u32) {
         person.require_auth();
         if !(1..=1000).contains(&percent) {
             panic_with_error!(&env, Error::Percent);
         }
-        env.storage().persistent().set(&Key::Percent(person), &percent);
+        env.storage().temporary().set(&Key::Percent(person), &percent);
     }
 
     pub fn decimals(env: Env) -> u32 {
@@ -49,7 +50,7 @@ impl PracticePrice {
     /// SEP-40's price query. The "asset" is the person whose price it is.
     pub fn lastprice(env: Env, asset: Asset) -> Option<PriceData> {
         let percent = match asset {
-            Asset::Stellar(person) => env.storage().persistent().get(&Key::Percent(person)).unwrap_or(100u32),
+            Asset::Stellar(person) => env.storage().temporary().get(&Key::Percent(person)).unwrap_or(100u32),
             Asset::Other(_) => 100,
         };
         let real: Asset = env.storage().instance().get(&Key::Asset).unwrap();

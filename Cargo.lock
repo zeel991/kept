@@ -1420,6 +1420,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "practice-dollars"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+ "testkit",
+]
+
+[[package]]
 name = "practice-price"
 version = "0.1.0"
 dependencies = [
