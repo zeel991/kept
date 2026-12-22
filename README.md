@@ -41,7 +41,7 @@ npm start
 ```
 
 The app opens in your browser and makes a practice account with 10,000 test XLM. There is nothing to
-sign up for, and no key or wallet to add. Then:
+sign up for, and no key or wallet to add. You can connect your own under **Account**. Then:
 
 1. Open **Trade**, pick **Gold**, press **Up**, take the free test dollars and put $50 in. Press
    **Watch it**, then drag **Try another price** up. It stands beside the app, or further down on a
@@ -63,6 +63,7 @@ To run the tests, you also need Rust and the
 npm test                                # contracts and email reading, on your computer
 npm --prefix web run test:network       # every kind of payment and trade, on the test network
 npm --prefix web run test:app           # the app itself, in Chrome, and what people do wrong in it
+npm --prefix web run test:wallet        # the app with a wallet, as it would be on the real network
 ```
 
 ## How it works
@@ -76,6 +77,8 @@ npm --prefix web run test:app           # the app itself, in Chrome, and what pe
 | [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
 | [`seller`](contracts/seller) | Sells XLM on Soroswap to pay a shop or a loan. Holds nothing. |
 | [`trading`](contracts/trading) | Follows 19 prices up or down with dollars, against one pool. Has no owner, can't be changed. |
+| [`pool-seller`](contracts/pool-seller) | For the real network: sells XLM on Aquarius, as `seller` does on Soroswap. |
+| [`trading-next`](contracts/trading-next) | For the real network: the same trades, at prices that nobody can know when they ask. |
 | [`practice-price`](contracts/practice-price) | Only for trying the app: Reflector's XLM price, times a percentage you set for yourself. |
 | [`practice-market`](contracts/practice-market) | Only for trying the app: swaps XLM and test dollars at that price, for 0.3%, and gives away test dollars. |
 | [`practice-moves`](contracts/practice-moves) | Only for trying the app: how far you moved each of the other prices for yourself. |
@@ -211,7 +214,7 @@ It has had no audit and has never held real money.
 | Selling the XLM too cheaply | Whoever moves Soroswap's price first | At a price limit, the contract refuses more than 5% under Reflector's price. |
 | Selling before a limit is reached | Whoever controls the price feed | Nothing but Reflector's own design. |
 | A crash too fast for the low price | The market | The contract asks for 8% more XLM than Blend needs at that price. Past that, Blend may sell all of it. |
-| Trading on a move that the feed hasn't posted yet | Anyone who watches an exchange | **Fees and the pool's size limit it. Nothing stops it.** The contract trades at Reflector's last price, which is five to ten minutes old. Someone who sees Bitcoin jump 1% gains 0.4% after both fees. All open trades together can't be larger than the pool, so one such jump costs it $4 in every $1,000. That adds up. With real money, trades would have to fill at the first price posted after the order, or on a faster feed. |
+| Trading on a move that the feed hasn't posted yet | Anyone who watches an exchange | **Fees and the pool's size limit it. Nothing stops it.** The contract trades at Reflector's last price, which is five to ten minutes old. Someone who sees Bitcoin jump 1% gains 0.4% after both fees. All open trades together can't be larger than the pool, so one such jump costs it $4 in every $1,000. That adds up. For real money there is [`trading-next`](contracts/trading-next), where trades fill at the first price from after the order. |
 | Winning with the practice slider | Anyone, on the test network | Nothing. It's there for that, and the pool holds only test dollars. A pool with real money has no slider: the contract takes one only if it's set when it is made. |
 | Winning more than the pool has | Traders who are all right at once | The pool can pay every open trade twice what was put in. It can still lose all it has, and then nobody new can trade. |
 | Leaving a trade open for good | Its owner | After a week anyone may end it. Its worth goes to the owner. If the feed has died by then, what was put in goes back. |
@@ -220,8 +223,9 @@ It has had no audit and has never held real money.
 
 And some limits:
 
-- **Blend's main pool isn't taking new loans.** On December 22 its status on the public network was "On
-  Ice". Launching for real needs it to open again, or a second lender. On the test network it lends.
+- **It isn't on the real network.** Our payment contracts run on a copy of it, with the real Blend, the real
+  prices and a real exchange. What is ready and what is left is in
+  [From the test network to the real one](docs/mainnet.md).
 - **Dollars that earn can be stuck for a while** if all of them are lent out, and lenders carry a loss
   that Blend's insurance fund can't cover.
 - **Dollars count as $1.** The contract doesn't watch the price of USDC.

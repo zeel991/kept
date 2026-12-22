@@ -1,17 +1,47 @@
 //! Trades at Reflector's real prices, on a copy of Stellar's real network. See `payments.rs` for how to
 //! run it.
 
-use shared::ONE;
+use shared::{Asset, HistoryClient, PriceData, ONE};
 use soroban_sdk::{
+    contract, contractimpl,
     testutils::{Address as _, Ledger},
     token::{StellarAssetClient, TokenClient},
-    Address, Map, Symbol,
+    Address, Env, Map, Symbol,
 };
 use trading_next::{Ask, Market, Setup, TradingNextClient};
 
 const DOLLARS: &str = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75";
 const COINS: &str = "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN"; // Reflector
 const CURRENCIES: &str = "CBKGPWGKSKZF52CFHMTRR23TBWTPMRDIYZ4O2P5VS65BMHYH4DXMCJZC";
+
+/// Reflector as it was at an earlier time. It remembers its posts, but only calls the newest one the last.
+#[contract]
+struct Earlier;
+
+#[contractimpl]
+impl Earlier {
+    pub fn __constructor(env: Env, feed: Address) {
+        env.storage().instance().set(&"feed", &feed);
+    }
+
+    pub fn resolution(env: Env) -> u32 {
+        real(&env).resolution()
+    }
+
+    pub fn price(env: Env, asset: Asset, timestamp: u64) -> Option<PriceData> {
+        assert!(timestamp <= env.ledger().timestamp());
+        real(&env).price(&asset, &timestamp)
+    }
+
+    pub fn lastprice(env: Env, asset: Asset) -> Option<PriceData> {
+        let every = real(&env).resolution() as u64;
+        real(&env).price(&asset, &(env.ledger().timestamp() / every * every))
+    }
+}
+
+fn real(env: &Env) -> HistoryClient<'_> {
+    HistoryClient::new(env, &env.storage().instance().get(&"feed").unwrap())
+}
 
 /// The posts of the past hour are there already, so the clock goes back and lives through it again.
 #[test]
@@ -21,6 +51,7 @@ fn trades_bitcoin_and_gold_through_the_past_hour() {
     env.mock_all_auths();
     env.cost_estimate().budget().reset_unlimited();
     let [dollars, coins, currencies] = [DOLLARS, COINS, CURRENCIES].map(|one| Address::from_str(&env, one));
+    let [coins, currencies] = [coins, currencies].map(|feed| env.register(Earlier, (feed,)));
     let mut markets = Map::new(&env);
     markets.set(Symbol::new(&env, "BTC"), Market { feed: coins, most: 250 * ONE, fee: 300 });
     markets.set(Symbol::new(&env, "XAU"), Market { feed: currencies, most: 250 * ONE, fee: 100 });
@@ -35,8 +66,6 @@ fn trades_bitcoin_and_gold_through_the_past_hour() {
     env.ledger().with_mut(|now| now.timestamp -= 60 * 60);
     for market in ["BTC", "XAU"] {
         let market = Symbol::new(&env, market);
-        // `lastprice` reads the feed's newest post, which is from the future here. That is only the check
-        // that the feed is alive.
         let number = trading.open(&person, &market, &true, &(100 * ONE), &i128::MAX).number;
         assert_eq!(trading.settle(&person, &number).unwrap().start, None);
         go_on(11);
