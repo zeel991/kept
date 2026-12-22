@@ -19,8 +19,6 @@ use soroban_sdk::{
     Env,
 };
 
-const DAY_IN_LEDGERS: u32 = 17_280;
-
 /// Whoever brings the dollars for a loan gets XLM worth this much more, in thousandths.
 const REWARD: i128 = 5;
 
@@ -133,7 +131,6 @@ impl Payment {
         storage.set(&Key::Terms, &terms);
         storage.set(&Key::Opened, &env.ledger().timestamp());
         storage.set(&Key::Waiting, &is_waiting);
-        stay_alive(&env);
     }
 
     /// Pays off the loan once the price reaches a limit. Anyone can do it: `helper` brings the
@@ -172,7 +169,6 @@ impl Payment {
         terms.payer.require_auth();
         check_limits(&env, &the_loan(&env, &setup), &limits, loan::price(&env, &setup, &terms.payer));
         env.storage().instance().set(&Key::Limits, &limits);
-        stay_alive(&env);
     }
 
     /// Sends the waiting dollars to the address in the recipient's signed email. Anyone can
@@ -274,10 +270,6 @@ fn give_xlm(env: &Env, setup: &Setup, to: &Address, amount: i128) {
     if amount > 0 {
         TokenClient::new(env, &setup.xlm).transfer(&env.current_contract_address(), to, &amount);
     }
-}
-
-fn stay_alive(env: &Env) {
-    env.storage().instance().extend_ttl(30 * DAY_IN_LEDGERS, 60 * DAY_IN_LEDGERS);
 }
 
 fn require(env: &Env, is_true: bool, error: Error) {

@@ -8,8 +8,6 @@
 use shared::{Asset, FeedClient, PriceData};
 use soroban_sdk::{contract, contracterror, contractimpl, contracttype, panic_with_error, Address, Env};
 
-const DAY_IN_LEDGERS: u32 = 17_280;
-
 #[contracttype]
 enum Key {
     Feed,
@@ -41,10 +39,7 @@ impl PracticePrice {
         if !(1..=1000).contains(&percent) {
             panic_with_error!(&env, Error::Percent);
         }
-        let key = Key::Percent(person);
-        env.storage().persistent().set(&key, &percent);
-        env.storage().persistent().extend_ttl(&key, 30 * DAY_IN_LEDGERS, 60 * DAY_IN_LEDGERS);
-        env.storage().instance().extend_ttl(30 * DAY_IN_LEDGERS, 60 * DAY_IN_LEDGERS);
+        env.storage().persistent().set(&Key::Percent(person), &percent);
     }
 
     pub fn decimals(env: Env) -> u32 {

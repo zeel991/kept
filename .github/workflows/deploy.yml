@@ -1,6 +1,8 @@
 name: deploy to testnet
 on:
   workflow_dispatch:
+  push:
+    paths: ["contracts/*/src/**", "crates/*/src/**", "scripts/deploy.sh"]
 permissions:
   contents: read
 jobs:

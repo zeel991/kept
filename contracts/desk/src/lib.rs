@@ -11,8 +11,6 @@ use soroban_sdk::{
     ContractExecutable, Env,
 };
 
-const DAY_IN_LEDGERS: u32 = 17_280;
-
 #[contracttype]
 enum Key {
     Setup,
@@ -62,7 +60,6 @@ impl Desk {
             panic_with_error!(&env, Error::NoPaymentNeeded);
         }
         let storage = env.storage().instance();
-        storage.extend_ttl(30 * DAY_IN_LEDGERS, 60 * DAY_IN_LEDGERS);
         let code: BytesN<32> = storage.get(&Key::Payment).unwrap();
         // With the payer in the salt, nobody else can take the address first.
         let mut seed = payer.clone().to_xdr(&env);
