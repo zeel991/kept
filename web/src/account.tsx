@@ -3,7 +3,16 @@
 
 import { Keypair } from "@stellar/stellar-sdk";
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
-import { addresses, readBalances, readLendingTerms, readPayment, readPrice, type Balances, type LendingTerms, type PaymentView } from "./lib/chain";
+import {
+  addresses,
+  readBalances,
+  readLendingTerms,
+  readPayment,
+  readPrice,
+  type Balances,
+  type LendingTerms,
+  type PaymentView,
+} from "./lib/chain";
 import { explain } from "./lib/explain";
 import { isOpen, readHistory } from "./lib/history";
 import { giveDollars, newAccount } from "./lib/practice";
@@ -43,9 +52,21 @@ async function readAll(): Promise<Omit<AccountState, "refresh">> {
     readPrice(address),
     readPrice(addresses.desk),
     readLendingTerms(),
-    Promise.all(readHistory().filter(isOpen).map(({ id }) => readPayment(id))),
+    Promise.all(
+      readHistory()
+        .filter(isOpen)
+        .map(({ id }) => readPayment(id)),
+    ),
   ]);
-  return { key, address, balances, price, realPrice, lending, payments: Object.fromEntries(views.map((view) => [view.id, view])) };
+  return {
+    key,
+    address,
+    balances,
+    price,
+    realPrice,
+    lending,
+    payments: Object.fromEntries(views.map((view) => [view.id, view])),
+  };
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {

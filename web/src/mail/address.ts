@@ -3,8 +3,7 @@
 /** An address in its usual form, or `null` if it isn't one that the contract can read. */
 export function normalize(address: string): string | null {
   const [local, domain, ...rest] = address.trim().toLowerCase().split("@");
-  const isValid =
-    rest.length === 0 && /^[a-z0-9.\-_+']+$/.test(local) && /^[a-z0-9.-]+\.[a-z0-9.-]+$/.test(domain ?? "");
+  const isValid = rest.length === 0 && /^[a-z0-9.\-_+']+$/.test(local) && /^[a-z0-9.-]+\.[a-z0-9.-]+$/.test(domain ?? "");
   if (!isValid || address.trim().length > 128) return null;
   const name = domain === "gmail.com" ? local.split("+")[0].replaceAll(".", "") : local;
   return name ? `${name}@${domain}` : null;

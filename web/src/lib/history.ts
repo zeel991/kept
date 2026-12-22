@@ -39,7 +39,11 @@ export const remember = (entry: Omit<Entry, "events">, hash: string) =>
   save([{ ...entry, events: [event(entry.isReceived ? "received" : "paid", hash)] }, ...entries]);
 
 export const addEvent = (id: string, what: What, hash: string) =>
-  save(entries.map((entry) => (entry.id === id && !entry.isReceived ? { ...entry, events: [...entry.events, event(what, hash)] } : entry)));
+  save(
+    entries.map((entry) =>
+      entry.id === id && !entry.isReceived ? { ...entry, events: [...entry.events, event(what, hash)] } : entry,
+    ),
+  );
 
 export const useHistory = () =>
   useSyncExternalStore(

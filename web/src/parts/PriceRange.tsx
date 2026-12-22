@@ -4,9 +4,18 @@ import type { CSSProperties } from "react";
 import type { Limits } from "../lib/chain";
 import * as format from "../lib/format";
 
-const place = (value: bigint, from: bigint, to: bigint) => Math.min(Math.max(Number(((value - from) * 1000n) / (to - from)) / 10, 0), 100);
+const place = (value: bigint, from: bigint, to: bigint) =>
+  Math.min(Math.max(Number(((value - from) * 1000n) / (to - from)) / 10, 0), 100);
 
-export function PriceRange({ limits, price, labels = ["Sells at", "Sells at"] }: { limits: Limits; price: bigint; labels?: [string, string] }) {
+export function PriceRange({
+  limits,
+  price,
+  labels = ["Sells at", "Sells at"],
+}: {
+  limits: Limits;
+  price: bigint;
+  labels?: [string, string];
+}) {
   const at = place(price, limits.low, limits.high);
   return (
     <div className="range" style={{ "--at": `${at}%` } as CSSProperties}>

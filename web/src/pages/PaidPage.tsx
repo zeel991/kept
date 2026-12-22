@@ -21,14 +21,25 @@ export function PaidPage({ id }: { id: string }) {
     <main className="paid">
       <svg className="rings" viewBox="0 0 540 540" aria-hidden="true">
         {Array.from({ length: RINGS }, (_, i) => (
-          <circle key={i} cx="270" cy="270" r={68 + i * 14} strokeOpacity={0.3 * (1 - i / RINGS) ** 1.3} style={{ animationDelay: `${120 + i * 45}ms` }} />
+          <circle
+            key={i}
+            cx="270"
+            cy="270"
+            r={68 + i * 14}
+            strokeOpacity={0.3 * (1 - i / RINGS) ** 1.3}
+            style={{ animationDelay: `${120 + i * 45}ms` }}
+          />
         ))}
       </svg>
       <header>
         <a className="round" href="#/" aria-label="Close">
           <X />
         </a>
-        <button className="round" aria-label="Share the receipt" onClick={() => share.run(format.transactionUrl(hash), "Receipt")}>
+        <button
+          className="round"
+          aria-label="Share the receipt"
+          onClick={() => share.run(format.transactionUrl(hash), "Receipt")}
+        >
           <ShareNetwork />
         </button>
       </header>
@@ -58,11 +69,16 @@ export function PaidPage({ id }: { id: string }) {
             />
           </a>
         )}
-        {!entry.keptXlm && !view?.isWaiting && <Line icon={<Coin of="dollars" size={44} />} title="They have it already" detail="Paid from your dollars" />}
+        {!entry.keptXlm && !view?.isWaiting && (
+          <Line icon={<Coin of="dollars" size={44} />} title="They have it already" detail="Paid from your dollars" />
+        )}
       </div>
       <footer>
         {view?.isWaiting && (
-          <button className="button light" onClick={() => share.run(collectLink(id), `${format.dollars(BigInt(entry.amount))} is waiting for you`)}>
+          <button
+            className="button light"
+            onClick={() => share.run(collectLink(id), `${format.dollars(BigInt(entry.amount))} is waiting for you`)}
+          >
             {share.done || `Share the link with ${first}`}
           </button>
         )}

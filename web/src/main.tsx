@@ -90,7 +90,12 @@ function App() {
         {isTab && (
           <nav className="tabs" aria-label="Pages">
             {TABS.map(([page, name, Icon]) => (
-              <a key={name} href={`#/${page}`} aria-label={name} {...(page === route.page && { "aria-current": "page" as const })}>
+              <a
+                key={name}
+                href={`#/${page}`}
+                aria-label={name}
+                {...(page === route.page && { "aria-current": "page" as const })}
+              >
                 <Icon weight={page === route.page ? "fill" : "regular"} />
                 {name !== "Scan" && name}
               </a>

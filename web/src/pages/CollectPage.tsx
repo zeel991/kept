@@ -22,7 +22,9 @@ export function CollectStart() {
     <>
       <TopBar title="Collect" />
       <main className="page">
-        <p className="lead">Someone paid your email address or your handle on X? Open the link that they sent you, or paste it here.</p>
+        <p className="lead">
+          Someone paid your email address or your handle on X? Open the link that they sent you, or paste it here.
+        </p>
         <form
           className="search"
           onSubmit={(event) => {
@@ -30,7 +32,13 @@ export function CollectStart() {
             if (isRight) location.hash = link!;
           }}
         >
-          <input autoFocus value={text} onChange={(event) => setText(event.target.value)} placeholder="Link to the payment" aria-label="Link to the payment" />
+          <input
+            autoFocus
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Link to the payment"
+            aria-label="Link to the payment"
+          />
         </form>
         {text && !isRight && <p className="quiet">That isn't a link to a payment.</p>}
         <a className="button" aria-disabled={!isRight} href={isRight ? link! : undefined}>
@@ -67,7 +75,10 @@ export function CollectPage({ id }: { id: string }) {
       addEvent(id, "collected", hash);
       if (destination === account.address) {
         const { payer, amount } = view!.terms;
-        remember({ id, isReceived: true, isTransfer: false, person: payer, note: "", amount: amount.toString(), keptXlm: null }, hash);
+        remember(
+          { id, isReceived: true, isTransfer: false, person: payer, note: "", amount: amount.toString(), keptXlm: null },
+          hash,
+        );
       }
       setDone(hash);
       setIsWaitingForMail(false);
@@ -90,7 +101,10 @@ export function CollectPage({ id }: { id: string }) {
       <>
         <TopBar title="Collect" />
         <main className="page">
-          <p className="quiet">{problem || (view ? "There is nothing to collect here. These dollars were collected already, or went back." : "Loading…")}</p>
+          <p className="quiet">
+            {problem ||
+              (view ? "There is nothing to collect here. These dollars were collected already, or went back." : "Loading…")}
+          </p>
         </main>
       </>
     );
@@ -125,15 +139,18 @@ export function CollectPage({ id }: { id: string }) {
           <section className="step">
             <h2>1. Show that the handle is yours</h2>
             <p>
-              Log in to X in a private window. X emails you “New login to X”, which names your handle. Save that email as a file and
-              choose it here. Only its headers and last lines leave this device.
+              Log in to X in a private window. X emails you “New login to X”, which names your handle. Save that email as a file
+              and choose it here. Only its headers and last lines leave this device.
             </p>
             {notice ? (
               <p className="good">
                 <Check /> A real email from X
               </p>
             ) : (
-              <FileButton label="Choose the email from X" onFile={(raw) => task.run("Reading it", async () => setNotice(await readNotice(raw)))} />
+              <FileButton
+                label="Choose the email from X"
+                onFile={(raw) => task.run("Reading it", async () => setNotice(await readNotice(raw)))}
+              />
             )}
           </section>
         )}
@@ -141,8 +158,8 @@ export function CollectPage({ id }: { id: string }) {
         <section className="step">
           <h2>{steps === 2 ? "2. Send this email" : "Send this email"}</h2>
           <p>
-            From {isForHandle ? "the address that X writes to" : "the address that was paid"}, with the subject as it is. Your email
-            provider signs it, and that signature is the proof.
+            From {isForHandle ? "the address that X writes to" : "the address that was paid"}, with the subject as it is. Your
+            email provider signs it, and that signature is the proof.
           </p>
           <dl className="letter">
             <dt>To</dt>
@@ -160,22 +177,35 @@ export function CollectPage({ id }: { id: string }) {
           </div>
         </section>
         <p className="status" role="status">
-          {task.step ? `${task.step}…` : isWaitingForMail && !task.problem ? "Waiting for your email. It usually takes under a minute…" : ""}
+          {task.step
+            ? `${task.step}…`
+            : isWaitingForMail && !task.problem
+              ? "Waiting for your email. It usually takes under a minute…"
+              : ""}
         </p>
         <Problem text={task.problem} />
         {isWaitingForMail && (
           <details>
             <summary>It doesn't arrive?</summary>
             <p>
-              Send the same email to another address of yours, save the copy that arrives there, and choose it here. A copy from the
-              Sent folder doesn't work, because providers sign an email as it leaves.
+              Send the same email to another address of yours, save the copy that arrives there, and choose it here. A copy from
+              the Sent folder doesn't work, because providers sign an email as it leaves.
             </p>
             <FileButton label="Choose the saved email" onFile={collect} />
           </details>
         )}
-        <p className="small">Your address and this subject become public on the test network, and the test inbox is public too.</p>
+        <p className="small">
+          Your address and this subject become public on the test network, and the test inbox is public too.
+        </p>
       </main>
-      {isChoosing && <Destination to={to} own={account.address} onChoose={(next) => (setTo(next), setIsChoosing(false))} onClose={() => setIsChoosing(false)} />}
+      {isChoosing && (
+        <Destination
+          to={to}
+          own={account.address}
+          onChoose={(next) => (setTo(next), setIsChoosing(false))}
+          onClose={() => setIsChoosing(false)}
+        />
+      )}
     </>
   );
 }
@@ -198,7 +228,17 @@ const Collected = ({ amount, hash, to }: { amount: bigint; hash: string; to: str
   </main>
 );
 
-function Destination({ to, own, onChoose, onClose }: { to: string; own: string; onChoose: (to: string) => void; onClose: () => void }) {
+function Destination({
+  to,
+  own,
+  onChoose,
+  onClose,
+}: {
+  to: string;
+  own: string;
+  onChoose: (to: string) => void;
+  onClose: () => void;
+}) {
   const [text, setText] = useState(to === own ? "" : to);
   const person = format.readPerson(text);
   return (
@@ -214,7 +254,13 @@ function Destination({ to, own, onChoose, onClose }: { to: string; own: string; 
         }}
       >
         <label className="search">
-          <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Another Stellar address, G…" aria-label="Another Stellar address" spellCheck={false} />
+          <input
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Another Stellar address, G…"
+            aria-label="Another Stellar address"
+            spellCheck={false}
+          />
         </label>
         <button className="button" disabled={person?.kind !== "address"}>
           Use this address

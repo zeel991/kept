@@ -26,7 +26,9 @@ export function ReceivePage() {
             Share link
           </button>
         </div>
-        <p className="status" role="status">{share.done && "Copied"}</p>
+        <p className="status" role="status">
+          {share.done && "Copied"}
+        </p>
       </main>
     </>
   );

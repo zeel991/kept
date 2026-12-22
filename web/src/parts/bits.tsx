@@ -20,20 +20,35 @@ const initials = (name: string) =>
     .toUpperCase();
 
 const TINTS = ["rose", "slate", "plum", "sand", "sage"];
-const tintOf = (text: string) => TINTS[[...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7) % TINTS.length];
+const tintOf = (text: string) =>
+  TINTS[[...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7) % TINTS.length];
 
 export function Avatar({ person, size = 44 }: { person: Person; size?: number }) {
   const { kind, value, name } = person;
   const icon = name === "Practice shop" ? <Storefront /> : <User />;
   return (
-    <span className={`avatar ${kind === "address" ? "plain" : tintOf(value)}`} style={{ width: size, height: size, fontSize: size * 0.33 }} aria-hidden="true">
+    <span
+      className={`avatar ${kind === "address" ? "plain" : tintOf(value)}`}
+      style={{ width: size, height: size, fontSize: size * 0.33 }}
+      aria-hidden="true"
+    >
       {kind === "address" ? icon : initials(name)}
-      {kind !== "address" && <i className={kind}>{kind === "email" ? <EnvelopeSimple weight="fill" /> : <XLogo weight="bold" />}</i>}
+      {kind !== "address" && (
+        <i className={kind}>{kind === "email" ? <EnvelopeSimple weight="fill" /> : <XLogo weight="bold" />}</i>
+      )}
     </span>
   );
 }
 
-export const TopBar = ({ back = "#/", title, children }: { back?: string | (() => void); title?: ReactNode; children?: ReactNode }) => (
+export const TopBar = ({
+  back = "#/",
+  title,
+  children,
+}: {
+  back?: string | (() => void);
+  title?: ReactNode;
+  children?: ReactNode;
+}) => (
   <header className="top">
     {typeof back === "string" ? (
       <a className="round" href={back} aria-label="Back">
@@ -49,7 +64,17 @@ export const TopBar = ({ back = "#/", title, children }: { back?: string | (() =
   </header>
 );
 
-export const Line = ({ icon, title, detail, end }: { icon: ReactNode; title: ReactNode; detail?: ReactNode; end?: ReactNode }) => (
+export const Line = ({
+  icon,
+  title,
+  detail,
+  end,
+}: {
+  icon: ReactNode;
+  title: ReactNode;
+  detail?: ReactNode;
+  end?: ReactNode;
+}) => (
   <div className="line">
     {icon}
     <div className="text">
@@ -67,4 +92,9 @@ export const Amount = ({ value, detail, isIn = false }: { value: string; detail?
   </div>
 );
 
-export const Problem = ({ text }: { text: string }) => (text ? <p className="problem" role="alert">{text}</p> : null);
+export const Problem = ({ text }: { text: string }) =>
+  text ? (
+    <p className="problem" role="alert">
+      {text}
+    </p>
+  ) : null;

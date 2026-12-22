@@ -68,7 +68,9 @@ function PersonStep({ start }: { start: string }) {
               </a>
             ))}
             {!text && <PracticeShop />}
-            {text && !people.length && <p className="quiet">Type a whole email address, an X handle with its @, or a Stellar address.</p>}
+            {text && !people.length && (
+              <p className="quiet">Type a whole email address, an X handle with its @, or a Stellar address.</p>
+            )}
           </>
         )}
       </main>
@@ -138,19 +140,38 @@ function AmountStep({ person, start }: { person: format.Person; start: string })
   }, [open]);
 
   const source = isKeeping
-    ? { of: "xlm" as const, title: "Keep my XLM", detail: kept && !isTooMuch ? `${format.xlm(kept)} set aside` : `You have ${format.xlm(balances.xlm)}` }
+    ? {
+        of: "xlm" as const,
+        title: "Keep my XLM",
+        detail: kept && !isTooMuch ? `${format.xlm(kept)} set aside` : `You have ${format.xlm(balances.xlm)}`,
+      }
     : { of: "dollars" as const, title: "Dollars", detail: `You have ${format.dollars(balances.dollars)}` };
   return (
     <div className="paying">
-      <TopBar back="#/pay" title={<Line icon={<Avatar person={person} size={36} />} title={person.name} detail={person.detail} />} />
+      <TopBar
+        back="#/pay"
+        title={<Line icon={<Avatar person={person} size={36} />} title={person.name} detail={person.detail} />}
+      />
       <main>
         <output className={text ? "sum" : "sum empty"} aria-label="Amount">
           <sup>$</sup>
           {text || "0"}
         </output>
-        <input className="note" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note" aria-label="Note" maxLength={60} />
+        <input
+          className="note"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Add a note"
+          aria-label="Note"
+          maxLength={60}
+        />
         <button className="source" onClick={() => setOpen("source")}>
-          <Line icon={<Coin of={source.of} />} title={source.title} detail={isTooMuch ? `That needs ${format.xlm(kept!)}, more than you have` : source.detail} end={<CaretUpDown />} />
+          <Line
+            icon={<Coin of={source.of} />}
+            title={source.title}
+            detail={isTooMuch ? `That needs ${format.xlm(kept!)}, more than you have` : source.detail}
+            end={<CaretUpDown />}
+          />
         </button>
         <div className="keys">
           {["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"].map((key) => (
@@ -195,16 +216,36 @@ function AmountStep({ person, start }: { person: format.Person; start: string })
         </Sheet>
       )}
       {open === "review" && amount && kept && (
-        <Review person={person} amount={amount} note={note} kept={isKeeping ? kept : null} limits={limits} onLimits={setLimits} onClose={() => setOpen("")} />
+        <Review
+          person={person}
+          amount={amount}
+          note={note}
+          kept={isKeeping ? kept : null}
+          limits={limits}
+          onLimits={setLimits}
+          onClose={() => setOpen("")}
+        />
       )}
     </div>
   );
 }
 
 const recipientFor = (person: format.Person): Recipient | Promise<Recipient> =>
-  person.kind === "address" ? { tag: "Address", values: [person.value] } : person.kind === "email" ? toEmail(person.value) : toHandle(person.value);
+  person.kind === "address"
+    ? { tag: "Address", values: [person.value] }
+    : person.kind === "email"
+      ? toEmail(person.value)
+      : toHandle(person.value);
 
-function Review({ person, amount, note, kept, limits, onLimits, onClose }: {
+function Review({
+  person,
+  amount,
+  note,
+  kept,
+  limits,
+  onLimits,
+  onClose,
+}: {
   person: format.Person;
   amount: bigint;
   note: string;
@@ -284,7 +325,12 @@ function Review({ person, amount, note, kept, limits, onLimits, onClose }: {
             title={`${format.xlm(kept)} kept, not sold`}
             detail={`Worth ${format.worth(kept, price)} today`}
             end={
-              <button className="round" aria-label={isEditing ? "Done" : "Change the prices"} aria-pressed={isEditing} onClick={() => setIsEditing(!isEditing)}>
+              <button
+                className="round"
+                aria-label={isEditing ? "Done" : "Change the prices"}
+                aria-pressed={isEditing}
+                onClick={() => setIsEditing(!isEditing)}
+              >
                 {isEditing ? "Done" : <SlidersHorizontal />}
               </button>
             }

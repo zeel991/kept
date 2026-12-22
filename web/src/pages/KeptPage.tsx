@@ -6,10 +6,12 @@ import { PriceRange } from "../parts/PriceRange";
 
 export function KeptPage() {
   const { payments, price } = useAccount();
-  const kept = useHistory().filter(isOpen).flatMap((entry) => {
-    const loan = payments[entry.id]?.loan;
-    return loan ? [{ entry, loan }] : [];
-  });
+  const kept = useHistory()
+    .filter(isOpen)
+    .flatMap((entry) => {
+      const loan = payments[entry.id]?.loan;
+      return loan ? [{ entry, loan }] : [];
+    });
   const total = kept.reduce((sum, { loan }) => sum + loan.xlm, 0n);
   const owed = kept.reduce((sum, { loan }) => sum + loan.owed, 0n);
   return (

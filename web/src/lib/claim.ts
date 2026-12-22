@@ -48,5 +48,8 @@ export async function toEmail(address: string): Promise<Recipient> {
 export async function toHandle(handle: string): Promise<Recipient> {
   const [x, ...providers] = await Promise.all(["x.com", ...PROVIDERS].map(findKeys));
   const mail = new Map(providers.flat().map((key) => [key.modulus.join() + key.id.join(), key.id]));
-  return { tag: "Handle", values: [{ name: await sha256(handle), x_keys: x.map((key) => key.id), mail_keys: [...mail.values()] }] };
+  return {
+    tag: "Handle",
+    values: [{ name: await sha256(handle), x_keys: x.map((key) => key.id), mail_keys: [...mail.values()] }],
+  };
 }

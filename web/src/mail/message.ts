@@ -65,7 +65,11 @@ function readSignature(line: string, fields: { name: string; line: string }[]): 
 
 function relaxed(line: string): string {
   const at = line.indexOf(":");
-  const value = line.slice(at + 1).replace(/\r\n/g, "").replace(/[ \t]+/g, " ").trim();
+  const value = line
+    .slice(at + 1)
+    .replace(/\r\n/g, "")
+    .replace(/[ \t]+/g, " ")
+    .trim();
   return `${line.slice(0, at).trim().toLowerCase()}:${value}`;
 }
 

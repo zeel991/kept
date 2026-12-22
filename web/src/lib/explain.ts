@@ -26,7 +26,8 @@ export function explain(error: unknown): string {
   if (/balance is not sufficient|resulting balance/i.test(text)) return "There isn't enough in the account for this.";
   const code = text.match(/Error\(Contract, #(\d+)\)/)?.[1];
   if (code && PAYMENT_ERRORS[Number(code)]) return PAYMENT_ERRORS[Number(code)];
-  if (/InvalidAction|HostError|Simulation/i.test(text)) return "The network turned this down, most likely because XLM's price just moved. Try again.";
+  if (/InvalidAction|HostError|Simulation/i.test(text))
+    return "The network turned this down, most likely because XLM's price just moved. Try again.";
   if (/fetch|network|timeout/i.test(text)) return "The test network didn't answer. Check your connection and try again.";
   return text;
 }

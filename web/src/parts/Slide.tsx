@@ -5,7 +5,17 @@ import { useRef, useState, type PointerEvent } from "react";
 
 const KNOB = 62;
 
-export function Slide({ label, busyLabel, isDisabled, onDone }: { label: string; busyLabel: string; isDisabled: boolean; onDone: () => void }) {
+export function Slide({
+  label,
+  busyLabel,
+  isDisabled,
+  onDone,
+}: {
+  label: string;
+  busyLabel: string;
+  isDisabled: boolean;
+  onDone: () => void;
+}) {
   const track = useRef<HTMLButtonElement>(null);
   const start = useRef<number | null>(null);
   const [moved, setMoved] = useState(0);

@@ -16,7 +16,12 @@ export function HistoryPage() {
   const matches = (entry: Entry) => {
     const state = stateOf(entry, payments[entry.id]);
     const isInFilter =
-      filter === "All" || (filter === "Sent" ? !entry.isReceived : filter === "Kept" ? Boolean(payments[entry.id]?.loan) : state === filter.toLowerCase());
+      filter === "All" ||
+      (filter === "Sent"
+        ? !entry.isReceived
+        : filter === "Kept"
+          ? Boolean(payments[entry.id]?.loan)
+          : state === filter.toLowerCase());
     const words = `${entry.person} ${format.readPerson(entry.person)?.name} ${entry.note} ${format.dollars(BigInt(entry.amount))}`;
     return isInFilter && words.toLowerCase().includes(text.trim().toLowerCase());
   };
@@ -36,7 +41,12 @@ export function HistoryPage() {
         <>
           <label className="search">
             <MagnifyingGlass />
-            <input value={text} onChange={(event) => setText(event.target.value)} placeholder="People, notes or amounts" aria-label="Search payments" />
+            <input
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="People, notes or amounts"
+              aria-label="Search payments"
+            />
           </label>
           <div className="filters">
             {FILTERS.map((name) => (

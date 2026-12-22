@@ -18,7 +18,12 @@ export function AccountPage() {
     <main className="page tab">
       <h1>Account</h1>
       <div className="panel">
-        <Line icon={<Coin of="xlm" />} title={format.xlm(balances.xlm, 2)} detail="Free to use" end={<Amount value={format.worth(balances.xlm, price)} />} />
+        <Line
+          icon={<Coin of="xlm" />}
+          title={format.xlm(balances.xlm, 2)}
+          detail="Free to use"
+          end={<Amount value={format.worth(balances.xlm, price)} />}
+        />
         <Line icon={<Coin of="dollars" />} title={format.dollars(balances.dollars)} detail="USDC on Stellar's test network" />
       </div>
       <div className="narrow-only">

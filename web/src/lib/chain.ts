@@ -204,13 +204,19 @@ async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | nu
 export async function preparePayment(payer: Keypair, order: Order): Promise<Prepared> {
   const salt = crypto.getRandomValues(new Uint8Array(32));
   const client = await desk(payer);
-  return prepare(() => client.pay({ payer: payer.publicKey(), keep: undefined, ...order, salt }), (id) => id);
+  return prepare(
+    () => client.pay({ payer: payer.publicKey(), keep: undefined, ...order, salt }),
+    (id) => id,
+  );
 }
 
 /** Dollars to an address need no payment contract. */
 export async function prepareTransfer(from: Keypair, to: string, amount: bigint): Promise<Prepared> {
   const client = await token(addresses.dollars, from);
-  return prepare(() => client.transfer({ from: from.publicKey(), to, amount }), () => null);
+  return prepare(
+    () => client.transfer({ from: from.publicKey(), to, amount }),
+    () => null,
+  );
 }
 
 export interface PaymentView {

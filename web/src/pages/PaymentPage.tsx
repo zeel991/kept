@@ -75,7 +75,9 @@ export function PaymentPage({ id }: { id: string }) {
               <dt>To pay it off now</dt>
               <dd>{format.dollars(loan.owed)}</dd>
               <dt>Interest so far</dt>
-              <dd>{loan.owed - BigInt(entry.amount) < 50_000n ? "Under a cent" : format.dollars(loan.owed - BigInt(entry.amount))}</dd>
+              <dd>
+                {loan.owed - BigInt(entry.amount) < 50_000n ? "Under a cent" : format.dollars(loan.owed - BigInt(entry.amount))}
+              </dd>
               <dt>XLM you'd get back</dt>
               <dd>All {format.xlm(loan.xlm)}</dd>
             </dl>
@@ -90,10 +92,15 @@ export function PaymentPage({ id }: { id: string }) {
           )}
         </div>
         <Problem text={task.problem} />
-        <p className="status" role="status">{task.step && `${task.step}…`}</p>
+        <p className="status" role="status">
+          {task.step && `${task.step}…`}
+        </p>
         <div className="buttons">
           {isWaiting && !isLate && (
-            <button className="button quiet" onClick={() => share.run(collectLink(id), `${format.dollars(BigInt(entry.amount))} is waiting for you`)}>
+            <button
+              className="button quiet"
+              onClick={() => share.run(collectLink(id), `${format.dollars(BigInt(entry.amount))} is waiting for you`)}
+            >
               {share.done || "Share the link"}
             </button>
           )}
@@ -117,7 +124,12 @@ export function PaymentPage({ id }: { id: string }) {
           <h2>What happened</h2>
           {[...entry.events].reverse().map(({ what, hash, time }) => (
             <a key={hash} href={format.transactionUrl(hash)} target="_blank" rel="noreferrer">
-              <Line icon={null} title={EVENT_NAMES[what]} detail={`${format.day(time)}, ${format.time(time)}`} end={<small>See it on Stellar</small>} />
+              <Line
+                icon={null}
+                title={EVENT_NAMES[what]}
+                detail={`${format.day(time)}, ${format.time(time)}`}
+                end={<small>See it on Stellar</small>}
+              />
             </a>
           ))}
         </section>

@@ -19,7 +19,11 @@ const isValid = (headers: Uint8Array, signature: Uint8Array) =>
 const bytes = (text: string) => Buffer.from(text, "latin1");
 
 test("rebuilds the bytes that were signed", () => {
-  const header = signed("from:Ana <ana@example.com>\r\nsubject:A long subject\r\nto:b@c.d\r\n", "Hello there\r\n\r\nBye\r\n", "from : Subject:to:cc:from");
+  const header = signed(
+    "from:Ana <ana@example.com>\r\nsubject:A long subject\r\nto:b@c.d\r\n",
+    "Hello there\r\n\r\nBye\r\n",
+    "from : Subject:to:cc:from",
+  );
   const mail = `Received: by x\r\n${header}From:   Ana\t<ana@example.com>\r\nSUBJECT: A long\r\n subject \r\nTo: b@c.d\r\n\r\nHello  there \r\n \r\nBye\r\n\r\n\r\n`;
   for (const raw of [mail, mail.replaceAll("\r\n", "\n")]) {
     const message = readMessage(bytes(raw));
@@ -40,7 +44,11 @@ test("takes repeated headers from the bottom up", () => {
 
 test("skips signatures that the contract can't check", () => {
   const header = signed("from:a@b.c\r\n", "", "from");
-  for (const [from, to] of [["rsa-sha256", "ed25519-sha256"], ["relaxed/relaxed", "simple/relaxed"], ["v=1", "v=1; l=5"]]) {
+  for (const [from, to] of [
+    ["rsa-sha256", "ed25519-sha256"],
+    ["relaxed/relaxed", "simple/relaxed"],
+    ["v=1", "v=1; l=5"],
+  ]) {
     expect(readMessage(bytes(`${header.replace(from, to)}From: a@b.c\r\n\r\n`)).signatures).toEqual([]);
   }
   expect(() => readMessage(bytes("hello"))).toThrow();
@@ -53,7 +61,9 @@ test("splits a body so that its private part stays hidden", async () => {
   expect(end.hashed % 64).toBe(0);
   expect(text).toContain("We sent this=\r\n email to @ana");
   expect(text.length).toBeLessThan(64 + 50);
-  expect(stateAfter(body, 0)).toEqual(new Uint8Array(Buffer.from("6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19", "hex")));
+  expect(stateAfter(body, 0)).toEqual(
+    new Uint8Array(Buffer.from("6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19", "hex")),
+  );
   // With its own padding added, the state after the last block is the usual hash.
   const padded = Buffer.concat([bytes("abc"), Buffer.from([0x80]), Buffer.alloc(59), Buffer.from([24])]);
   expect(stateAfter(padded, 1)).toEqual(await sha256("abc"));
@@ -63,7 +73,8 @@ test("splits a body so that its private part stays hidden", async () => {
 test("agrees with the contract on what one inbox is", () => {
   expect(normalize(" A.na+pay@Gmail.com ")).toBe("ana@gmail.com");
   expect(normalize("a.b+c@example.com")).toBe("a.b+c@example.com");
-  for (const bad of ["ana", "@a.b", "a@b", "a b@c.d", "a@b.c@d.e", "+x@gmail.com", `${"a".repeat(130)}@b.c`]) expect(normalize(bad)).toBeNull();
+  for (const bad of ["ana", "@a.b", "a@b", "a b@c.d", "a@b.c@d.e", "+x@gmail.com", `${"a".repeat(130)}@b.c`])
+    expect(normalize(bad)).toBeNull();
   expect(readHandle("@Ana_01")).toBe("ana_01");
   for (const bad of ["ana", "@", "@a.b", "@abcdefghijklmnop"]) expect(readHandle(bad)).toBeNull();
 });

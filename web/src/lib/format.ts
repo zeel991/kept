@@ -4,7 +4,8 @@ import { ONE } from "./chain";
 
 const number = (value: bigint) => Number(value) / Number(ONE);
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const coins = (digits: number) => new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const coins = (digits: number) =>
+  new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const dollars = (value: bigint) => usd.format(number(value));
 export const xlm = (value: bigint, digits = 1) => `${coins(digits).format(number(value))} XLM`;
@@ -14,7 +15,8 @@ export const worth = (amount: bigint, at: bigint) => dollars((amount * at) / ONE
 
 const inMs = (seconds: bigint | number) => new Date(Number(seconds) * 1000);
 export const date = (seconds: bigint | number) => inMs(seconds).toLocaleDateString("en-US", { month: "long", day: "numeric" });
-export const time = (seconds: bigint | number) => inMs(seconds).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+export const time = (seconds: bigint | number) =>
+  inMs(seconds).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 export function day(seconds: number): string {
   const daysAgo = Math.round((new Date().setHours(0, 0, 0, 0) - inMs(seconds).setHours(0, 0, 0, 0)) / 86_400_000);
   return daysAgo === 0 ? "Today" : daysAgo === 1 ? "Yesterday" : date(seconds);
@@ -49,7 +51,12 @@ export function readPerson(text: string): Person | null {
   const value = text.trim();
   if (StrKey.isValidEd25519PublicKey(value) || StrKey.isValidContract(value)) {
     const isShop = practiceShops().includes(value);
-    return { kind: "address", value, name: isShop ? "Practice shop" : short(value), detail: isShop ? short(value) : "Stellar address" };
+    return {
+      kind: "address",
+      value,
+      name: isShop ? "Practice shop" : short(value),
+      detail: isShop ? short(value) : "Stellar address",
+    };
   }
   const handle = readHandle(value);
   if (handle) return { kind: "handle", value: handle, name: value, detail: "on X" };

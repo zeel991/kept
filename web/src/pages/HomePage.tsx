@@ -11,7 +11,11 @@ import { PracticeShop, STANDARD } from "./PayPage";
 
 /** The people paid most recently, each once. */
 export function recentPeople(): format.Person[] {
-  const texts = new Set(readHistory().filter((entry) => !entry.isReceived).map((entry) => entry.person));
+  const texts = new Set(
+    readHistory()
+      .filter((entry) => !entry.isReceived)
+      .map((entry) => entry.person),
+  );
   return [...texts].flatMap((text) => format.readPerson(text) ?? []);
 }
 
@@ -112,4 +116,5 @@ export function HomePage() {
   );
 }
 
-export const payLink = (person: format.Person) => `#/pay?to=${encodeURIComponent(person.kind === "handle" ? person.name : person.value)}`;
+export const payLink = (person: format.Person) =>
+  `#/pay?to=${encodeURIComponent(person.kind === "handle" ? person.name : person.value)}`;
