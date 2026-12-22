@@ -70,14 +70,14 @@ function FollowedPage({ follow }: { follow: Follow }) {
   return (
     <Done
       amount={profit === null ? putIn : format.dollars(BigInt(brought!))}
-      title={profit === null ? `On ${name} going ${isUp ? "up" : "down"}` : "Back in your account"}
+      title={profit === null ? `${name} goes ${isUp ? "up" : "down"}` : "Back in your account"}
       transaction={follow}
       slip={
         profit === null ? (
           <Line
             icon={<MarketIcon symbol={market} />}
             title={sideOf(market, isUp)}
-            detail={`${fee}% is already in the price. Close it when you like`}
+            detail={`Open for up to a week. The ${fee}% fee is in`}
           />
         ) : (
           <>

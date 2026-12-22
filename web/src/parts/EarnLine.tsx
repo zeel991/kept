@@ -12,7 +12,7 @@ export function EarnLine() {
       <Line
         icon={<Coin of="dollars" size={44} />}
         title={earning ? `${format.dollars(earning)} is earning` : "Earn on your dollars"}
-        detail={earning ? `${rate}, until you pay with it` : `${rate} today, and you can pay from it`}
+        detail={earning ? `${rate}, until you pay with it` : `${rate}, and you can pay from it`}
         end={<CaretRight />}
       />
     </a>

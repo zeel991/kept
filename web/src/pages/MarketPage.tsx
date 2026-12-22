@@ -25,7 +25,7 @@ export function MarketPage({ market }: { market: Market }) {
       <>
         <TopBar back="#/trade" title={title} />
         <main className="page">
-          <p className="quiet">Its price feed is quiet right now, so nobody can trade {name} until it is back.</p>
+          <p className="quiet">Its price feed is quiet right now, so nobody can trade it until it is back.</p>
         </main>
       </>
     );
@@ -93,9 +93,9 @@ export function MarketPage({ market }: { market: Market }) {
           <Practice symbol={symbol} />
         </div>
         <p className="small">
-          You follow this price and don't own any {name}. Nothing is borrowed, so the most you can lose is what you put in,
-          and the most you can win is as much again. Getting in costs {fee}%, and so does getting out. Reflector posts the
-          price every five minutes, and the contract checks it itself.
+          You follow this price here, you don't own the real thing. Nothing is borrowed, so the most you can lose is what you
+          put in, and the most you can win is as much again. Getting in costs {fee}%, and so does getting out. Reflector
+          posts the price every five minutes, and the contract checks it itself.
         </p>
       </main>
     </>

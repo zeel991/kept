@@ -101,13 +101,13 @@ export function OpenPage({ market, isUp }: { market: Market; isUp: boolean }) {
         )}
         <Keypad onChange={setText} />
         <dl>
-          <dt>If {name} goes up 10%</dt>
+          <dt>If the price goes up 10%</dt>
           <dd>{amount && !problem ? `You have ${worthAt(10n)}` : "Not known yet"}</dd>
           <dt>If it goes down 10%</dt>
           <dd>{amount && !problem ? `You have ${worthAt(-10n)}` : "Not known yet"}</dd>
           <dt>Fee, in the price</dt>
           <dd>
-            {fee}% now, {fee}% when you close
+            {fee}% in, {fee}% out
           </dd>
         </dl>
         <Problem text={task.problem} />

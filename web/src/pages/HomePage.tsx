@@ -17,6 +17,7 @@ import { MARKETS } from "../lib/trading";
 import { Amount, Avatar, Coin, Line } from "../parts/bits";
 import { EarnLine } from "../parts/EarnLine";
 import { EntryLine } from "../parts/EntryLine";
+import { FollowedTrade } from "../parts/FollowLine";
 import { Lines, Wordmark } from "../parts/Mark";
 import { PriceRange } from "../parts/PriceRange";
 import { PracticeShop, STANDARD } from "./PayPage";
@@ -32,7 +33,7 @@ export function recentPeople(): format.Person[] {
 }
 
 export function HomePage() {
-  const { balances, price, lending, payments } = useAccount();
+  const { balances, price, lending, payments, openTrades } = useAccount();
   const history = useHistory();
   const { trades } = useTrades();
   const people = recentPeople().slice(0, 5);
@@ -117,7 +118,18 @@ export function HomePage() {
             <PriceRange limits={first.loan.limits} price={price} />
           </a>
         )}
-        {history.length + trades.length === 0 && (
+        {openTrades.length > 0 && (
+          <section>
+            <header>
+              <h2>Open trades</h2>
+              <a href="#/trade">See all</a>
+            </header>
+            {openTrades.slice(0, 3).map((trade) => (
+              <FollowedTrade key={trade.number} trade={trade} />
+            ))}
+          </section>
+        )}
+        {history.length + trades.length + openTrades.length === 0 && (
           <section>
             <h2>More to try</h2>
             <a href="#/trade">
