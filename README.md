@@ -62,7 +62,7 @@ To run the tests, you also need Rust and the
 ```sh
 npm test                                # contracts and email reading, on your computer
 npm --prefix web run test:network       # every kind of payment and trade, on the test network
-npm --prefix web run test:app           # the app itself, in Chrome
+npm --prefix web run test:app           # the app itself, in Chrome, and what people do wrong in it
 ```
 
 ## How it works
