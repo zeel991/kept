@@ -87,7 +87,7 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
                 <Line icon={<Avatar person={one} />} title={one.name} detail={one.detail} />
               </a>
             ))}
-            {!text && <PracticeShop from={from} />}
+            {!text && !people.some(({ value }) => format.practiceShops().includes(value)) && <PracticeShop from={from} />}
             {text && !people.length && (
               <p className="quiet">Type a whole email address, an X handle with its @, or a Stellar address.</p>
             )}
@@ -98,15 +98,19 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
   );
 }
 
-/** Someone to pay for whoever only wants to try the app. */
+/** Someone to pay for whoever only wants to try the app. It opens once, and is the same shop after that. */
 export function PracticeShop({ from }: { from?: Source }) {
   const task = useTask();
-  const open = () =>
+  const visit = (address: string) => (location.hash = payLink(format.readPerson(address)!, from));
+  const open = () => {
+    const [shop] = format.practiceShops();
+    if (shop) return visit(shop);
     task.run("Opening a shop on the test network", async () => {
       const address = (await newAccount()).publicKey();
       format.addPracticeShop(address);
-      location.hash = payLink(format.readPerson(address)!, from);
+      visit(address);
     });
+  };
   return (
     <>
       <button className="wide" disabled={task.isBusy} onClick={open}>

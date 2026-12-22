@@ -31,6 +31,13 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await picture(`paid-${keys}`);
     };
 
+    // The first visit opens the shop. After that it is one of the people paid.
+    const shop = () =>
+      page
+        .getByRole("button", { name: /A practice shop/ })
+        .or(page.getByRole("link", { name: /Practice shop/ }))
+        .click();
+
     await page.goto("/");
     await expect(page.getByText("You can pay up to")).toBeVisible();
     await picture("home-new");
@@ -73,7 +80,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
 
     // A shop, from XLM that is sold, and another one from XLM that is kept.
     await page.goto("/#/pay");
-    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await shop();
     await page.getByRole("button", { name: /Keep my XLM/ }).click();
     await picture("source-shop");
     await page.getByRole("button", { name: /^Sell just enough/ }).click();
@@ -83,7 +90,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.goto("/#/");
     await page.getByRole("link", { name: "Pay", exact: true }).click();
     await picture("who");
-    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await shop();
     await expect(page.getByText("Practice shop", { exact: true })).toBeVisible();
     await pay("40");
     await page.getByRole("link", { name: /kept/ }).click();
@@ -105,14 +112,14 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await expect(page.getByText("Done. See it on Stellar")).toBeVisible();
     await picture("earn");
     await page.goto("/#/pay");
-    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await shop();
     await page.getByRole("button", { name: /Keep my XLM/ }).click();
     await page.getByRole("button", { name: /^Dollars that earn/ }).click();
     await pay("9");
 
     // A loan that ends early, by selling on Soroswap.
     await page.goto("/#/pay");
-    await page.getByRole("button", { name: /A practice shop/ }).click();
+    await shop();
     await pay("8");
     await page.getByRole("link", { name: /kept/ }).click();
     await page.getByRole("button", { name: "Pay it off" }).click();

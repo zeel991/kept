@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { topUp, useAccount, usePosition } from "../account";
-import { atLeast, MOST_SWAP, ONE } from "../lib/chain";
+import { GIFT, topUp, useAccount, usePosition } from "../account";
+import { atLeast, MOST_SWAP } from "../lib/chain";
 import * as format from "../lib/format";
 import { swap, type Quote } from "../lib/market";
 import { SPARE } from "../lib/terms";
@@ -11,8 +11,6 @@ import { Slide } from "../parts/Slide";
 import { Gain } from "../parts/TradeLine";
 import { useQuote } from "../parts/useQuote";
 import { useTask } from "../parts/useTask";
-
-const GIFT = 500n * ONE;
 
 /** Buys XLM for dollars, or sells it for them. People type dollars both ways. */
 export function SwapPage({ isBuy }: { isBuy: boolean }) {

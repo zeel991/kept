@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAccount } from "../account";
+import { GIFT, topUp, useAccount } from "../account";
 import { lendDollars, ONE, prepareTakingOut } from "../lib/chain";
 import * as format from "../lib/format";
 import { Amount, Coin, Line, Problem, TopBar } from "../parts/bits";
@@ -10,7 +10,8 @@ const YEAR_MS = 365 * 86_400_000;
 const ALL = 2n ** 63n - 1n;
 
 export function EarnPage() {
-  const { key, balances, earning, lending, refresh } = useAccount();
+  const account = useAccount();
+  const { key, balances, earning, lending, refresh } = account;
   const task = useTask();
   const [hash, setHash] = useState("");
   const shown = useGrowing(earning, lending.earns);
@@ -23,9 +24,14 @@ export function EarnPage() {
     });
   const putIn = () => run("Putting them to work", () => lendDollars(key, balances.dollars));
   const takeOut = () => run("Taking them out", async () => (await prepareTakingOut(key, key.publicKey(), ALL)).send());
+  const getDollars = () =>
+    task.run("Getting test dollars", async () => {
+      await topUp(account, GIFT);
+      await refresh();
+    });
   return (
     <>
-      <TopBar back="#/account" title="Earn" />
+      <TopBar back={goBack} title="Earn" />
       <main className="page">
         <div className="holding earning">
           <Coin of="dollars" size={46} />
@@ -66,9 +72,9 @@ export function EarnPage() {
             </button>
           )}
           {!balances.dollars && !earning && (
-            <a className="button" href="#/trade/buy">
-              Get some test dollars first
-            </a>
+            <button className="button" disabled={task.isBusy} onClick={getDollars}>
+              Get {format.dollars(GIFT)} of test dollars first
+            </button>
           )}
         </div>
         <section>
@@ -86,6 +92,9 @@ export function EarnPage() {
     </>
   );
 }
+
+/** Three pages lead here. */
+const goBack = () => (history.length > 1 ? history.back() : location.assign("#/"));
 
 /** Counts up between two looks at the network. */
 function useGrowing(amount: bigint, rate: number): bigint {

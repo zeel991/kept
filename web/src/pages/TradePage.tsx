@@ -5,6 +5,7 @@ import { ONE } from "../lib/chain";
 import * as format from "../lib/format";
 import { profitOn, useTrades } from "../lib/trades";
 import { Amount, Avatar, Coin, Line } from "../parts/bits";
+import { EarnLine } from "../parts/EarnLine";
 import { Practice } from "../parts/Practice";
 import { PriceChart, usePastDay } from "../parts/PriceChart";
 import { PriceRange } from "../parts/PriceRange";
@@ -92,18 +93,21 @@ export function TradePage() {
           Buy
         </a>
       </div>
-      <a className="panel" href="#/pay">
-        <Line
-          icon={
-            <span className="avatar plain">
-              <PaperPlaneTilt />
-            </span>
-          }
-          title="Pay from this position"
-          detail="Keep the XLM, or sell just enough of it"
-          end={<CaretRight />}
-        />
-      </a>
+      <div className="panel">
+        <a href="#/pay">
+          <Line
+            icon={
+              <span className="avatar plain">
+                <PaperPlaneTilt />
+              </span>
+            }
+            title="Pay from this position"
+            detail="Keep the XLM, or sell just enough of it"
+            end={<CaretRight />}
+          />
+        </a>
+        <EarnLine />
+      </div>
       {loans.length > 0 && (
         <section>
           <h2>Behind your payments</h2>
