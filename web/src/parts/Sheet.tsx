@@ -17,8 +17,10 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
       picture.removeAttribute("aria-label");
       picture.classList.add("leaving");
       picture.inert = true;
-      document.body.append(picture);
-      setTimeout(() => picture.remove(), 200);
+      const dark = document.createElement("div");
+      dark.className = "undim";
+      document.body.append(dark, picture);
+      setTimeout(() => (dark.remove(), picture.remove()), 200);
     };
   }, []);
   return (
