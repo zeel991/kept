@@ -77,9 +77,11 @@ jobs:
       - name: Keep the pictures on their own branch
         if: always()
         run: |
-          cp test-results/*/error-context.md pictures/ 2>/dev/null || true
-          echo '{ "git": { "deploymentEnabled": false } }' > pictures/vercel.json && cd pictures && git init -q -b pictures && git add -A
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of the live app"
+          mkdir -p pictures && cd pictures
+          cp ../test-results/*/error-context.md . 2>/dev/null || true
+          echo '{ "git": { "deploymentEnabled": false } }' > vercel.json # They aren't the app.
+          git init -q -b pictures && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Pictures of the app"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pictures
   real:
     if: inputs.step == 'real'
