@@ -1,5 +1,7 @@
 film-title 1920,1080 1
 film-home 1920,1080 1
+film-buy 1920,1080 1
+film-bought 1920,1080 1
 film-shop 1920,1080 1
 film-review 1920,1080 1
 film-paid 1920,1080 1
@@ -8,4 +10,6 @@ film-price 1920,1080 1
 film-sold 1920,1080 1
 film-email 1920,1080 1
 film-collect 1920,1080 1
+film-earn 1920,1080 1
+film-earnpay 1920,1080 1
 film-end 1920,1080 1
