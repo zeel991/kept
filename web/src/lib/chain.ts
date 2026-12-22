@@ -546,6 +546,9 @@ export async function readLendingTerms(): Promise<LendingTerms> {
   };
 }
 
+/** How much of the dollars at Blend is lent out. */
+export const readShareLent = async () => shareLent(await read((await pool()).get_reserve({ asset: addresses.dollars })));
+
 const shareLent = ({ data }: Reserve) => Number(data.d_supply * data.d_rate) / Number(data.b_supply * data.b_rate);
 
 /** Dollars that this person has lent to Blend, with what they have earned. */
