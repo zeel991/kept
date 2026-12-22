@@ -1,0 +1,17 @@
+name: shoot
+on: { push: { branches: [design] } }
+permissions: { contents: write }
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir /tmp/out; python3 -m http.server 8000 -d site >/dev/null 2>&1 & sleep 1
+          while read -r page size scale; do
+            google-chrome --headless=new --no-sandbox --hide-scrollbars --force-device-scale-factor=${scale:-1} --window-size=$size --virtual-time-budget=3000 --screenshot=/tmp/out/$page.png http://localhost:8000/$page.html 2>/dev/null
+          done < shots.txt
+          cd /tmp/out && git init -q -b shots && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm shots
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
