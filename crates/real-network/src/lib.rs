@@ -67,6 +67,12 @@ pub fn copy() -> Env {
     Env::from_ledger_snapshot(SnapshotSourceInput { source, ledger_info: Some(ledger_info), snapshot: None })
 }
 
+/// One of our contracts, as `stellar contract build` made it.
+pub fn code(name: &str) -> Vec<u8> {
+    let path = format!("{}/../../target/wasm32v1-none/release/{name}.wasm", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read(&path).unwrap_or_else(|_| panic!("run `stellar contract build` first: {path}"))
+}
+
 /// Public servers turn some calls away when they are busy.
 fn ask(url: &str, method: &str, params: Value) -> Value {
     let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });

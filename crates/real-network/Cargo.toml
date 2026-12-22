@@ -18,4 +18,4 @@ ureq = { version = "3", features = ["json"] }
 desk = { path = "../../contracts/desk" }
 payment = { path = "../../contracts/payment" }
 pool-seller = { path = "../../contracts/pool-seller" }
-trading = { path = "../../contracts/trading" }
+trading-next = { path = "../../contracts/trading-next" }
