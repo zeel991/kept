@@ -92,7 +92,7 @@ export function PriceChart({
           className={isCost ? `cost ${y(points[0]) < y(price) ? "under" : "over"}` : undefined}
           style={{ top: `${(y(price) / HEIGHT) * 100}%` }}
         >
-          {label} {format.price(price)}
+          {label} {(isCost ? format.rate : format.price)(price)}
         </span>
       ))}
     </div>

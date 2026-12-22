@@ -78,12 +78,19 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
             />
           </button>
         ) : (
-          <div className="shares">
-            {[25n, 50n, 100n].map((share) => (
-              <button key={share} disabled={!most} onClick={() => setText(inCents((most * share) / 100n))}>
-                {share === 100n ? "Max" : `${share}%`}
-              </button>
-            ))}
+          <div className="source">
+            <Line
+              icon={<Coin of={isBuy ? "dollars" : "xlm"} />}
+              title={isBuy ? format.dollars(balances.dollars) : format.xlm(balances.xlm)}
+              detail={isBuy ? "Yours to buy with" : `Free to sell, worth ${format.worth(balances.xlm, price)}`}
+            />
+            <div className="shares">
+              {[25n, 50n, 100n].map((share) => (
+                <button key={share} disabled={!most} onClick={() => setText(inCents((most * share) / 100n))}>
+                  {share === 100n ? "Max" : `${share}%`}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         <Keypad onChange={setText} />

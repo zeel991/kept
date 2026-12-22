@@ -1,11 +1,16 @@
 # Pata
 
-Pay any address, and keep your XLM. *Pata* (पता) is Hindi for address.
+Trade XLM, and pay any address from your position. *Pata* (पता) is Hindi for address.
 
-You hold XLM and owe someone $40. Selling means giving up the XLM. With Pata you set some of it
-aside, and [Blend](https://blend.capital) lends the dollars against it and pays them straight away.
+**Try it: [pata-mu.vercel.app](https://pata-mu.vercel.app)**, on Stellar's test network, with nothing to sign up for.
+
+You hold XLM and owe someone $40. Selling means closing your position. With Pata you set some of the
+XLM aside, and [Blend](https://blend.capital) lends the dollars against it and pays them straight away.
 You choose two prices. If XLM falls to the low one or rises to the high one, just enough of it is
-sold to pay off the loan, and the rest comes back to you.
+sold to pay off the loan, and the rest comes back to you. Until then the profit or loss is still yours.
+
+Under **Trade** you buy and sell XLM and see what you paid for it, what it's worth, and what stands
+behind your payments. If you'd rather take the profit now, a payment can also sell just enough XLM.
 
 You can pay three kinds of people:
 
@@ -15,8 +20,6 @@ You can pay three kinds of people:
 
 No server, company or signer decides who may collect. The contract checks the signature that Gmail,
 Outlook, iCloud or X already puts on every email (DKIM), and pays the address in the email's subject.
-
-It runs on Stellar's test network.
 
 ## How to run
 
@@ -29,12 +32,14 @@ npm start
 The app opens in your browser and makes a practice account with 10,000 test XLM. There is nothing to
 sign up for, and no key or wallet to add. Then:
 
-1. Press **Pay**, pick **A practice shop**, type 40 and slide to pay. The shop has its dollars, and
-   your XLM is set aside.
-2. Drag **Try another price** down past the price that sells. It stands beside the app, or under
-   **Account** on a phone, and moves XLM for your payments only. Just enough XLM is sold to pay off
-   the loan, and the rest comes back.
-3. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
+1. Open **Trade** and buy some XLM with free test dollars. Then drag **Try another price** up. It
+   stands beside the app, or at the bottom of **Trade** on a phone, and moves XLM for your account
+   only. Your profit follows it.
+2. Press **Pay from this position**, pick **A practice shop**, type 40 and slide to pay. The shop has
+   its dollars, and your XLM is set aside, not sold.
+3. Drag the price down past the one that sells. Just enough XLM is sold to pay off the loan, and the
+   rest comes back.
+4. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
    dollars arrive once it reaches the test inbox, which takes from one to ten minutes.
 
 To run the tests, you also need Rust and the
@@ -42,7 +47,7 @@ To run the tests, you also need Rust and the
 
 ```sh
 npm test                                # contracts and email reading, on your computer
-npm --prefix web run test:network       # every kind of payment, on the test network
+npm --prefix web run test:network       # every kind of payment and trade, on the test network
 npm --prefix web run test:app           # the app itself, in Chrome
 ```
 
@@ -63,7 +68,13 @@ npm --prefix web run test:app           # the app itself, in Chrome
 | [`payment`](contracts/payment) | One for each open payment. Holds the loan, the two prices and any dollars that wait. |
 | [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
 | [`practice-price`](contracts/practice-price) | Only for trying the app: Reflector's XLM price, times a percentage you set for yourself. |
-| [`practice-dollars`](contracts/practice-dollars) | Only for trying the app: gives away test dollars. |
+| [`practice-market`](contracts/practice-market) | Only for trying the app: swaps XLM and test dollars at that price, for 0.3%, and gives away test dollars. |
+
+**Trading goes through a practice market.** Nobody trades XLM for Blend's test dollars on the test
+network, so there was no real exchange to connect to, and this contract takes the other side at
+Reflector's price. A swap says what it should bring at least, and fails if the price has moved more
+than 1% since. Paying by selling is a single transaction: the XLM leaves, and the shop has its
+dollars. For real money, an exchange such as Soroswap would take the market's place.
 
 **The recipient never depends on the price of XLM.** Dollars are borrowed when the payment opens. If
 XLM crashes before the owner of an inbox collects, the loan is paid off from the XLM and the dollars
@@ -130,8 +141,10 @@ X hasn't been tried with a real email from X yet, only with emails that the test
 - **Dollars count as $1.** The contract doesn't watch the price of USDC.
 - The test inbox (maildrop.cc) is public. A real deployment would run its own. It can't take money,
   only delay an email, and you can also hand over a saved email yourself.
-- The practice price, the practice accounts and the person who pays off your loan are there for the
-  test network. The rest of the code is what would run for real.
+- **Your average price lives in your browser.** The chain has every trade, but the app doesn't read
+  old ones back. Another browser starts a new practice account.
+- The practice price, the practice market, the practice accounts and the person who pays off your
+  loan are there for the test network. The rest of the code is what would run for real.
 
 ## License
 

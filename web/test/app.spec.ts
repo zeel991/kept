@@ -47,7 +47,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
       for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
       await picture(verb.toLowerCase());
       await page.getByRole("button", { name: `Slide to ${verb.toLowerCase()}` }).press("Enter");
-      await expect(page.getByRole("heading", { name: verb === "Buy" ? /^Bought for/ : /^For / })).toBeVisible();
+      await expect(page.getByRole("heading", { name: verb === "Buy" ? /^Bought for/ : /^Sold/ })).toBeVisible();
       await picture(`${verb.toLowerCase()}-done`);
       await page.getByRole("link", { name: "Done" }).click();
     };

@@ -362,7 +362,7 @@ function Review({
           <Line
             icon={<Coin of="xlm" size={34} />}
             title={`${format.xlm(sold)} sold`}
-            detail={`At ${format.rate(price)}, less 0.3% for the market`}
+            detail={`At ${format.rate(price)}, with a 0.3% fee`}
             end={<Amount value={<Gain value={profitOn(sold, amount, cost)} />} detail="taken" />}
           />
         </div>
@@ -375,7 +375,7 @@ function Review({
           </>
         )}
         <dt>Network fee</dt>
-        <dd>{prepared ? `Up to ${format.xlm(prepared.fee, 0)} on testnet` : trial.problem ? "Unknown" : "Checking…"}</dd>
+        <dd>{prepared ? `${format.fee(prepared.fee)} on testnet` : trial.problem ? "Unknown" : "Checking…"}</dd>
         {isWaiting && (
           <>
             <dt>If {first} doesn't collect</dt>

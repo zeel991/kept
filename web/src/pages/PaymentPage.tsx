@@ -4,7 +4,7 @@ import { close, ONE, setLimits, takeBack, withRoom, type Limits, type Loan } fro
 import * as format from "../lib/format";
 import { addEvent, EVENT_NAMES, stateOf, STATE_NAMES, useHistory } from "../lib/history";
 import { newHelper } from "../lib/practice";
-import { profitOn } from "../lib/trades";
+import { profitOn, useTrades, type Trade } from "../lib/trades";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
 import { PriceChart, usePastDay } from "../parts/PriceChart";
 import { PriceSliders } from "../parts/PriceRange";
@@ -21,6 +21,7 @@ export function PaymentPage({ id }: { id: string }) {
   const entry = useHistory().find((one) => one.id === id && !one.isReceived);
   const view = payments[id];
   const { cost } = usePosition();
+  const { trades } = useTrades();
   const past = usePastDay();
   const task = useTask();
   const share = useShare();
@@ -154,7 +155,12 @@ export function PaymentPage({ id }: { id: string }) {
               <Line
                 icon={null}
                 title={EVENT_NAMES[what]}
-                detail={`${format.day(time)}, ${format.time(time)}`}
+                detail={
+                  <>
+                    {format.day(time)}, {format.time(time)}
+                    {what === "sold" && <Sale trade={trades.find((trade) => trade.hash === hash)} />}
+                  </>
+                }
                 end={<small>See it on Stellar</small>}
               />
             </a>
@@ -165,6 +171,14 @@ export function PaymentPage({ id }: { id: string }) {
     </>
   );
 }
+
+/** What a price that was reached did to the position. */
+const Sale = ({ trade }: { trade?: Trade }) =>
+  trade && (
+    <>
+      . {format.xlm(BigInt(trade.xlm))} sold, <Gain value={BigInt(trade.profit!)} />
+    </>
+  );
 
 function EditPrices({ id, loan, onClose }: { id: string; loan: Loan; onClose: () => void }) {
   const { key, price, refresh } = useAccount();

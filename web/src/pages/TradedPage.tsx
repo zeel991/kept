@@ -16,7 +16,7 @@ export function TradedPage({ hash }: { hash: string }) {
   return (
     <Done
       amount={isBuy ? format.xlm(BigInt(xlm)) : dollarsText}
-      title={isBuy ? `Bought for ${dollarsText}` : `For ${format.xlm(BigInt(xlm))}`}
+      title={isBuy ? `Bought for ${dollarsText}` : `Sold ${format.xlm(BigInt(xlm))}`}
       transaction={trade}
       slip={
         <>

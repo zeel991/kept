@@ -49,7 +49,7 @@ export function HomePage() {
             <span>.{most[1]}</span>
           </strong>
           <a href="#/trade">
-            {format.xlm(held)} stays yours, {profit < 0n ? "down" : "up"} {format.dollars(profit < 0n ? -profit : profit)}
+            {format.xlm(held)} stays yours{format.gain(profit) !== "$0.00" && `, ${format.gain(profit)}`}
             <CaretRight />
           </a>
         </p>
