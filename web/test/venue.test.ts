@@ -4,6 +4,7 @@ import * as chain from "../src/lib/chain";
 const { server } = chain;
 const big = (_: string, v: unknown) => (typeof v === "bigint" ? String(v) : v);
 const log = (...all: unknown[]) => console.log("V", ...all.map((one) => (typeof one === "string" ? one : JSON.stringify(one, big)?.slice(0, 900))));
+const un = (r: any) => (r?.unwrap ? r.unwrap() : r);
 const safe = async (name: string, run: () => Promise<unknown>) => {
   try { log(name, await run()); } catch (e) { log(name, "FAILED", String((e as Error)?.message ?? e).slice(0, 300)); }
 };
@@ -16,7 +17,7 @@ test("coins", { timeout: 280_000 }, async () => {
   const oracle = await at(config.oracle);
   const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
   const router = await at(chain.addresses.soroswap);
-  const factory = await at((await router.get_factory()).result);
+  const factory = await at(un((await router.get_factory()).result));
   const reserves = (await pool.get_reserve_list()).result;
   for (const asset of reserves) {
     const token = await at(asset);
@@ -31,8 +32,7 @@ test("coins", { timeout: 280_000 }, async () => {
     await safe(" admin", async () => (await token.admin()).result);
     for (const [k, other] of [["dollars", chain.addresses.dollars], ["xlm", chain.addresses.xlm]])
       if (asset !== other) await safe(` pair ${k}`, async () => {
-        const pair = (await factory.get_pair({ token_a: asset, token_b: other })).result;
-        const id = pair.unwrap ? pair.unwrap() : pair;
+        const id = un((await factory.get_pair({ token_a: asset, token_b: other })).result);
         const p = await at(id);
         return [id, (await p.token_0()).result.slice(0, 5), (await p.get_reserves()).result];
       });
