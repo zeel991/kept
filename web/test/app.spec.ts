@@ -121,7 +121,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await expect(page.getByText("You have $").first()).toBeVisible();
       await picture(`open-${side.toLowerCase()}`);
       await page.getByRole("button", { name: "Slide to open" }).press("Enter");
-      await expect(page.getByRole("heading", { name: /going (up|down)$/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /goes (up|down)$/ })).toBeVisible();
       await picture(`opened-${side.toLowerCase()}`);
       await page.getByRole("link", { name: "Watch it" }).click();
       await expect(page.getByText("Started at, with the fee")).toBeVisible();
@@ -130,7 +130,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
       const slider = page.getByRole("slider", { name: `Practice price of ${name}` });
       await slider.fill(String(percent + 1));
       await slider.press("ArrowLeft");
-      await expect(page.getByText(`Moving ${name}`)).toBeHidden();
+      await expect(page.getByText(`Moving ${name} `)).toBeHidden();
     };
     await follow("Up", "60");
     await moveMarket("Gold", 112);

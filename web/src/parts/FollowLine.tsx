@@ -29,8 +29,8 @@ export function FollowedTrade({ trade }: { trade: OpenTrade }) {
   );
 }
 
-const DONE = { opened: "opened", closed: "closed", paid: "paid from" };
-export const followName = ({ what, market, isUp }: Follow) => `${sideOf(market, isUp)}, ${DONE[what]}`;
+const DONE = { opened: "Opened", closed: "Closed", paid: "Paid from it" };
+export const followName = ({ what, market, isUp }: Follow) => `${DONE[what]}: ${sideOf(market, isUp)}`;
 
 /** Something that happened to a trade, in a list of the past. */
 export function FollowLine({ follow }: { follow: Follow }) {
@@ -39,12 +39,12 @@ export function FollowLine({ follow }: { follow: Follow }) {
     <a href={format.transactionUrl(follow.hash)} target="_blank" rel="noreferrer">
       <Line
         icon={<MarketIcon symbol={follow.market} />}
-        title={followName(follow)}
-        detail={`${format.day(follow.time)}, ${format.time(follow.time)}`}
+        title={sideOf(follow.market, follow.isUp)}
+        detail={`${format.day(follow.time)}, ${format.time(follow.time)}, ${DONE[follow.what].toLowerCase()}`}
         end={
           <Amount
             value={format.dollars(BigInt(follow.brought ?? follow.dollars))}
-            detail={profit === null ? "Put in" : <Gain value={profit} />}
+            detail={profit === null ? "put in" : <Gain value={profit} />}
           />
         }
       />

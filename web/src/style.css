@@ -1279,6 +1279,9 @@ section > header svg {
   width: 58px;
   height: 24px;
 }
+.markets .panel {
+  margin-top: 10px;
+}
 .markets .amount {
   min-width: 84px;
 }

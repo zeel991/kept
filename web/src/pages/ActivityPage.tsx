@@ -3,7 +3,7 @@ import * as format from "../lib/format";
 import { EVENT_NAMES, useHistory } from "../lib/history";
 import { useTrades } from "../lib/trades";
 import { Avatar, Coin, Line, TopBar } from "../parts/bits";
-import { followName } from "../parts/FollowLine";
+import { sideOf } from "../parts/FollowLine";
 import { MarketIcon } from "../parts/MarketIcon";
 import { tradeName } from "../parts/TradeLine";
 
@@ -31,8 +31,8 @@ export function ActivityPage() {
     .map((follow) => ({
       ...follow,
       icon: <MarketIcon symbol={follow.market} />,
-      title: followName(follow),
-      detail: `${format.dollars(BigInt(follow.brought ?? follow.dollars))} ${follow.brought === null ? "put in" : "came back"}`,
+      title: { opened: "Opened a trade", closed: "Closed a trade", paid: "Paid from a trade" }[follow.what],
+      detail: `${sideOf(follow.market, follow.isUp)}, ${format.dollars(BigInt(follow.brought ?? follow.dollars))}`,
     }));
   const events = [...payments, ...trades, ...follows].sort((a, b) => b.time - a.time);
   return (

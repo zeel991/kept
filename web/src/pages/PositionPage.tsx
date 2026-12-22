@@ -42,7 +42,7 @@ export function PositionPage({ number }: { number: number }) {
       />
       <main className="page trade">
         {worth === null ? (
-          <p className="quiet">The price feed for {name} is quiet right now. You can close this trade once it is back.</p>
+          <p className="quiet">Its price feed is quiet right now. You can close this trade once it is back.</p>
         ) : (
           <>
             <header className="ticker">
