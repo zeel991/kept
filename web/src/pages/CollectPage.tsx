@@ -86,6 +86,13 @@ export function CollectPage({ id }: { id: string }) {
       await account.refresh();
     });
 
+  // An email that was sent before this page was closed may be here by now.
+  useEffect(() => {
+    if (view?.isWaiting && view.terms.recipient.tag === "Email") {
+      findClaim(id).then((raw) => raw && setIsWaitingForMail(true), console.error);
+    }
+  }, [id, view]);
+
   useEffect(() => {
     if (!isWaitingForMail || task.isBusy || task.problem || done) return;
     const timer = setInterval(async () => {
@@ -181,7 +188,7 @@ export function CollectPage({ id }: { id: string }) {
           {task.step
             ? `${task.step}…`
             : isWaitingForMail && !task.problem
-              ? "Waiting for your email. It usually takes under a minute…"
+              ? `Waiting for your email. It can take up to ten minutes${isForHandle ? ", so keep this page open" : ""}…`
               : ""}
         </p>
         <Problem text={task.problem} />

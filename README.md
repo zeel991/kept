@@ -35,7 +35,7 @@ sign up for, and no key or wallet to add. Then:
    **Account** on a phone, and moves XLM for your payments only. Just enough XLM is sold to pay off
    the loan, and the rest comes back.
 3. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
-   dollars arrive about a minute later.
+   dollars arrive once it reaches the test inbox, which takes from one to ten minutes.
 
 To run the tests, you also need Rust and the
 [Stellar CLI](https://developers.stellar.org/docs/tools/cli/install-cli) 30:
@@ -102,8 +102,8 @@ These are from a run of `test:network`:
 | $10 to a handle on X | [paid](https://stellar.expert/explorer/testnet/tx/62f9f4245c24d8e710e5f120a89fdd976360ce2f246874cace87f2334cc2d8e5) | [collected with two emails](https://stellar.expert/explorer/testnet/tx/853dabec34e89ce09d95d7b3708612e0634719c2ff02e240667d43df3bb2004a) |
 | $40 to an inbox that never answers | | [taken back](https://stellar.expert/explorer/testnet/tx/54048a37c28adb05226762ae5bb130b1ef494d70b27b9b5ae7660d3a9b25e3f3) |
 
-The emails in that run are signed with keys that the test makes itself. In the app, they are Gmail's,
-Outlook's or iCloud's, and X's.
+The emails in that run are signed with keys that the test makes itself. We also collected a payment
+with a real email from Gmail. It isn't linked here, because it shows its sender's address.
 
 ## What to know before trusting it
 
