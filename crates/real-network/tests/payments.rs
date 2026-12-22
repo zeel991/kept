@@ -9,7 +9,7 @@ use payment::{Error, PaymentClient};
 use pool_seller::PoolSellerClient;
 use shared::{Asset, Keep, Limits, PriceOf, Recipient, Setup, ONE};
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, BytesN as _, Ledger},
     token::{StellarAssetClient, TokenClient},
     Address, Bytes, BytesN, Env, Symbol,
 };
@@ -91,7 +91,7 @@ impl Scene<'_> {
             &(dollars * ONE),
             &Some(Keep { xlm: kept * ONE, limits }),
             &0,
-            &BytesN::from_array(&self.env, &[7; 32]),
+            &BytesN::random(&self.env),
         );
         self.cost("open");
         assert_eq!(self.dollars.balance(&shop), dollars * ONE);
@@ -204,4 +204,16 @@ fn sells_xlm_to_pay_a_shop() {
     assert_eq!(scene.xlm.balance(&person), 10_000 * ONE - quote);
     let fair = 40 * ONE * ONE / scene.price;
     assert!((quote - fair).abs() < fair / 50, "the exchange is {quote} and the feed {fair}");
+}
+
+/// Two payments that are open at once need two contracts, and storing those is most of the cost.
+#[test]
+#[ignore = "needs the internet"]
+fn shows_what_a_new_contract_costs() {
+    let scene = Scene::open(false);
+    for _ in 0..2 {
+        scene.pay(40);
+        println!("{:?}", scene.env.cost_estimate().fee());
+        println!("{:?}", scene.env.cost_estimate().resources());
+    }
 }
