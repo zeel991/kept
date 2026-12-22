@@ -4,6 +4,7 @@ on:
     inputs:
       step: { required: true }
       contracts: { default: '3' }
+      days: { default: '14' }
 permissions:
   contents: write
 jobs:
@@ -35,6 +36,21 @@ jobs:
       - run: npm run ready
         env:
           CONTRACTS: ${{ inputs.contracts }}
+  keepcode:
+    if: inputs.step == 'keepcode'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
+      - run: stellar contract build
+      - run: scripts/keep-code.sh ${{ inputs.days }}
   walk:
     if: inputs.step == 'walk'
     runs-on: ubuntu-latest
