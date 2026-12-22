@@ -1,7 +1,7 @@
 // What this browser knows about payments and the network doesn't: names, notes and past transactions.
 
-import { useSyncExternalStore } from "react";
 import type { PaymentView } from "./chain";
+import { stored } from "./stored";
 
 export type What = "paid" | "received" | "collected" | "cleared" | "sold" | "changed" | "returned";
 export interface Event {
@@ -23,35 +23,22 @@ export interface Entry {
   events: Event[];
 }
 
-const KEY = "pata.payments";
-const listeners = new Set<() => void>();
-let entries: Entry[] = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-
-function save(next: Entry[]) {
-  entries = next;
-  localStorage.setItem(KEY, JSON.stringify(entries));
-  listeners.forEach((listener) => listener());
-}
+const entries = stored<Entry[]>("pata.payments", []);
 
 const event = (what: What, hash: string): Event => ({ what, hash, time: Math.floor(Date.now() / 1000) });
 
 export const remember = (entry: Omit<Entry, "events">, hash: string) =>
-  save([{ ...entry, events: [event(entry.isReceived ? "received" : "paid", hash)] }, ...entries]);
+  entries.change((old) => [{ ...entry, events: [event(entry.isReceived ? "received" : "paid", hash)] }, ...old]);
 
 export const addEvent = (id: string, what: What, hash: string) =>
-  save(
-    entries.map((entry) =>
+  entries.change((old) =>
+    old.map((entry) =>
       entry.id === id && !entry.isReceived ? { ...entry, events: [...entry.events, event(what, hash)] } : entry,
     ),
   );
 
-export const useHistory = () =>
-  useSyncExternalStore(
-    (listener) => (listeners.add(listener), () => listeners.delete(listener)),
-    () => entries,
-  );
-
-export const readHistory = () => entries;
+export const useHistory = entries.use;
+export const readHistory = entries.read;
 
 /** Payments whose contract can still change: dollars wait there, or XLM is kept. */
 export const isOpen = (entry: Entry) =>

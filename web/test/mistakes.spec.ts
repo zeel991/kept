@@ -1,0 +1,97 @@
+// What people do that a walk through the app doesn't: two tabs, double taps, bad links, lost connections.
+
+import { expect, test, type Page } from "@playwright/test";
+
+test.use({ viewport: { width: 390, height: 844 } });
+const NETWORK = "https://soroban-testnet.stellar.org/**";
+
+test.beforeEach(({ page }) => {
+  page.on("pageerror", (error) => expect(error).toBeUndefined());
+  page.on("dialog", (dialog) => dialog.accept()); // The browser asks before a page that is busy closes.
+});
+
+const slide = (page: Page) => page.getByRole("button", { name: "Slide to pay" });
+const type = async (page: Page, keys: string) => {
+  for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
+};
+async function review(page: Page, to: string, keys: string) {
+  await page.goto(`/#/pay?to=${to}`);
+  await type(page, keys);
+  await page.getByRole("button", { name: "Review" }).click();
+  await expect(slide(page)).toBeEnabled();
+}
+const isPaid = (page: Page) => expect(page.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+const start = async (page: Page) => {
+  await page.goto("/");
+  await expect(page.getByText("You can pay up to")).toBeVisible();
+};
+
+test("two tabs keep one history, and two taps pay once", async ({ page, context }) => {
+  await start(page);
+  const other = await context.newPage();
+  await start(other);
+  await review(page, "ana@gmail.com", "3");
+  await slide(page).evaluate((button: HTMLElement) => (button.click(), button.click()));
+  await isPaid(page);
+  await review(other, "bo@gmail.com", "4");
+  await slide(other).press("Enter");
+  await isPaid(other);
+  for (const tab of [page, other]) {
+    await tab.goto("/#/history");
+    await expect(tab.getByText("Ana", { exact: true })).toHaveCount(1);
+    await expect(tab.getByText("Bo", { exact: true })).toHaveCount(1);
+  }
+});
+
+test("a payment isn't lost when the page is closed before it arrives", async ({ page }) => {
+  await start(page);
+  await review(page, "ana@gmail.com", "3");
+  await slide(page).press("Enter");
+  await page.waitForFunction(() => localStorage.getItem("pata.pending")?.includes("hash"));
+  await page.waitForTimeout(800);
+  await page.reload();
+  await page.goto("/#/history");
+  await expect(page.getByText("Ana", { exact: true })).toBeVisible();
+  await expect(page.getByText("$3.00").first()).toBeVisible();
+});
+
+test("without a connection it says so, and goes on afterwards", async ({ page }) => {
+  await start(page);
+  await page.goto("/#/trade/BTC/up");
+  await expect(page.getByText(/now$/)).toBeVisible();
+  await page.route(NETWORK, (route) => route.abort());
+  await page.getByRole("button", { name: /500 of test dollars/ }).click();
+  await expect(page.getByRole("alert")).toContainText("didn't answer");
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("didn't answer");
+  await page.unroute(NETWORK);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: /500 of test dollars/ }).dblclick();
+  await expect(page.getByText("$500.00", { exact: true })).toBeVisible();
+});
+
+test("wrong links and amounts lead nowhere, and say so", async ({ page }) => {
+  await start(page);
+  const says = async (hash: string, text: string | RegExp) => {
+    await page.goto(`/#/${hash}`);
+    await expect(page.locator(".screen").getByText(text).first()).toBeVisible();
+  };
+  await says("paid/xyz", "This payment isn't in this browser.");
+  await says("traded/xyz", "This trade isn't in this browser.");
+  await says("position/99", "You have no trade with this number.");
+  await says("trade/DOGE", "There is nothing at this address.");
+  await says("collect/abc", /nothing to collect here/);
+  await says("pay?to=garbage", /Type a whole email address/);
+  for (const [keys, shown, isRight] of [
+    ["0.00", "$0.00", false],
+    [".5", "$0.5", true],
+    ["1.239", "$1.23", true],
+    ["9999999", "$999999", false],
+  ] as const) {
+    await page.goto("/#/pay");
+    await page.goto("/#/pay?to=meera@gmail.com");
+    await type(page, keys);
+    expect((await page.getByLabel("Amount").innerText()).replace(/\s/g, "")).toBe(shown);
+    expect(await page.getByRole("button", { name: "Review" }).isEnabled()).toBe(isRight);
+  }
+});

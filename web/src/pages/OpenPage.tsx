@@ -20,7 +20,7 @@ export function OpenPage({ market, isUp }: { market: Market; isUp: boolean }) {
   const task = useTask("trading");
   const { symbol, name, most, fee } = market;
   const quote = board[symbol];
-  if (!quote) return <MissingPage />;
+  if (!quote) return <MissingPage text={`The price feed for ${name} is quiet right now. Try again in a few minutes.`} />;
 
   const amount = format.readDollars(text);
   const problem = !amount
@@ -84,7 +84,7 @@ export function OpenPage({ market, isUp }: { market: Market; isUp: boolean }) {
           <button className="source" disabled={task.isBusy} onClick={getDollars}>
             <Line
               icon={<Coin of="dollars" />}
-              title={`Get ${format.dollars(GIFT)} of test dollars`}
+              title={"Get $500 of test dollars"}
               detail="You have none yet. They are free here"
             />
           </button>

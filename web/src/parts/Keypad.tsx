@@ -41,6 +41,6 @@ export function Keypad({
 export const Sum = ({ text }: { text: string }) => (
   <output className={text ? "sum" : "sum empty"} aria-label="Amount">
     <sup>$</sup>
-    {text || "0"}
+    {text ? [...text].map((digit, index) => <b key={index}>{digit}</b>) : "0"}
   </output>
 );

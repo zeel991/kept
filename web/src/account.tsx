@@ -2,7 +2,7 @@
 // Its key has no value, so it is kept in plain storage.
 
 import { Keypair } from "@stellar/stellar-sdk";
-import { createContext, use, useCallback, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   addresses,
   ONE,
@@ -19,6 +19,7 @@ import {
 } from "./lib/chain";
 import { explain } from "./lib/explain";
 import { isOpen, readHistory, useHistory, type Entry } from "./lib/history";
+import { recoverPayments } from "./lib/pending";
 import { giveDollars, newAccount } from "./lib/practice";
 import { startBook, useTrades } from "./lib/trades";
 import { readTrading, type Board, type OpenTrade } from "./lib/trading";
@@ -39,6 +40,7 @@ interface AccountState {
   openTrades: OpenTrade[];
   /** The payments that can still change, by their id. */
   payments: Record<string, PaymentView>;
+  isBehind: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -55,8 +57,10 @@ async function openAccount(): Promise<Keypair> {
   return key;
 }
 
-async function readAll(): Promise<Omit<AccountState, "refresh">> {
+type Read = Omit<AccountState, "refresh" | "isBehind">;
+async function readAll(): Promise<Read> {
   const key = await (opening ??= openAccount());
+  await recoverPayments();
   const address = key.publicKey();
   const [balances, price, realPrice, lending, earning, trading, views] = await Promise.all([
     readBalances(address),
@@ -87,9 +91,26 @@ async function readAll(): Promise<Omit<AccountState, "refresh">> {
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<Omit<AccountState, "refresh"> | null>(null);
+  const [state, setState] = useState<Read | null>(null);
   const [problem, setProblem] = useState("");
-  const refresh = useCallback(async () => setState(await readAll()), []);
+  /** Whether the last tries to read the network failed, so that what is on the screen may be old. */
+  const [isBehind, setIsBehind] = useState(false);
+  const looks = useRef({ started: 0, shown: 0, failed: 0 });
+  const refresh = useCallback(async () => {
+    const count = looks.current;
+    const look = ++count.started;
+    try {
+      const next = await readAll();
+      count.failed = 0;
+      setIsBehind(false);
+      // A look that began earlier may end later. What it saw is old by then.
+      if (look > count.shown) setState(next);
+      count.shown = Math.max(look, count.shown);
+    } catch (error) {
+      setIsBehind(++count.failed > 1);
+      throw error;
+    }
+  }, []);
 
   useEffect(() => {
     openFeePayer().catch(() => {}); // Opens again when it is needed.
@@ -101,7 +122,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  if (state) return <Account value={{ ...state, refresh }}>{children}</Account>;
+  if (state) return <Account value={{ ...state, isBehind, refresh }}>{children}</Account>;
   return (
     <main className="opening">
       <Wordmark size={64} />

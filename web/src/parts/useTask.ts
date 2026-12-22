@@ -1,20 +1,41 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { explain, type Asked } from "../lib/explain";
 
-/** Runs one slow thing at a time, and keeps what to tell the person about it. */
+type Work = (say: (step: string) => void) => Promise<void>;
+
+let running = 0;
+/** Closing the page in the middle of something only keeps the app from telling how it ended. */
+globalThis.addEventListener?.("beforeunload", (event) => running > 0 && event.preventDefault());
+
+/** Runs something slow, and keeps what to tell the person about it. */
 export function useTask(asked: Asked = "payment") {
   const [step, setStep] = useState("");
   const [problem, setProblem] = useState("");
-  const run = async (first: string, work: (say: (step: string) => void) => Promise<void>) => {
+  const isRunning = useRef(false);
+  const latest = useRef(0);
+
+  /** Starts over if it is still busy. What the one before had to say no longer counts. */
+  const restart = async (first: string, work: Work) => {
+    const turn = ++latest.current;
+    const isLatest = () => turn === latest.current;
     setProblem("");
     setStep(first);
     try {
-      await work(setStep);
+      await work((next) => isLatest() && setStep(next));
     } catch (error) {
-      setProblem(explain(error, asked));
+      if (isLatest()) setProblem(explain(error, asked));
     } finally {
-      setStep("");
+      if (isLatest()) setStep("");
     }
   };
-  return { step, problem, isBusy: step !== "", run };
+  /** One at a time: a second tap can come before the button is off. */
+  const run = async (first: string, work: Work) => {
+    if (isRunning.current) return;
+    isRunning.current = true;
+    running++;
+    await restart(first, work);
+    isRunning.current = false;
+    running--;
+  };
+  return { step, problem, isBusy: step !== "", run, restart };
 }
