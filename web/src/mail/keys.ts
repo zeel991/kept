@@ -3,9 +3,12 @@
 import { fromBase64 } from "./message";
 import { sha256 } from "./sha256";
 
-/** The names under which well-known providers publish their keys. */
+/**
+ * The names under which well-known providers publish their keys. DNS can't list them, so a new one
+ * has to be added here: look for `s=` in the DKIM-Signature of an email from that provider.
+ */
 const SELECTORS: Record<string, string[]> = {
-  "gmail.com": ["20251104"],
+  "gmail.com": ["20260707", "20251104"],
   "x.com": ["dkim-202308"],
   "outlook.com": ["selector1", "selector2"],
   "hotmail.com": ["selector1", "selector2"],

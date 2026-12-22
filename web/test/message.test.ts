@@ -1,6 +1,9 @@
 import { createHash, createSign, createVerify, generateKeyPairSync } from "node:crypto";
 import { expect, test } from "vitest";
+import { checkKey } from "../src/lib/claim";
+import type { Recipient } from "../src/lib/chain";
 import { normalize, readHandle } from "../src/mail/address";
+import { keyId } from "../src/mail/keys";
 import { endingFrom, readMessage } from "../src/mail/message";
 import { sha256, stateAfter } from "../src/mail/sha256";
 
@@ -77,4 +80,17 @@ test("agrees with the contract on what one inbox is", () => {
     expect(normalize(bad)).toBeNull();
   expect(readHandle("@Ana_01")).toBe("ana_01");
   for (const bad of ["ana", "@", "@a.b", "@abcdefghijklmnop"]) expect(readHandle(bad)).toBeNull();
+});
+
+test("says so when a provider signs with a key that the payer didn't know of", async () => {
+  const message = readMessage(bytes("From: Ana <A.na@gmail.com>\r\n\r\n"));
+  const mail = { headers: bytes(""), signature: bytes(""), modulus: bytes("new") };
+  const inbox = async (owner: string, key: string): Promise<Recipient> => ({
+    tag: "Email",
+    values: [{ owner: await sha256(owner), keys: [await keyId("gmail.com", bytes(key))] }],
+  });
+  await expect(checkKey(message, mail, await inbox("ana@gmail.com", "old"))).rejects.toThrow(/key that gmail.com/);
+  await checkKey(message, mail, await inbox("ana@gmail.com", "new"));
+  // Someone else's email is the contract's to refuse.
+  await checkKey(message, mail, await inbox("bob@gmail.com", "old"));
 });
