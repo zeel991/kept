@@ -52,7 +52,13 @@ jobs:
           key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
       - run: stellar contract build
-      - run: scripts/keep-code.sh ${{ inputs.days }}
+      - run: |
+          [ -n "${{ inputs.only }}" ] || { scripts/keep-code.sh ${{ inputs.days }}; exit; }
+          export STELLAR_NETWORK=testnet
+          for hash in ${{ inputs.only }}; do for days in 14 21 28 35 42 49; do
+            stellar keys generate k --fund --overwrite
+            stellar contract extend --source k --wasm-hash $hash --ledgers-to-extend $((days * 24 * 3600 / 5)) --durability persistent || true
+          done; done
   live:
     if: inputs.step == 'live'
     runs-on: ubuntu-latest
