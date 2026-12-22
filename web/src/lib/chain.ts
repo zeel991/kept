@@ -86,6 +86,7 @@ interface Desk {
     expires: bigint;
     salt: Uint8Array;
   }): Call<readonly [string, number]>;
+  count_free(): Call<number>;
 }
 /** Finished contracts are used again, so every call names the payment that it means. */
 interface Payment {
@@ -105,6 +106,9 @@ interface Payment {
 interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
   lastprice(args: { asset: Enum<"Stellar", string> }): Call<{ price: bigint } | null>;
+}
+interface Bank {
+  give(args: { to: string; amount: bigint }): Call<void>;
 }
 interface Oracle {
   last_timestamp(): Call<bigint>;
@@ -257,6 +261,9 @@ export async function preparePayment(payer: Keypair, order: Order): Promise<Prep
   );
 }
 
+/** How many contracts of finished payments wait to be used again. */
+export const countFree = async () => read((await desk()).count_free());
+
 /** Dollars to an address need no payment contract. */
 export async function prepareTransfer(from: Keypair, to: string, amount: bigint): Promise<Prepared> {
   const client = await token(addresses.dollars, from);
@@ -366,6 +373,12 @@ function borrowRate({ config, data }: Reserve): number {
   const modifier = Number(data.ir_mod) / 1e7;
   return (base + one * share(0, target) + two * share(target, 0.95)) * modifier + three * share(0.95, 1);
 }
+
+/** Test dollars from the contract that gives them away. Anyone may ask for them. */
+export const takePracticeDollars = async (to: string, amount: bigint, signer: Keypair) => {
+  const client = await connect<Bank>(addresses.bank, signer);
+  return send(() => client.give({ to, amount }));
+};
 
 /** Sets aside XLM at Blend and sends the dollars that it lends to `to`. */
 export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrower: Keypair): Promise<Sent> {

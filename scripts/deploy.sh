@@ -16,11 +16,12 @@ deploy() { local name=$1; shift; stellar contract deploy --wasm "target/wasm32v1
 
 MAIL=$(deploy mail)
 FEED=$(deploy practice_price -- --feed "$REFLECTOR" --asset '{"Other":"XLM"}')
+BANK=$(deploy practice_dollars -- --dollars "$DOLLARS")
 PAYMENT_CODE=$(code payment)
 DESK=$(deploy desk -- --payment "$PAYMENT_CODE" --setup "{
   \"pool\": \"$POOL\", \"dollars\": \"$DOLLARS\", \"xlm\": \"$XLM\",
   \"feed\": \"$FEED\", \"price_of\": \"Payer\", \"mail\": \"$MAIL\" }")
 
-jq -n --arg desk "$DESK" --arg mail "$MAIL" --arg feed "$FEED" --arg paymentCode "$PAYMENT_CODE" \
+jq -n --arg desk "$DESK" --arg mail "$MAIL" --arg feed "$FEED" --arg bank "$BANK" --arg paymentCode "$PAYMENT_CODE" \
   --arg pool "$POOL" --arg dollars "$DOLLARS" --arg xlm "$XLM" --arg reflector "$REFLECTOR" \
-  '{$desk, $mail, $feed, $paymentCode, $pool, $dollars, $xlm, $reflector}'
+  '{$desk, $mail, $feed, $bank, $paymentCode, $pool, $dollars, $xlm, $reflector}'
