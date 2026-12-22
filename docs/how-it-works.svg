@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">How a payment moves through Pata</title>
+  <desc id="d">The payer signs a payment. The desk contract opens a contract for it, which sets XLM aside at Blend and borrows dollars. A shop gets them at once. For an inbox they wait in the contract, until the mail contract has checked the owner's signed email. At a price limit, just enough XLM is sold on Soroswap.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#0a4a37"/></marker>
+    <style>
+      .b{fill:#fff;stroke:#d5deda;stroke-width:1.5}
+      .c{fill:#0a4a37}
+      .m{fill:#fbf4e6;stroke:#c39a55;stroke-width:1.5}
+      .h{font-size:20px;font-weight:650;fill:#101815}
+      .p{font-size:15px;fill:#4b5852}
+      .w .h{fill:#fff}
+      .w .p{fill:#cfe0d9}
+      .t{font-size:14px;fill:#0a4a37;font-weight:600}
+      .k{font-size:15px;font-weight:650;fill:#63706a}
+      path.l{fill:none;stroke:#0a4a37;stroke-width:2;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="1200" height="700" rx="22" fill="#f4f6f5"/>
+
+  <text class="k" x="40" y="46">People sign</text>
+  <text class="k" x="440" y="46">Contracts check</text>
+  <text class="k" x="880" y="46">Money sits here</text>
+
+  <!-- people -->
+  <rect class="b" x="40" y="70" width="272" height="118" rx="16"/>
+  <text class="h" x="62" y="105">The payer</text>
+  <text class="p" x="62" y="132">Signs the payment: how much,</text>
+  <text class="p" x="62" y="153">to whom, how much XLM, and</text>
+  <text class="p" x="62" y="174">the two prices that sell it.</text>
+
+  <rect class="b" x="40" y="478" width="272" height="118" rx="16"/>
+  <text class="h" x="62" y="513">The owner of an inbox</text>
+  <text class="p" x="62" y="540">Sends one email. Gmail,</text>
+  <text class="p" x="62" y="561">Outlook, iCloud or X signs it,</text>
+  <text class="p" x="62" y="582">as they sign every email.</text>
+
+  <!-- contracts -->
+  <g class="w">
+    <rect class="c" x="440" y="70" width="270" height="118" rx="16"/>
+    <text class="h" x="462" y="105">desk</text>
+    <text class="p" x="462" y="132">Opens a contract for each</text>
+    <text class="p" x="462" y="153">payment. Keeps no money and</text>
+    <text class="p" x="462" y="174">has no owner.</text>
+
+    <rect class="c" x="440" y="262" width="270" height="140" rx="16"/>
+    <text class="h" x="462" y="297">payment</text>
+    <text class="p" x="462" y="324">Knows who may be paid, until</text>
+    <text class="p" x="462" y="345">when, and at which prices the</text>
+    <text class="p" x="462" y="366">XLM is sold. Nobody can</text>
+    <text class="p" x="462" y="387">change who gets the money.</text>
+
+    <rect class="c" x="440" y="478" width="270" height="118" rx="16"/>
+    <text class="h" x="462" y="513">mail</text>
+    <text class="p" x="462" y="540">Checks the signature of the</text>
+    <text class="p" x="462" y="561">email, and reads the sender</text>
+    <text class="p" x="462" y="582">and the subject.</text>
+  </g>
+
+  <!-- money -->
+  <rect class="m" x="880" y="70" width="280" height="118" rx="16"/>
+  <text class="h" x="902" y="105">Blend</text>
+  <text class="p" x="902" y="132">Holds the XLM and lends the</text>
+  <text class="p" x="902" y="153">dollars. The loan belongs to</text>
+  <text class="p" x="902" y="174">that one payment.</text>
+
+  <rect class="m" x="880" y="273" width="280" height="118" rx="16"/>
+  <text class="h" x="902" y="308">The person who is paid</text>
+  <text class="p" x="902" y="335">A shop has its dollars at once.</text>
+  <text class="p" x="902" y="356">For an inbox or a handle they</text>
+  <text class="p" x="902" y="377">wait in the payment contract.</text>
+
+  <rect class="b" x="880" y="478" width="280" height="118" rx="16"/>
+  <text class="h" x="902" y="513">Soroswap</text>
+  <text class="p" x="902" y="540">Buys just enough XLM once a</text>
+  <text class="p" x="902" y="561">price is reached. Reflector says</text>
+  <text class="p" x="902" y="582">what XLM is worth.</text>
+
+  <!-- arrows -->
+  <path class="l" d="M312 129H434"/>
+  <text class="t" x="374" y="118" text-anchor="middle">one payment</text>
+  <path class="l" d="M575 188V256"/>
+  <text class="t" x="588" y="228">opens</text>
+  <path class="l" d="M710 290C800 290 780 150 874 150"/>
+  <text class="t" x="806" y="236">XLM set aside</text>
+  <path class="l" d="M880 110C750 110 760 240 716 270" stroke-dasharray="6 5"/>
+  <text class="t" x="722" y="112">dollars lent</text>
+  <path class="l" d="M710 335H874"/>
+  <text class="t" x="792" y="324" text-anchor="middle">dollars</text>
+  <path class="l" d="M312 537H434"/>
+  <text class="t" x="374" y="526" text-anchor="middle">signed email</text>
+  <path class="l" d="M575 478V408"/>
+  <text class="t" x="588" y="436">who sent it, and</text>
+  <text class="t" x="588" y="455">where to pay</text>
+  <path class="l" d="M710 380C800 380 780 537 874 537"/>
+  <text class="t" x="806" y="446">sells XLM</text>
+
+  <text class="p" x="40" y="640">No server decides anything here. The app is a web page that prepares transactions for the payer to sign. Anyone may</text>
+  <text class="p" x="40" y="662">deliver an email, or bring about the sale at a price, because neither can change who is paid.</text>
+</svg>
