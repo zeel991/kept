@@ -49,7 +49,7 @@ npm --prefix web run test:app           # the app itself, in Chrome
 ## How it works
 
 ```
-            pay                        new contract for this payment
+            pay                        a contract for this payment
   payer ───────────▶ desk ───────────▶ payment ──── XLM set aside ────▶ Blend pool
                                           │  ◀───── dollars lent ────────┘
                                           │
@@ -59,10 +59,11 @@ npm --prefix web run test:app           # the app itself, in Chrome
 
 | Contract | What it does |
 | --- | --- |
-| [`desk`](contracts/desk) | Opens payments. Holds nothing, has no owner, can't be changed. |
-| [`payment`](contracts/payment) | One per payment. Holds the loan, the two prices and any dollars that wait. |
+| [`desk`](contracts/desk) | Opens payments, and gives finished contracts to new ones. Holds no money, has no owner, can't be changed. |
+| [`payment`](contracts/payment) | One for each open payment. Holds the loan, the two prices and any dollars that wait. |
 | [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
 | [`practice-price`](contracts/practice-price) | Only for trying the app: Reflector's XLM price, times a percentage you set for yourself. |
+| [`practice-dollars`](contracts/practice-dollars) | Only for trying the app: gives away test dollars. |
 
 **The recipient never depends on the price of XLM.** Dollars are borrowed when the payment opens. If
 XLM crashes before the owner of an inbox collects, the loan is paid off from the XLM and the dollars
@@ -71,6 +72,12 @@ stay where they are.
 **Anyone can do the work, nobody can redirect it.** Once a price is reached, anyone may bring the
 dollars that are owed. They get XLM worth 0.5% more, and the payer gets the rest. Anyone may deliver
 an email too, because it can only do what its subject says: `Claim <payment> to <address>`.
+
+**Finished contracts are used again.** Blend keeps one loan per address, so payments can't share a
+contract while they are open. But storing a new borrower at Blend is most of what a payment costs. So
+a contract whose payment is over goes back to the desk, and the next payer gets it. Payments are
+numbered, and every call and every claim email names the number, so nothing that was signed for one
+payment works for the next.
 
 **If nobody collects in time**, the waiting dollars pay off the loan they came from, and the payer gets
 the XLM back less the interest.

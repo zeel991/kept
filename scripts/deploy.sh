@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploys the contracts to Stellar's test network with a new throwaway key, and prints their
-# addresses as JSON. No contract has an owner, so nothing needs the key afterwards.
+# Deploys the contracts to Stellar's test network with new throwaway keys, and prints their
+# addresses as JSON. No contract has an owner, so nothing needs the keys afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -9,10 +9,15 @@ DOLLARS=CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU   # Blend's tes
 XLM=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC
 REFLECTOR=CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63 # prices from exchanges
 
-export STELLAR_NETWORK=testnet STELLAR_ACCOUNT=kept-deployer
-stellar keys generate "$STELLAR_ACCOUNT" --fund --overwrite >&2
-code() { stellar contract upload --wasm "target/wasm32v1-none/release/$1.wasm"; }
-deploy() { local name=$1; shift; stellar contract deploy --wasm "target/wasm32v1-none/release/$name.wasm" "$@"; }
+export STELLAR_NETWORK=testnet
+# Storing code can take most of the 10,000 XLM that a new account gets, so each one pays for one.
+new_account() { stellar keys generate "$1" --fund --overwrite >&2; }
+code() { new_account "$1"; stellar contract upload --source "$1" --wasm "target/wasm32v1-none/release/$1.wasm"; }
+deploy() {
+  local name=$1; shift
+  new_account "$name"
+  stellar contract deploy --source "$name" --wasm "target/wasm32v1-none/release/$name.wasm" "$@"
+}
 
 MAIL=$(deploy mail)
 FEED=$(deploy practice_price -- --feed "$REFLECTOR" --asset '{"Other":"XLM"}')
