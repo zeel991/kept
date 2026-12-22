@@ -1,44 +1,35 @@
-import { contract, Horizon, Asset } from "@stellar/stellar-sdk";
+import { contract } from "@stellar/stellar-sdk";
 import { test } from "vitest";
 import * as chain from "../src/lib/chain";
 const { server } = chain;
 const big = (_: string, v: unknown) => (typeof v === "bigint" ? String(v) : v);
-const log = (...all: unknown[]) => console.log("V", ...all.map((one) => (typeof one === "string" ? one : JSON.stringify(one, big)?.slice(0, 900))));
-const un = (r: any) => (r?.unwrap ? r.unwrap() : r);
+const log = (...all: unknown[]) => console.log("V", ...all.map((one) => (typeof one === "string" ? one : JSON.stringify(one, big)?.slice(0, 1200))));
 const safe = async (name: string, run: () => Promise<unknown>) => {
   try { log(name, await run()); } catch (e) { log(name, "FAILED", String((e as Error)?.message ?? e).slice(0, 300)); }
 };
-test("coins", { timeout: 280_000 }, async () => {
+test("feeds", { timeout: 290_000 }, async () => {
   const at = async (contractId: string): Promise<any> =>
     contract.Client.from({ contractId, rpcUrl: chain.RPC_URL, networkPassphrase: chain.NETWORK, server } as never);
-  const pool = await at(chain.addresses.pool);
-  const config = (await pool.get_config()).result;
-  log("config", config);
-  const oracle = await at(config.oracle);
-  const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
-  const router = await at(chain.addresses.soroswap);
-  const factory = await at(un((await router.get_factory()).result));
-  const reserves = (await pool.get_reserve_list()).result;
-  for (const asset of reserves) {
-    const token = await at(asset);
-    const name = (await token.name()).result;
-    log("COIN", asset, name, (await token.symbol()).result, "decimals", (await token.decimals()).result);
-    await safe(" reserve", async () => {
-      const r = (await pool.get_reserve({ asset })).result;
-      return { c_factor: r.config.c_factor, l_factor: r.config.l_factor, max_util: r.config.max_util, enabled: r.config.enabled, cap: r.config.supply_cap,
-        supplied: Number(r.data.b_supply * r.data.b_rate) / 1e12 / 10 ** r.config.decimals, borrowed: Number(r.data.d_supply * r.data.d_rate) / 1e12 / 10 ** r.config.decimals };
+  const now = Math.floor(Date.now() / 1000);
+  for (const [name, id] of [["CEX", "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63"], ["FIAT", "CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W"]]) {
+    const feed = await at(id);
+    log(name, "base", (await feed.base()).result, "decimals", (await feed.decimals()).result, "resolution", (await feed.resolution()).result, "last", now - Number((await feed.last_timestamp()).result), "s ago");
+    await safe("retention", async () => (await feed.history_retention_period()).result);
+    await safe("cache", async () => (await feed.cache_size()).result);
+    const assets = (await feed.assets()).result;
+    for (const asset of assets) await safe(`${name} ${asset.values[0]}`, async () => {
+      const p = (await feed.lastprice({ asset })).result;
+      if (!p) return "none";
+      let old: any = null;
+      for (const n of [255, 100, 24, 12]) try { const h = (await feed.prices({ asset, records: n })).result; old = h && [n, h.length, Number(h.at(-1).price) / 1e14]; break; } catch {}
+      return [Number(p.price) / 1e14, now - Number(p.timestamp), old];
     });
-    await safe(" oracle", async () => [(await oracle.lastprice({ asset: { tag: "Stellar", values: [asset] } })).result, (await oracle.decimals()).result]);
-    await safe(" admin", async () => (await token.admin()).result);
-    for (const [k, other] of [["dollars", chain.addresses.dollars], ["xlm", chain.addresses.xlm]])
-      if (asset !== other) await safe(` pair ${k}`, async () => {
-        const id = un((await factory.get_pair({ token_a: asset, token_b: other })).result);
-        const p = await at(id);
-        return [id, (await p.token_0()).result.slice(0, 5), (await p.get_reserves()).result];
-      });
-    const [code, issuer] = name.split(":");
-    if (issuer) await safe(" issuer", async () => { const a: any = await horizon.loadAccount(issuer); return [a.flags, (await horizon.orderbook(new Asset(code, issuer), Asset.native()).limit(3).call()).asks.slice(0, 2)]; });
   }
-  log("now", Math.floor(Date.now() / 1000));
-  await safe("reflector", async () => (await (await at(chain.addresses.reflector)).assets()).result);
+  const band = await at("CBRV5ZEQSSCQ4FFO64OF46I3UASBVEJNE5C2MCFWVIXL4Z7DMD7PJJMF");
+  log("band", Object.keys(band).filter((k) => typeof band[k] === "function").join(" "));
+  for (const s of ["BTC", "ETH", "SOL", "XAU", "XAG", "EUR", "INR", "AAPL", "XLM", "DOGE"]) await safe(`band ${s}`, async () => (await band.get_reference_data({ symbol_pairs: [[s, "USD"]] })).result);
+  const link = await at("CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4");
+  log("link", Object.keys(link).filter((k) => typeof link[k] === "function").join(" "));
+  const red = await at("CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3");
+  log("red", Object.keys(red).filter((k) => typeof red[k] === "function").join(" "));
 });
