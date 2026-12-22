@@ -126,6 +126,32 @@ jobs:
           git init -q -b shots && git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Film of the app"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots
+  trading:
+    if: inputs.step == 'trading'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { STELLAR_NETWORK: testnet }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
+      - run: stellar contract build && ls -l target/wasm32v1-none/release/*.wasm
+      - run: scripts/deploy-trading.sh | tee new.json
+      - run: |
+          for days in 14 21 28 35 42 49; do
+            L=$((days * 24 * 3600 / 5))
+            for name in practice_moves trading; do
+              stellar keys generate $name --fund --overwrite
+              stellar contract extend --source $name --wasm target/wasm32v1-none/release/$name.wasm --ledgers-to-extend $L --durability persistent
+            done
+            stellar contract extend --source practice_moves --id "$(jq -r .moves new.json)" --ledgers-to-extend $L --durability persistent
+            stellar contract extend --source practice_moves --id "$(jq -r .trading new.json)" --ledgers-to-extend $L --durability persistent
+          done
   market:
     if: inputs.step == 'market'
     runs-on: ubuntu-latest
