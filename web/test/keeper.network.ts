@@ -6,13 +6,40 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { ONE, preparePayment, readBalances, readLendingTerms, readPayment, readPrice } from "../src/lib/chain";
-import { newAccount } from "../src/lib/practice";
+import {
+  connect,
+  ONE,
+  swapOnExchange,
+  type Call,
+  preparePayment,
+  readBalances,
+  readLendingTerms,
+  readPayment,
+  readPrice,
+} from "../src/lib/chain";
+import { addresses, aquarius } from "../src/lib/network";
+import { giveDollars, newAccount } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
+
+/** Aquarius's pool on the test network is so small that tests move its price, and nobody moves it back. */
+async function setPoolPrice(price: bigint) {
+  const pool = await connect<{ get_tokens(): Call<string[]>; get_reserves(): Call<bigint[]> }>(aquarius);
+  const [tokens, reserves] = [(await pool.get_tokens()).result, (await pool.get_reserves()).result];
+  const [xlm, dollars] = [addresses.xlm, addresses.dollars].map((token) => Number(reserves[tokens.indexOf(token)]));
+  const target = Math.sqrt((xlm * dollars * Number(price)) / Number(ONE)); // The dollars that belong in it at that price.
+  const trader = await newAccount();
+  const isBuy = target > dollars;
+  const given = BigInt(Math.round(isBuy ? target - dollars : (xlm * dollars) / target - xlm));
+  console.log(`the pool was at $${dollars / xlm}`);
+  if (given < ONE) return;
+  if (isBuy) await giveDollars(trader.publicKey(), given);
+  await swapOnExchange(trader, isBuy, given, 0n);
+}
 
 test("the keeper sells at a limit, and the rest comes back", async () => {
   const [payer, shop] = await Promise.all([newAccount(), newAccount()]);
   const [price, { lends }] = await Promise.all([readPrice(""), readLendingTerms()]);
+  await setPoolPrice(price);
   const amount = 20n * ONE;
   const limits = { low: price - price / 5_000n, high: price + price / 5_000n };
   const xlm = xlmToKeep(amount, limits.low, lends);
