@@ -11,6 +11,7 @@ use soroban_sdk::{
     vec, Address, Env, IntoVal, Symbol,
 };
 
+#[allow(clippy::too_many_arguments)]
 pub mod blend {
     soroban_sdk::contractimport!(file = "../../vendor/blend/pool.wasm");
 }

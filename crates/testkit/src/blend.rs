@@ -2,6 +2,9 @@
 //!
 //! The setup follows `BlendFixture` in blend-contract-sdk (MIT, see `vendor/blend`).
 
+// Blend's own functions take that many.
+#![allow(clippy::too_many_arguments)]
+
 use shared::{Asset, PriceData, ONE};
 use soroban_sdk::{
     contract, contractimpl,

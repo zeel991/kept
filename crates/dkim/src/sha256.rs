@@ -31,7 +31,7 @@ pub struct Sha256Tail {
 impl Sha256Tail {
     /// The hash of everything so far followed by `tail`, or `None` if `hashed` isn't whole blocks.
     pub fn finish(&self, tail: &[u8]) -> Option<[u8; 32]> {
-        if self.hashed as usize % BLOCK != 0 {
+        if !(self.hashed as usize).is_multiple_of(BLOCK) {
             return None;
         }
         let mut state = [0u32; 8];
