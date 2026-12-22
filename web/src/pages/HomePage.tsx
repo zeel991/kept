@@ -7,7 +7,7 @@ import { Amount, Avatar, Coin, Line } from "../parts/bits";
 import { EntryLine } from "../parts/EntryLine";
 import { Lines, Wordmark } from "../parts/Mark";
 import { PriceRange } from "../parts/PriceRange";
-import { STANDARD } from "./PayPage";
+import { PracticeShop, STANDARD } from "./PayPage";
 
 /** The people paid most recently, each once. */
 export function recentPeople(): format.Person[] {
@@ -79,7 +79,10 @@ export function HomePage() {
               ))}
             </div>
           ) : (
-            <p className="quiet">Pay an email, an @handle on X or a Stellar address. The people you pay show here.</p>
+            <>
+              <p className="quiet">Pay an email, an @handle on X or a Stellar address. The people you pay show here.</p>
+              <PracticeShop />
+            </>
           )}
         </section>
         {first && (

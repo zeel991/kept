@@ -26,16 +26,9 @@ export function PayPage({ query }: { query: URLSearchParams }) {
 }
 
 function PersonStep({ start }: { start: string }) {
-  const task = useTask();
   const [text, setText] = useState(start);
   const person = format.readPerson(text);
   const people = recentPeople().filter(({ name, value }) => `${name} ${value}`.toLowerCase().includes(text.trim().toLowerCase()));
-  const usePracticeShop = () =>
-    task.run("Opening a practice shop", async () => {
-      const address = (await newAccount()).publicKey();
-      format.addPracticeShop(address);
-      location.hash = `#/pay?to=${address}`;
-    });
   return (
     <>
       <TopBar title="Pay">
@@ -74,20 +67,38 @@ function PersonStep({ start }: { start: string }) {
                 <Line icon={<Avatar person={one} />} title={one.name} detail={one.detail} />
               </a>
             ))}
-            {!text && (
-              <button disabled={task.isBusy} onClick={usePracticeShop}>
-                <Line
-                  icon={<span className="avatar plain"><Storefront /></span>}
-                  title="A practice shop"
-                  detail={task.step ? `${task.step}…` : "Nobody to pay? Try it with a shop on the test network"}
-                />
-              </button>
-            )}
+            {!text && <PracticeShop />}
             {text && !people.length && <p className="quiet">Type a whole email address, an X handle with its @, or a Stellar address.</p>}
           </>
         )}
-        <Problem text={task.problem} />
       </main>
+    </>
+  );
+}
+
+/** Someone to pay for whoever only wants to try the app. */
+export function PracticeShop() {
+  const task = useTask();
+  const open = () =>
+    task.run("Opening a shop on the test network", async () => {
+      const address = (await newAccount()).publicKey();
+      format.addPracticeShop(address);
+      location.hash = `#/pay?to=${address}`;
+    });
+  return (
+    <>
+      <button className="wide" disabled={task.isBusy} onClick={open}>
+        <Line
+          icon={
+            <span className="avatar plain">
+              <Storefront />
+            </span>
+          }
+          title="A practice shop"
+          detail={task.step ? `${task.step}…` : "Nobody to pay? Try it with this one"}
+        />
+      </button>
+      <Problem text={task.problem} />
     </>
   );
 }

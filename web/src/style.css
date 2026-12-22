@@ -1123,7 +1123,7 @@ section > header svg {
 .page > button + a {
   margin-top: -16px;
 }
-.page > button:not(.panel, .button) {
+.wide {
   width: 100%;
 }
 .lead {

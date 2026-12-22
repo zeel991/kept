@@ -39,7 +39,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.getByRole("link", { name: "Pay", exact: true }).click();
     await picture("who");
     await page.getByRole("button", { name: /A practice shop/ }).click();
-    await expect(page.getByText("Practice shop")).toBeVisible();
+    await expect(page.getByText("Practice shop", { exact: true })).toBeVisible();
     await pay("40");
     await page.getByRole("link", { name: /kept/ }).click();
     await expect(page.getByText("since yesterday")).toBeVisible();
@@ -72,10 +72,10 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.goto("/#/kept");
     await picture("kept");
     await page.goto("/#/history");
-    await expect(page.getByText("Meera Nair")).toBeVisible();
+    await expect(page.getByText("Meera Nair", { exact: true })).toBeVisible();
     await picture("history");
     await page.getByRole("button", { name: "Waiting", exact: true }).click();
-    await expect(page.getByText("Practice shop")).toBeHidden();
+    await expect(page.getByText("Practice shop", { exact: true })).toBeHidden();
     await page.goto("/#/activity");
     await picture("activity");
     await page.goto("/#/receive");
