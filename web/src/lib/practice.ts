@@ -1,37 +1,20 @@
 // Accounts and dollars for trying the app on the test network. Nothing here has any value.
 
-import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { addresses, borrowFor, giveXlm, NETWORK, ONE, server, takePracticeDollars } from "./chain";
+import { Keypair } from "@stellar/stellar-sdk";
+import { acceptDollars, borrowFor, giveXlm, ONE, server, takePracticeDollars } from "./chain";
 import { isPoolFull, isRunOut } from "./explain";
-
-/** The issuer of the test dollars that Blend lends on the test network. */
-const DOLLARS = new Asset("USDC", "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56");
+import { practice } from "./network";
 
 /** A new account with 10,000 test XLM, ready to receive dollars. */
 export async function newAccount(): Promise<Keypair> {
-  const account = Keypair.random();
-  await server.fundAddress(account.publicKey());
+  const account = await newCaller();
   await acceptDollars(account);
   return account;
 }
 
-/** On Stellar, an account has to accept a token before anyone can send it. */
-async function acceptDollars(account: Keypair) {
-  const source = await server.getAccount(account.publicKey());
-  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK })
-    .addOperation(Operation.changeTrust({ asset: DOLLARS }))
-    .setTimeout(60)
-    .build();
-  transaction.sign(account);
-  const { hash } = await server.sendTransaction(transaction);
-  const done = await server.pollTransaction(hash);
-  if (done.status !== "SUCCESS") throw new Error("The test network didn't accept the new account.");
-}
-
 /** Gives `to` test dollars. If the practice contract has run out, a throwaway account borrows them. */
 export async function giveDollars(to: string, amount: bigint) {
-  const giver = Keypair.random();
-  await server.fundAddress(giver.publicKey());
+  const giver = await newCaller();
   try {
     await takePracticeDollars(to, amount, giver);
   } catch {
@@ -45,10 +28,9 @@ export async function withFullMarket<T>(swap: () => Promise<T>): Promise<T> {
     return await swap();
   } catch (error) {
     if (!isRunOut(error)) throw error;
-    const [borrower, giver] = [Keypair.random(), Keypair.random()];
-    await Promise.all([borrower, giver].map((account) => server.fundAddress(account.publicKey())));
-    await borrowFor(addresses.market, 600n * ONE, 9_000n * ONE, borrower);
-    await giveXlm(addresses.market, 9_000n * ONE, giver);
+    const [borrower, giver] = await Promise.all([newCaller(), newCaller()]);
+    await borrowFor(practice.market, 600n * ONE, 9_000n * ONE, borrower);
+    await giveXlm(practice.market, 9_000n * ONE, giver);
     return swap();
   }
 }
@@ -59,11 +41,17 @@ export async function withFullPool<T>(open: () => Promise<T>): Promise<T> {
     return await open();
   } catch (error) {
     if (!isPoolFull(error)) throw error;
-    const borrower = Keypair.random();
-    await server.fundAddress(borrower.publicKey());
-    await borrowFor(addresses.trading, 600n * ONE, 9_000n * ONE, borrower);
+    const borrower = await newCaller();
+    await borrowFor(practice.trading, 600n * ONE, 9_000n * ONE, borrower);
     return open();
   }
+}
+
+/** Someone who only sends a transaction, so that nobody's wallet has to ask. */
+export async function newCaller(): Promise<Keypair> {
+  const caller = Keypair.random();
+  await server.fundAddress(caller.publicKey());
+  return caller;
 }
 
 /** Someone with dollars, who can settle a loan or take back a payment. */

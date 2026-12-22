@@ -11,6 +11,8 @@ import { useAccount, usePosition } from "../account";
 import * as format from "../lib/format";
 import { readHistory, useHistory } from "../lib/history";
 import { ONE } from "../lib/chain";
+import { hasInbox } from "../lib/inbox";
+import { isPractice, network, NOTICE } from "../lib/network";
 import { mostDollars } from "../lib/terms";
 import { profitOn, useTrades } from "../lib/trades";
 import { MARKETS } from "../lib/trading";
@@ -82,7 +84,7 @@ export function HomePage() {
         </nav>
       </div>
       <main className="home">
-        <p className="small narrow-only">Practice money on Stellar's test network. Nothing here has any value.</p>
+        <p className="small narrow-only">{NOTICE}</p>
         <section>
           <header>
             <h2>People</h2>
@@ -101,8 +103,11 @@ export function HomePage() {
             </div>
           ) : (
             <>
-              <p className="quiet">Pay an email, an @handle on X or a Stellar address. The people you pay show here.</p>
-              <PracticeShop />
+              <p className="quiet">
+                Pay {hasInbox ? "an email, an @handle on X or a Stellar address" : "a Stellar address"}. The people you pay
+                show here.
+              </p>
+              {isPractice && <PracticeShop />}
             </>
           )}
         </section>
@@ -140,8 +145,8 @@ export function HomePage() {
                     <ChartLineUp />
                   </span>
                 }
-                title={`Trade ${MARKETS.length + 1} markets`}
-                detail="Coins, currencies and gold"
+                title={MARKETS.length ? `Trade ${MARKETS.length + 1} markets` : "Trade XLM"}
+                detail={MARKETS.length ? "Coins, currencies and gold" : `Buy or sell it on ${network.exchange}`}
                 end={<CaretRight />}
               />
             </a>

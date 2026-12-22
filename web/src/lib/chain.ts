@@ -4,7 +4,7 @@ import {
   BASE_FEE,
   contract,
   Keypair,
-  Networks,
+  Operation,
   rpc,
   scValToNative,
   SorobanDataBuilder,
@@ -12,11 +12,12 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
-import addresses from "../../../deployments/testnet.json";
+import { addresses, aquarius, isPractice, NETWORK, practice, RPC_URL, USDC } from "./network";
+import type { Wallet } from "./wallet";
 
-export { addresses };
-export const RPC_URL = "https://soroban-testnet.stellar.org";
-export const NETWORK = Networks.TESTNET;
+/** Who signs: a key that this app made for practice, or the person's own wallet. */
+export type Signer = Keypair | Wallet;
+
 /** What a trial run found that storing would cost. */
 const storageFees = new WeakMap<object, bigint>();
 
@@ -150,9 +151,9 @@ interface Payment {
 }
 interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
-  lastprice(args: { asset: Enum<"Stellar", string> }): Call<{ price: bigint } | null>;
+  lastprice(args: { asset: Enum<"Stellar", string> | Enum<"Other", string> }): Call<{ price: bigint } | null>;
 }
-/** Both our seller for Soroswap and the practice market can do this. */
+/** Our sellers and the practice market can do this. */
 interface Seller {
   sell_and_pay(args: { person: string; to: string; dollars: bigint; most: bigint }): Call<bigint>;
 }
@@ -173,6 +174,13 @@ interface Router {
     deadline: bigint;
   }): Call<contract.Result<bigint[]>>;
 }
+/** One of Aquarius's pools. A token is known by its place in `get_tokens`. */
+interface TradingPool {
+  get_tokens(): Call<string[]>;
+  estimate_swap(args: { in_idx: number; out_idx: number; in_amount: bigint }): Call<bigint>;
+  estimate_swap_strict_receive(args: { in_idx: number; out_idx: number; out_amount: bigint }): Call<bigint>;
+  swap(args: { user: string; in_idx: number; out_idx: number; in_amount: bigint; out_min: bigint }): Call<bigint>;
+}
 interface Token {
   balance(args: { id: string }): Call<bigint>;
   transfer(args: { from: string; to: string; amount: bigint }): Call<void>;
@@ -192,7 +200,7 @@ interface Pool {
 /** The function descriptions of each contract, which come from the network once. */
 const specs = new Map<string, Promise<contract.Spec>>();
 
-export async function connect<T>(contractId: string, signer?: Keypair, code = contractId): Promise<T> {
+export async function connect<T>(contractId: string, signer?: Signer, code = contractId): Promise<T> {
   const options = { contractId, rpcUrl: RPC_URL, networkPassphrase: NETWORK, server };
   const load = async () => {
     const isHash = code !== contractId;
@@ -203,18 +211,19 @@ export async function connect<T>(contractId: string, signer?: Keypair, code = co
     specs.delete(code);
     throw error;
   });
-  const signing = signer && { publicKey: signer.publicKey(), signTransaction: signer };
+  const signing = signer && { publicKey: signer.publicKey(), signTransaction: asOption(signer) };
   return new contract.Client(spec, { ...options, ...signing }) as T;
 }
 
-const desk = (signer?: Keypair) => connect<Desk>(addresses.desk, signer);
-const feed = (signer?: Keypair) => connect<Feed>(addresses.feed, signer);
-const pool = (signer?: Keypair) => connect<Pool>(addresses.pool, signer);
-const market = (signer?: Keypair) => connect<Market>(addresses.market, signer);
-const router = (signer?: Keypair) => connect<Router>(addresses.soroswap, signer);
-const token = (id: string, signer?: Keypair) => connect<Token>(id, signer);
+const desk = (signer?: Signer) => connect<Desk>(addresses.desk, signer);
+const feed = (signer?: Signer) => connect<Feed>(isPractice ? practice.feed : addresses.reflector, signer);
+const pool = (signer?: Signer) => connect<Pool>(addresses.pool, signer);
+const market = (signer?: Signer) => connect<Market>(practice.market, signer);
+const router = (signer?: Signer) => connect<Router>(practice.soroswap, signer);
+const tradingPool = (signer?: Signer) => connect<TradingPool>(aquarius, signer);
+const token = (id: string, signer?: Signer) => connect<Token>(id, signer);
 /** A payment's id is its contract and its number there, as in `C…-3`. */
-async function payment(id: string, signer?: Keypair) {
+async function payment(id: string, signer?: Signer) {
   const [address, number] = id.split("-");
   return { client: await connect<Payment>(address, signer, addresses.paymentCode), number: Number(number) };
 }
@@ -234,7 +243,8 @@ function withResources(data: xdr.SorobanTransactionData, fee: bigint): xdr.Sorob
 }
 
 // Storing anything on the test network has become so dear that one payment can cost hundreds of its
-// XLM. So a throwaway account of this page pays all fees, and nobody's XLM shrinks because of them.
+// XLM. So in practice a throwaway account of this page pays all fees, and nobody's XLM shrinks because
+// of them. Everywhere else, people pay their own.
 
 let feePayer: Promise<{ key: Keypair; left: bigint }> | undefined;
 
@@ -266,6 +276,27 @@ const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(1
 /** The network took the transaction and undid all of it, except for the fee. */
 class FailedOnNetwork extends Error {}
 
+/** The most that a transaction offers to be taken before others when the network is busy: a thousandth of an XLM. */
+const TO_GET_IN = 10_000n;
+
+/** What the network can take for a transaction that has passed its trial run. */
+const feeOf = (ready: contract.AssembledTransaction<unknown>) => (storageFees.get(ready.simulation!)! * 6n) / 5n;
+
+/** How the SDK wants whoever signs. */
+const asOption = (signer: Signer) =>
+  signer instanceof Keypair ? signer : async (xdr: string) => ({ signedTxXdr: await signer.sign(xdr) });
+
+async function signWith(signer: unknown, transaction: Transaction): Promise<Transaction> {
+  if (signer instanceof Keypair) {
+    transaction.sign(signer);
+    return transaction;
+  }
+  const { signedTxXdr } = await (signer as (xdr: string) => Promise<{ signedTxXdr: string }>)(transaction.toXDR());
+  const signed = new Transaction(signedTxXdr, NETWORK);
+  if (toHex(signed.hash()) !== toHex(transaction.hash())) throw new Error("The wallet signed something else.");
+  return signed;
+}
+
 /** `onSend` gets the hash just before the transaction leaves. */
 async function finish<T>(
   ready: contract.AssembledTransaction<T>,
@@ -273,26 +304,63 @@ async function finish<T>(
 ): Promise<Sent & { result: T }> {
   sentCount++;
   const { transactionData } = ready.simulationData; // Throws if the trial run failed.
-  const fee = (storageFees.get(ready.simulation!)! * 6n) / 5n;
+  const fee = feeOf(ready);
   const envelope = ready.built!.toEnvelope();
   if (envelope.type !== "envelopeTypeTx") throw new Error("Unknown kind of transaction");
   const ext = xdr.TransactionExt.sorobanData(withResources(transactionData, fee));
-  Object.assign(envelope.value.tx, { ext });
-  const inner = new Transaction(envelope, NETWORK);
-  inner.sign(ready.options.signTransaction as Keypair);
-  const payer = await payerOf(fee);
-  const outer = TransactionBuilder.buildFeeBumpTransaction(payer, `${10 * Number(BASE_FEE)}`, inner, NETWORK);
-  outer.sign(payer);
-  onSend?.(toHex(outer.hash()));
+  Object.assign(envelope.value.tx, { ext, ...(!isPractice && { fee: Number(fee + TO_GET_IN) }) });
+  const signed = await signWith(ready.options.signTransaction, new Transaction(envelope, NETWORK));
+  const done = await deliver(isPractice ? await payFeeFor(signed, fee) : signed, onSend);
+  return { hash: done.hash, result: ready.options.parseResultXdr(done.returnValue!) };
+}
 
-  const { hash, status, errorResult } = await server.sendTransaction(outer);
+async function payFeeFor(transaction: Transaction, fee: bigint) {
+  const payer = await payerOf(fee);
+  const outer = TransactionBuilder.buildFeeBumpTransaction(payer, `${10 * Number(BASE_FEE)}`, transaction, NETWORK);
+  outer.sign(payer);
+  return outer;
+}
+
+/** Sends a signed transaction and waits until it is on the network. */
+async function deliver(transaction: Parameters<rpc.Server["sendTransaction"]>[0], onSend?: (hash: string) => void) {
+  onSend?.(toHex(transaction.hash()));
+  const { hash, status, errorResult } = await server.sendTransaction(transaction);
   if (status !== "PENDING") throw new Error(`The network didn't take ${hash}: ${status} ${JSON.stringify(errorResult)}`);
   const done = await server.pollTransaction(hash, { attempts: 60 });
   if (done.status === "FAILED") {
     throw new FailedOnNetwork(`Transaction ${hash} failed on the network: ${JSON.stringify(done.resultXdr.result)}`);
   }
   if (done.status !== "SUCCESS") throw new Error(`Transaction ${hash} didn't arrive on the network in time.`);
-  return { hash, result: ready.options.parseResultXdr(done.returnValue!) };
+  return { hash, returnValue: done.returnValue };
+}
+
+/** On Stellar, an account has to accept a token before anyone can send it. */
+export async function acceptDollars(signer: Signer) {
+  const source = await server.getAccount(signer.publicKey());
+  const transaction = new TransactionBuilder(source, { fee: `${TO_GET_IN}`, networkPassphrase: NETWORK })
+    .addOperation(Operation.changeTrust({ asset: USDC }))
+    .setTimeout(300)
+    .build();
+  await deliver(await signWith(asOption(signer), transaction));
+}
+
+/** Whether an account is on the network, and whether it can receive dollars. */
+export async function readReadiness(address: string): Promise<"missing" | "no dollars" | "ready"> {
+  const isThere = await server.getAccountEntry(address).then(
+    () => true,
+    (error) => {
+      if (/not found/i.test(String(error))) return false;
+      throw error;
+    },
+  );
+  if (!isThere) return "missing";
+  return server.getTrustline(address, USDC).then(
+    () => "ready" as const,
+    (error) => {
+      if (/not found/i.test(String(error))) return "no dollars" as const;
+      throw error;
+    },
+  );
 }
 
 export const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> => inTurn(async () => finish(await start()));
@@ -309,6 +377,8 @@ export interface Order {
 
 /** A payment that has passed its trial run, and only has to be sent. */
 export interface Prepared {
+  /** The most that the network takes for it, in XLM. In practice, the app pays that. */
+  fee: bigint;
   send: (onSend?: (hash: string) => void) => Promise<Sent & Outcome>;
 }
 export interface Outcome {
@@ -340,7 +410,8 @@ export async function prepare<T>(start: () => Call<T>, read: (result: T) => Outc
     inTurn(async () => {
       // If the account has sent something since then, the number of this transaction is taken.
       let ready = count === sentCount ? first : await tryOut();
-      for (let triesLeft = 5; ; triesLeft--) {
+      // A wallet asks its owner every time, so it gets one try.
+      for (let triesLeft = isPractice ? 5 : 0; ; triesLeft--) {
         try {
           const { hash, result } = await finish(ready, onSend);
           return { hash, ...read(result) };
@@ -353,11 +424,11 @@ export async function prepare<T>(start: () => Call<T>, read: (result: T) => Outc
         }
       }
     });
-  return { send };
+  return { send, fee: feeOf(first) + TO_GET_IN };
 }
 
 /** Opens a payment in a contract to itself, which holds the loan and any dollars that wait. */
-export async function preparePayment(payer: Keypair, order: Order): Promise<Prepared> {
+export async function preparePayment(payer: Signer, order: Order): Promise<Prepared> {
   const salt = crypto.getRandomValues(new Uint8Array(32));
   const client = await desk(payer);
   return prepare(
@@ -370,7 +441,7 @@ export async function preparePayment(payer: Keypair, order: Order): Promise<Prep
 export const countFree = async () => read((await desk()).count_free());
 
 /** Dollars to an address need no payment contract. */
-export async function prepareTransfer(from: Keypair, to: string, amount: bigint): Promise<Prepared> {
+export async function prepareTransfer(from: Signer, to: string, amount: bigint): Promise<Prepared> {
   const client = await token(addresses.dollars, from);
   return prepare(
     () => client.transfer({ from: from.publicKey(), to, amount }),
@@ -396,42 +467,46 @@ export async function readPayment(id: string): Promise<PaymentView | null> {
 /** Interest grows between signing and arriving. This leaves room for it, and what's left comes back. */
 export const withRoom = (owed: bigint) => owed + owed / 1000n + ONE / 100n;
 
-export const settle = async (id: string, helper: Keypair, owed: bigint) => {
+export const settle = async (id: string, helper: Signer, owed: bigint) => {
   const { client, number } = await payment(id, helper);
   return send(() => client.settle({ number, helper: helper.publicKey(), most: withRoom(owed) }));
 };
-export const close = async (id: string, payer: Keypair, owed: bigint) => {
+export const close = async (id: string, payer: Signer, owed: bigint) => {
   const { client, number } = await payment(id, payer);
   return send(() => client.close({ number, most: withRoom(owed) }));
 };
-/** Pays the loan off by selling XLM on Soroswap. At a limit, anyone may call it, as `caller`. */
-export const sellToClose = async (id: string, caller: Keypair, expected: bigint) => {
+/** Pays the loan off by selling XLM on the exchange. At a limit, anyone may call it, as `caller`. */
+export const sellToClose = async (id: string, caller: Signer, expected: bigint) => {
   const { client, number } = await payment(id, caller);
   return send(() => client.sell({ number, most: atMost(expected) }));
 };
-export const setLimits = async (id: string, payer: Keypair, limits: Limits) => {
+export const setLimits = async (id: string, payer: Signer, limits: Limits) => {
   const { client, number } = await payment(id, payer);
   return send(() => client.set_limits({ number, limits }));
 };
-export const takeBack = async (id: string, helper: Keypair, missing: bigint) => {
+export const takeBack = async (id: string, helper: Signer, missing: bigint) => {
   const { client, number } = await payment(id, helper);
   return send(() => client.take_back({ number, helper: helper.publicKey(), most: withRoom(missing) }));
 };
-export const claim = async (id: string, sender: Keypair, to: string, mail: SignedMail, notice?: [SignedMail, Ending]) => {
+export const claim = async (id: string, sender: Signer, to: string, mail: SignedMail, notice?: [SignedMail, Ending]) => {
   const { client, number } = await payment(id, sender);
   return send(() => client.claim({ number, to, mail, notice }));
 };
 
 // Prices and balances.
 
+/** The price of XLM. In practice, each person can have their own. */
 export async function readPrice(person: string): Promise<bigint> {
-  const last = await read((await feed()).lastprice({ asset: { tag: "Stellar", values: [person] } }));
+  const asset = isPractice
+    ? { tag: "Stellar" as const, values: [person] as const }
+    : { tag: "Other" as const, values: ["XLM"] as const };
+  const last = await read((await feed()).lastprice({ asset }));
   if (!last) throw new Error("There is no price for XLM right now.");
   return last.price / 10n ** 7n; // Reflector's prices have 14 decimals.
 }
 
 /** Moves the price that this person's payments go by, as a percentage of the real one. */
-export const setPrice = async (person: Keypair, percent: number) => {
+export const setPrice = async (person: Signer, percent: number) => {
   const client = await feed(person);
   return send(() => client.set({ person: person.publicKey(), percent }));
 };
@@ -487,14 +562,14 @@ export async function readEarning(address: string): Promise<bigint> {
 const [LEND, TAKE_OUT, PLEDGE, BORROW] = [0, 1, 2, 4];
 
 /** Lends dollars to Blend, which can be taken out again at any time. */
-export const lendDollars = async (person: Keypair, amount: bigint) => {
+export const lendDollars = async (person: Signer, amount: bigint) => {
   const client = await pool(person);
   const id = person.publicKey();
   const requests = [{ request_type: LEND, address: addresses.dollars, amount }];
   return send(() => client.submit({ from: id, spender: id, to: id, requests }));
 };
 /** Takes dollars out of Blend, straight to `to`. An amount over the balance takes all of it. */
-export async function prepareTakingOut(person: Keypair, to: string, amount: bigint): Promise<Prepared> {
+export async function prepareTakingOut(person: Signer, to: string, amount: bigint): Promise<Prepared> {
   const client = await pool(person);
   const id = person.publicKey();
   const requests = [{ request_type: TAKE_OUT, address: addresses.dollars, amount }];
@@ -515,13 +590,13 @@ function borrowRate({ config, data }: Reserve): number {
   return (base + one * share(0, target) + two * share(target, 0.95)) * modifier + three * share(0.95, 1);
 }
 
-export const giveXlm = async (to: string, amount: bigint, from: Keypair) => {
+export const giveXlm = async (to: string, amount: bigint, from: Signer) => {
   const client = await token(addresses.xlm, from);
   return send(() => client.transfer({ from: from.publicKey(), to, amount }));
 };
 
 /** Test dollars from the practice market. Anyone may ask for them. */
-export const takePracticeDollars = async (to: string, dollars: bigint, signer: Keypair) => {
+export const takePracticeDollars = async (to: string, dollars: bigint, signer: Signer) => {
   const client = await market(signer);
   return send(() => client.give({ to, dollars }));
 };
@@ -529,15 +604,21 @@ export const takePracticeDollars = async (to: string, dollars: bigint, signer: K
 // Trading. Where a trade goes is decided in market.ts.
 
 export const SWAP_FEE = 3n;
-/** The most that one trade moves. More than this would shift Soroswap's price too far. */
+/** The most that one trade moves. More than this would shift Soroswap's price too far, and it is enough for a start. */
 export const MOST_SWAP = 500n * ONE;
 /** A trade may end up this much worse than its quote, in thousandths. */
 const SLIP = 10n;
 export const atLeast = (expected: bigint) => (expected * (1000n - SLIP)) / 1000n;
 export const atMost = (expected: bigint) => (expected * (1000n + SLIP)) / 1000n;
 
-/** How much XLM Soroswap gives for `dollars`, or takes for them. */
-export async function askSoroswap(isBuy: boolean, dollars: bigint): Promise<bigint> {
+/** How much XLM the exchange gives for `dollars`, or takes for them. */
+export async function askExchange(isBuy: boolean, dollars: bigint): Promise<bigint> {
+  if (!isPractice) {
+    const { client, xlm, cash } = await openPool();
+    return isBuy
+      ? read(client.estimate_swap({ in_idx: cash, out_idx: xlm, in_amount: dollars }))
+      : read(client.estimate_swap_strict_receive({ in_idx: xlm, out_idx: cash, out_amount: dollars }));
+  }
   const client = await router();
   const [cash, coin] = [addresses.dollars, addresses.xlm];
   return isBuy
@@ -545,8 +626,23 @@ export async function askSoroswap(isBuy: boolean, dollars: bigint): Promise<bigi
     : (await read(client.router_get_amounts_in({ amount_out: dollars, path: [coin, cash] }))).unwrap()[0];
 }
 
+/** Aquarius's pool, and where it lists the two tokens. */
+async function openPool(signer?: Signer) {
+  const client = await tradingPool(signer);
+  const tokens = await read(client.get_tokens());
+  return { client, xlm: tokens.indexOf(addresses.xlm), cash: tokens.indexOf(addresses.dollars) };
+}
+
 /** Gives exactly `given`, and returns what came back, which is about `expected`. */
-export async function swapOnSoroswap(person: Keypair, isBuy: boolean, given: bigint, expected: bigint) {
+export async function swapOnExchange(person: Signer, isBuy: boolean, given: bigint, expected: bigint) {
+  if (!isPractice) {
+    const { client, xlm, cash } = await openPool(person);
+    const [in_idx, out_idx] = isBuy ? [cash, xlm] : [xlm, cash];
+    const { hash, result } = await send(() =>
+      client.swap({ user: person.publicKey(), in_idx, out_idx, in_amount: given, out_min: atLeast(expected) }),
+    );
+    return { hash, got: result };
+  }
   const client = await router(person);
   const path = isBuy ? [addresses.dollars, addresses.xlm] : [addresses.xlm, addresses.dollars];
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
@@ -562,7 +658,7 @@ export async function swapOnSoroswap(person: Keypair, isBuy: boolean, given: big
   return { hash, got: result.unwrap()[1] };
 }
 
-export async function swapInPractice(person: Keypair, isBuy: boolean, given: bigint, expected: bigint) {
+export async function swapInPractice(person: Signer, isBuy: boolean, given: bigint, expected: bigint) {
   const client = await market(person);
   const [id, least] = [person.publicKey(), atLeast(expected)];
   const { hash, result } = await send(() =>
@@ -572,7 +668,7 @@ export async function swapInPractice(person: Keypair, isBuy: boolean, given: big
 }
 
 /** Sells just enough XLM for `to` to get `dollars`, in one transaction. */
-export async function prepareSale(contractId: string, person: Keypair, to: string, dollars: bigint, expected: bigint) {
+export async function prepareSale(contractId: string, person: Signer, to: string, dollars: bigint, expected: bigint) {
   const client = await connect<Seller>(contractId, person);
   return prepare(
     () => client.sell_and_pay({ person: person.publicKey(), to, dollars, most: atMost(expected) }),
@@ -581,7 +677,7 @@ export async function prepareSale(contractId: string, person: Keypair, to: strin
 }
 
 /** Sets aside XLM at Blend and sends the dollars that it lends to `to`. */
-export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrower: Keypair): Promise<Sent> {
+export async function borrowFor(to: string, amount: bigint, xlm: bigint, borrower: Signer): Promise<Sent> {
   const [from, spender] = [borrower.publicKey(), borrower.publicKey()];
   const requests = [
     { request_type: PLEDGE, address: addresses.xlm, amount: xlm },

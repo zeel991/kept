@@ -1,6 +1,7 @@
 // Things that this browser keeps. Every open tab of the app shares them.
 
 import { useSyncExternalStore } from "react";
+import { connected } from "./wallet";
 
 export interface Stored<T> {
   read: () => T;
@@ -8,7 +9,9 @@ export interface Stored<T> {
   use: () => T;
 }
 
-export function stored<T>(key: string, empty: T): Stored<T> {
+export function stored<T>(name: string, empty: T): Stored<T> {
+  /** Every account has its own. */
+  const key = connected ? `${name}.${connected.address}` : name;
   let text: string | null = null;
   let value = empty;
   const listeners = new Set<() => void>();

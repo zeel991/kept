@@ -6,6 +6,7 @@ import { beforeAll, expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
 import { readNotice, signedMail, subjectFor } from "../src/lib/claim";
 import { paySelling, percentOf, readQuote, swap, type Venue } from "../src/lib/market";
+import { practice } from "../src/lib/network";
 import { giveDollars, newAccount, newHelper } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
 import {
@@ -124,7 +125,7 @@ test("trades in the practice market once the price has moved", async () => {
 /** The next question may go to a server that is a moment behind. */
 async function movePrice(percent: number) {
   await chain.setPrice(payer, percent);
-  const real = await chain.readPrice(chain.addresses.desk);
+  const real = await chain.readPrice(practice.desk);
   while (percentOf(await chain.readPrice(payer.publicKey()), real) !== percent)
     await new Promise((done) => setTimeout(done, 1_000));
 }
@@ -132,7 +133,7 @@ async function movePrice(percent: number) {
 async function trade(venue: Venue) {
   const { readBalances } = chain;
   const id = payer.publicKey();
-  const [own, real] = await Promise.all([chain.readPrice(id), chain.readPrice(chain.addresses.desk)]);
+  const [own, real] = await Promise.all([chain.readPrice(id), chain.readPrice(practice.desk)]);
   await giveDollars(id, 20n * ONE);
   const before = await readBalances(id);
   const buying = await readQuote(true, 20n * ONE, own, real);
@@ -200,7 +201,7 @@ test("pays off a loan by selling on Soroswap, with nobody's dollars", async () =
   const { id } = await pay({ recipient, amount: 40n * ONE, keep, expires: 0n });
   const { owed, xlm } = (await chain.readPayment(id))!.loan!;
   const before = await chain.readBalances(payer.publicKey());
-  const quote = await chain.askSoroswap(false, owed);
+  const quote = await chain.askExchange(false, owed);
   // Between the two prices, only the payer can do this.
   await expect(chain.sellToClose(id, helper, quote)).rejects.toThrow();
   await note("sold on Soroswap to pay it off", await chain.sellToClose(id, payer, quote));

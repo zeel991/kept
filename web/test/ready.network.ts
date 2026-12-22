@@ -18,6 +18,7 @@ import {
 import { expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
 import { signedMail, subjectFor } from "../src/lib/claim";
+import { NETWORK, practice } from "../src/lib/network";
 import { giveDollars, newAccount } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
 import { closeTrade, marketOf, openTrade, readTrading, worthOf } from "../src/lib/trading";
@@ -61,7 +62,7 @@ async function fill(contract: string) {
   await server.fundAddress(giver.publicKey());
   const answer = await fetch(FAUCET + giver.publicKey());
   if (!answer.ok) throw new Error(`Blend's faucet says ${answer.status}`);
-  const gift = new Transaction((await answer.text()).replaceAll('"', ""), chain.NETWORK);
+  const gift = new Transaction((await answer.text()).replaceAll('"', ""), NETWORK);
   gift.sign(giver);
   const { hash } = await server.sendTransaction(gift);
   expect((await server.pollTransaction(hash, { attempts: 30 })).status).toBe("SUCCESS");
@@ -69,7 +70,7 @@ async function fill(contract: string) {
 }
 
 test("fills the practice market", async () => {
-  const { market } = chain.addresses;
+  const { market } = practice;
   for (;;) {
     const { xlm, dollars } = await chain.readBalances(market);
     console.log(`the practice market has ${Number(xlm) / 1e7} XLM and ${Number(dollars) / 1e7} dollars`);
@@ -88,7 +89,7 @@ test("fills the practice market", async () => {
 });
 
 test("fills the pool for trades", async () => {
-  const { trading } = chain.addresses;
+  const { trading } = practice;
   for (;;) {
     const { dollars } = await chain.readBalances(trading);
     console.log(`the pool has ${Number(dollars) / 1e7} dollars`);
@@ -179,7 +180,7 @@ async function build(keys: xdr.LedgerKey[], extendTo: number, fee: bigint) {
   }
   return new TransactionBuilder(await server.getAccount(payer.key.publicKey()), {
     fee: BASE_FEE,
-    networkPassphrase: chain.NETWORK,
+    networkPassphrase: NETWORK,
   })
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
     .setSorobanData(data(keys).setResourceFee(fee).build())
@@ -198,7 +199,7 @@ async function pay(keys: xdr.LedgerKey[], extendTo: number, fee: bigint) {
   const trial = await simulate(await build(keys, extendTo, 0n));
   if (!("transactionData" in trial)) throw new Error("Can't extend");
   const source = await server.getAccount(payer!.key.publicKey());
-  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: chain.NETWORK })
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK })
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
     .setSorobanData(trial.transactionData.setResourceFee(fee).build())
     .setTimeout(60)

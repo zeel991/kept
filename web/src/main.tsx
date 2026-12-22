@@ -22,6 +22,7 @@ import { SwapPage } from "./pages/SwapPage";
 import { TradedPage } from "./pages/TradedPage";
 import { TradePage } from "./pages/TradePage";
 import { XlmPage } from "./pages/XlmPage";
+import { isPractice, NOTICE } from "./lib/network";
 import { marketOf } from "./lib/trading";
 import { Practice } from "./parts/Practice";
 import { Lines, Wordmark } from "./parts/Mark";
@@ -160,8 +161,8 @@ function App() {
           <br />
           Any email, @handle on X or Stellar address will do.
         </p>
-        <Practice key={beside} symbol={beside} />
-        <small>This is Stellar's test network. Nothing here has any value.</small>
+        {isPractice && <Practice key={beside} symbol={beside} />}
+        <small>{NOTICE}</small>
       </aside>
       <div className="app">
         <div

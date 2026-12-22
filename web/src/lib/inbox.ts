@@ -1,14 +1,21 @@
-// Receives claim emails, through a public test inbox. Any mail server would do: whoever receives
-// the email can only do what its subject says.
+// Receives claim emails. On the test network that is a public test inbox, and on the real one our own
+// (see `services/inbox`). Any mail server would do: whoever receives the email can only do what its
+// subject says.
+
+import { isFree } from "./network";
 
 const API = "https://api.maildrop.cc/graphql";
+/** The domain of our own inbox, which also answers over HTTPS. */
+const OWN: string | undefined = import.meta.env.VITE_INBOX;
+/** Without an inbox, nobody could collect a payment to an email address. */
+export const hasInbox = Boolean(OWN) || isFree;
 
 /** `pata-` and the end of the payment's id, as in `pata-pwvxmb6k6p2o3` for `C…PWVXMB6K6P2O-3`. */
 const mailboxOf = (payment: string) => {
   const [address, number] = payment.split("-");
   return `pata-${address.slice(-12).toLowerCase()}${number}`;
 };
-export const claimAddress = (payment: string) => `${mailboxOf(payment)}@maildrop.cc`;
+export const claimAddress = (payment: string) => `${mailboxOf(payment)}@${OWN ?? "maildrop.cc"}`;
 
 async function ask<T>(query: string, variables: Record<string, string>): Promise<T> {
   const response = await fetch(API, {
@@ -23,6 +30,12 @@ async function ask<T>(query: string, variables: Record<string, string>): Promise
 /** The newest email that wants to collect `payment`, as it was sent. */
 export async function findClaim(payment: string): Promise<Uint8Array | null> {
   const mailbox = mailboxOf(payment);
+  if (OWN) {
+    const response = await fetch(`https://${OWN}/${mailbox}`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("The inbox didn't answer.");
+    return new Uint8Array(await response.arrayBuffer());
+  }
   const { inbox } = await ask<{ inbox: { id: string; subject: string }[] }>(
     "query ($mailbox: String!) { inbox(mailbox: $mailbox) { id subject } }",
     { mailbox },

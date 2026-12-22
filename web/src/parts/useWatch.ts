@@ -1,11 +1,14 @@
-// Sells when the live price reaches one of a payment's limits. Anyone may do that for a payment. On a
-// real network others would watch for the chance, but on the test network this open app has to.
+// Sells when the live price reaches one of a payment's limits. Anyone may do that for a payment. On the
+// real network the keeper does (see `services/keeper`), and in practice this open app has to.
 
+import { Keypair } from "@stellar/stellar-sdk";
 import { useEffect, useRef } from "react";
 import { useAccount } from "../account";
 import { ONE, readBalances, sellToClose } from "../lib/chain";
 import { addEvent } from "../lib/history";
 import { percentOf } from "../lib/market";
+import { isPractice } from "../lib/network";
+import { newCaller } from "../lib/practice";
 import { rememberSale } from "../lib/trades";
 
 /** The contract itself refuses a price that is too far from the live one. */
@@ -16,7 +19,7 @@ export function useWatch() {
   const isSelling = useRef(false);
   useEffect(() => {
     // Soroswap doesn't have the practice price. Practice.tsx takes care of those sales.
-    if (isSelling.current || percentOf(price, realPrice) !== 100) return;
+    if (!isPractice || isSelling.current || percentOf(price, realPrice) !== 100) return;
     const reached = Object.values(payments).find(
       ({ loan }) => loan && (price <= loan.limits.low || price >= loan.limits.high),
     );
@@ -25,7 +28,7 @@ export function useWatch() {
     const sell = async () => {
       const { id } = reached;
       const { owed, xlm } = reached.loan!;
-      const { hash } = await sellToClose(id, key, ANY_AMOUNT);
+      const { hash } = await sellToClose(id, key instanceof Keypair ? key : await newCaller(), ANY_AMOUNT);
       const back = (await readBalances(key.publicKey())).xlm - balances.xlm;
       addEvent(id, "sold", hash);
       rememberSale({ xlm: xlm - back, dollars: owed, hash, place: "Soroswap" });

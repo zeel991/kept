@@ -1,3 +1,4 @@
+import { network } from "./network";
 import { StrKey } from "@stellar/stellar-sdk";
 import { normalize, readHandle } from "../mail/address";
 import { ONE } from "./chain";
@@ -44,8 +45,8 @@ export function day(seconds: number): string {
 }
 
 export const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
-export const transactionUrl = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
-export const contractUrl = (id: string) => `https://stellar.expert/explorer/testnet/contract/${id}`;
+export const transactionUrl = (hash: string) => `${network.explorer}/tx/${hash}`;
+export const contractUrl = (id: string) => `${network.explorer}/contract/${id}`;
 
 /** An amount in dollars, with at most two decimals. `null` if it isn't one. */
 export function readDollars(text: string): bigint | null {

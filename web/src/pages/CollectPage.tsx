@@ -7,6 +7,7 @@ import { explain } from "../lib/explain";
 import * as format from "../lib/format";
 import { addEvent, remember } from "../lib/history";
 import { claimAddress, findClaim } from "../lib/inbox";
+import { isFree, isPractice, network } from "../lib/network";
 import { Coin, Line, Problem, TopBar } from "../parts/bits";
 import { Sheet } from "../parts/Sheet";
 import { useTask } from "../parts/useTask";
@@ -136,13 +137,15 @@ export function CollectPage({ id }: { id: string }) {
           <h1>{format.dollars(view.terms.amount)}</h1>
           <p>
             is waiting for your {isForHandle ? "handle on X" : "email address"} until {format.date(view.terms.expires)}.
-            These are practice dollars, worth nothing.
+            {isFree && " These are practice dollars, worth nothing."}
           </p>
         </div>
         <button className="panel" onClick={() => setIsChoosing(true)}>
           <Line
             icon={<Coin of="dollars" />}
-            title={to === account.address ? "To this practice account" : "To another account"}
+            title={
+              to !== account.address ? "To another account" : isPractice ? "To this practice account" : "To your account"
+            }
             detail={format.short(to)}
             end={<CaretRight />}
           />
@@ -183,9 +186,9 @@ export function CollectPage({ id }: { id: string }) {
           <div className="warning">
             <Eye />
             <p>
-              <b>Your name and email address become public.</b> The email's sender, subject and date stay on Stellar's test
-              network for anyone to read, next to the account that gets the dollars. The test inbox is public too, so write
-              nothing else in the email. If you mind, don't collect: the payer gets the dollars back.
+              <b>Your name and email address become public.</b> The email's sender, subject and date stay on {network.name}{" "}
+              for anyone to read, next to the account that gets the dollars. The inbox is public too, so write nothing else
+              in the email. If you mind, don't collect: the payer gets the dollars back.
             </p>
           </div>
           <div className="buttons" onClick={() => isReady && setIsWaitingForMail(true)}>
@@ -269,7 +272,11 @@ function Destination({
     <Sheet label="Where to" onClose={onClose}>
       <h2>Where should it go?</h2>
       <button className="option" aria-pressed={to === own} onClick={() => onChoose(own)}>
-        <Line icon={<Coin of="dollars" />} title="This practice account" detail={format.short(own)} />
+        <Line
+          icon={<Coin of="dollars" />}
+          title={isPractice ? "This practice account" : "Your account"}
+          detail={format.short(own)}
+        />
       </button>
       <form
         onSubmit={(event) => {

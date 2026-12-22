@@ -1,10 +1,9 @@
-// The practice account of this browser, and the state of everything it has paid.
-// Its key has no value, so it is kept in plain storage.
+// The account that pays, and the state of everything it has paid. It is either in the person's own wallet
+// or, only in practice, one that this browser made. Such a key has no value, so it is in plain storage.
 
 import { Keypair } from "@stellar/stellar-sdk";
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  addresses,
   ONE,
   openFeePayer,
   readBalances,
@@ -16,17 +15,22 @@ import {
   type LendingTerms,
   type Loan,
   type PaymentView,
+  type Signer,
 } from "./lib/chain";
 import { explain } from "./lib/explain";
+import { dollars } from "./lib/format";
 import { isOpen, readHistory, useHistory, type Entry } from "./lib/history";
 import { recoverPayments } from "./lib/pending";
+import { isPractice, practice } from "./lib/network";
 import { giveDollars, newAccount } from "./lib/practice";
 import { startBook, useTrades } from "./lib/trades";
 import { readTrading, type Board, type OpenTrade } from "./lib/trading";
+import { connected, walletOf } from "./lib/wallet";
+import { ConnectWallet } from "./parts/ConnectWallet";
 import { Wordmark } from "./parts/Mark";
 
 interface AccountState {
-  key: Keypair;
+  key: Signer;
   address: string;
   balances: Balances;
   /** The price that this account's payments go by, and the real one. */
@@ -46,10 +50,13 @@ interface AccountState {
 
 const Account = createContext<AccountState | null>(null);
 const STORED = "pata.account";
+/** Only practice has accounts of its own. */
+const hasAccount = isPractice || connected !== null;
 
 /** One account per browser, even if the page renders twice. */
-let opening: Promise<Keypair> | undefined;
-async function openAccount(): Promise<Keypair> {
+let opening: Promise<Signer> | undefined;
+async function openAccount(): Promise<Signer> {
+  if (connected) return walletOf(connected);
   const stored = localStorage.getItem(STORED);
   if (stored) return Keypair.fromSecret(stored);
   const key = await newAccount();
@@ -65,7 +72,7 @@ async function readAll(): Promise<Read> {
   const [balances, price, realPrice, lending, earning, trading, views] = await Promise.all([
     readBalances(address),
     readPrice(address),
-    readPrice(addresses.desk),
+    isPractice ? readPrice(practice.desk) : null,
     readLendingTerms(),
     readEarning(address),
     // Paying has to work even when a price feed doesn't.
@@ -82,7 +89,7 @@ async function readAll(): Promise<Read> {
     address,
     balances,
     price,
-    realPrice,
+    realPrice: realPrice ?? price,
     lending,
     earning,
     ...trading,
@@ -113,7 +120,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    openFeePayer().catch(() => {}); // Opens again when it is needed.
+    if (!hasAccount) return;
+    if (isPractice) openFeePayer().catch(() => {}); // Opens again when it is needed.
     refresh().catch((error) => {
       opening = undefined;
       setProblem(explain(error));
@@ -122,6 +130,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [refresh]);
 
+  if (!hasAccount) return <Welcome />;
   if (state) return <Account value={{ ...state, isBehind, refresh }}>{children}</Account>;
   return (
     <main className="opening">
@@ -134,11 +143,20 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           </button>
         </>
       ) : (
-        <p role="status">Opening your practice account, with 10,000 test XLM</p>
+        <p role="status">{connected ? "Opening your account" : "Opening your practice account, with 10,000 test XLM"}</p>
       )}
     </main>
   );
 }
+
+/** Before anyone can pay with real money, they connect the wallet that has it. */
+const Welcome = () => (
+  <main className="opening">
+    <Wordmark size={64} />
+    <p>Trade, and pay from your position. Your XLM and your dollars stay in your own wallet.</p>
+    <ConnectWallet />
+  </main>
+);
 
 export function useAccount(): AccountState {
   return use(Account)!;
@@ -170,9 +188,10 @@ export function usePosition(): Position {
 /** The test dollars that someone gets who asks for some. */
 export const GIFT = 500n * ONE;
 
-/** Makes sure that the account has `amount` dollars. Test dollars are free. */
+/** Makes sure that the account has `amount` dollars. In practice, dollars are free. */
 export async function topUp({ key, balances }: AccountState, amount: bigint) {
   if (balances.dollars >= amount) return;
+  if (!isPractice) throw new Error(`You need ${dollars(amount)} for this, and have ${dollars(balances.dollars)}.`);
   await giveDollars(key.publicKey(), amount - balances.dollars);
   // The next question may go to a server that is a moment behind.
   for (let tries = 0; tries < 10 && (await readBalances(key.publicKey())).dollars < amount; tries++) {

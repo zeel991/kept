@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { GIFT, topUp, useAccount } from "../account";
 import { lendDollars, ONE, prepareTakingOut } from "../lib/chain";
 import * as format from "../lib/format";
+import { isPractice } from "../lib/network";
 import { Amount, Coin, Line, Problem, TopBar } from "../parts/bits";
 import { useTask } from "../parts/useTask";
 
@@ -71,7 +72,7 @@ export function EarnPage() {
               Earn on {format.dollars(balances.dollars)}
             </button>
           )}
-          {!balances.dollars && !earning && (
+          {isPractice && !balances.dollars && !earning && (
             <button className="button" disabled={task.isBusy} onClick={getDollars}>
               Get $500 of test dollars first
             </button>
@@ -85,8 +86,10 @@ export function EarnPage() {
           </p>
         </section>
         <p className="small">
-          This is the test network's rate, set by who borrows there today. Real rates are far lower. If a loan goes bad,
-          Blend's insurance fund pays first, and lenders after that.
+          {isPractice
+            ? "This is the test network's rate, set by who borrows there today. Real rates are far lower."
+            : "The rate changes with how many people borrow."}{" "}
+          If a loan goes bad, Blend's insurance fund pays first, and lenders after that.
         </p>
       </main>
     </>

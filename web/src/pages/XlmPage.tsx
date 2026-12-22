@@ -4,6 +4,7 @@ import { hoursAgo } from "./MarketPage";
 import { useAccount, usePosition } from "../account";
 import { ONE } from "../lib/chain";
 import * as format from "../lib/format";
+import { isPractice, network } from "../lib/network";
 import { profitOn, useTrades } from "../lib/trades";
 import { Amount, Avatar, Coin, Line, TopBar } from "../parts/bits";
 import { EarnLine } from "../parts/EarnLine";
@@ -145,13 +146,16 @@ export function XlmPage() {
             ))}
           </section>
         )}
-        <div className="narrow-only">
-          <Practice />
-        </div>
+        {isPractice && (
+          <div className="narrow-only">
+            <Practice />
+          </div>
+        )}
         <p className="small">
-          Trades go to Soroswap, an exchange on the test network. Its price can differ from the live one above, which is
-          Reflector's and follows real exchanges. When you try another price, or Soroswap can't fill a trade, our own
-          practice market takes the other side.
+          Trades go to {network.exchange}, an exchange on {network.name}. Its price can differ from the live one above, which
+          is Reflector's and follows many exchanges.
+          {isPractice &&
+            " When you try another price, or Soroswap can't fill a trade, our own practice market takes the other side."}
         </p>
       </main>
     </>

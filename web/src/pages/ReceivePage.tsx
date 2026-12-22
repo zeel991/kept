@@ -1,6 +1,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useAccount } from "../account";
 import * as format from "../lib/format";
+import { isPractice } from "../lib/network";
 import { TopBar } from "../parts/bits";
 import { useShare } from "../parts/useShare";
 
@@ -22,7 +23,7 @@ export function ReceivePage() {
             title="Code that pays this account"
           />
           <b>{format.short(address)}</b>
-          <small>Practice account on Stellar</small>
+          <small>{isPractice ? "Practice account" : "Your account"} on Stellar</small>
         </div>
         <p className="quiet">Whoever scans this can pay you in Pata.</p>
         <div className="buttons">
