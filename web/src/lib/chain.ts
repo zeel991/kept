@@ -1,14 +1,35 @@
 // Everything that this app asks of the contracts, or tells them.
 
-import { BASE_FEE, contract, Keypair, Networks, rpc, SorobanDataBuilder } from "@stellar/stellar-sdk";
+import {
+  BASE_FEE,
+  contract,
+  Keypair,
+  Networks,
+  rpc,
+  SorobanDataBuilder,
+  Transaction,
+  TransactionBuilder,
+  xdr,
+} from "@stellar/stellar-sdk";
 import addresses from "../../../deployments/testnet.json";
 
 export { addresses };
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const NETWORK = Networks.TESTNET;
+/** What a trial run found that storing would cost. */
+const storageFees = new WeakMap<object, bigint>();
+
 export const server = new (class extends rpc.Server {
   // The public server sometimes has too much to do. Asking again a moment later works.
-  override simulateTransaction = patient(super.simulateTransaction.bind(this));
+  override simulateTransaction = patient(async (...args: Parameters<rpc.Server["simulateTransaction"]>) => {
+    const answer = await super.simulateTransaction(...args);
+    if ("transactionData" in answer) {
+      // The SDK can't build a transaction with a fee over 429 XLM. `finish` puts the fee back.
+      storageFees.set(answer, BigInt(answer.transactionData.build().resourceFee));
+      answer.transactionData.setResourceFee(0);
+    }
+    return answer;
+  });
   override getAccount = patient(super.getAccount.bind(this));
   override getLedgerEntries = patient(super.getLedgerEntries.bind(this));
 })(RPC_URL);
@@ -107,11 +128,26 @@ interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
   lastprice(args: { asset: Enum<"Stellar", string> }): Call<{ price: bigint } | null>;
 }
-interface Market {
+/** Both our seller for Soroswap and the practice market can do this. */
+interface Seller {
+  sell_and_pay(args: { person: string; to: string; dollars: bigint; most: bigint }): Call<bigint>;
+}
+interface Market extends Seller {
   buy(args: { person: string; dollars: bigint; least: bigint }): Call<bigint>;
   sell(args: { person: string; xlm: bigint; least: bigint }): Call<bigint>;
-  sell_and_pay(args: { person: string; to: string; dollars: bigint; most: bigint }): Call<bigint>;
   give(args: { to: string; dollars: bigint }): Call<void>;
+}
+/** Soroswap's router, as far as we use it. A path goes from the token that is sold to the one that is bought. */
+interface Router {
+  router_get_amounts_out(args: { amount_in: bigint; path: string[] }): Call<contract.Result<bigint[]>>;
+  router_get_amounts_in(args: { amount_out: bigint; path: string[] }): Call<contract.Result<bigint[]>>;
+  swap_exact_tokens_for_tokens(args: {
+    amount_in: bigint;
+    amount_out_min: bigint;
+    path: string[];
+    to: string;
+    deadline: bigint;
+  }): Call<contract.Result<bigint[]>>;
 }
 interface Oracle {
   last_timestamp(): Call<bigint>;
@@ -153,6 +189,7 @@ const desk = (signer?: Keypair) => connect<Desk>(addresses.desk, signer);
 const feed = (signer?: Keypair) => connect<Feed>(addresses.feed, signer);
 const pool = (signer?: Keypair) => connect<Pool>(addresses.pool, signer);
 const market = (signer?: Keypair) => connect<Market>(addresses.market, signer);
+const router = (signer?: Keypair) => connect<Router>(addresses.soroswap, signer);
 const token = (id: string, signer?: Keypair) => connect<Token>(id, signer);
 /** A payment's id is its contract and its number there, as in `C…-3`. */
 async function payment(id: string, signer?: Keypair) {
@@ -164,20 +201,33 @@ export interface Sent {
   hash: string;
 }
 
-const smaller = (a: bigint, b: bigint) => (a < b ? a : b);
-
-/** A transaction can't offer more than this for what it stores, about 429 XLM. */
-const MOST_FEE = 2n ** 32n - 1n - 10n * BigInt(BASE_FEE);
-
-/** The trial run may read fewer bytes or take fewer steps than the real one, a few seconds later. */
-function addRoom({ simulationData }: contract.AssembledTransaction<unknown>) {
-  const data = simulationData.transactionData;
+/** What a transaction may use, with some room: the real one runs a few seconds after its trial. */
+function withResources(data: xdr.SorobanTransactionData, fee: bigint): xdr.SorobanTransactionData {
   const { instructions, diskReadBytes, writeBytes } = data.resources;
   const more = (used: number) => Math.ceil(used * 1.15) + 1000;
-  const roomy = new SorobanDataBuilder(data)
+  return new SorobanDataBuilder(data)
     .setResources(more(instructions), more(diskReadBytes), more(writeBytes))
-    .setResourceFee(smaller((BigInt(data.resourceFee) * 6n) / 5n, MOST_FEE));
-  Object.assign(data, roomy.build());
+    .setResourceFee(fee)
+    .build();
+}
+
+// Storing anything on the test network has become so dear that one payment can cost hundreds of its
+// XLM. So a throwaway account of this page pays all fees, and nobody's XLM shrinks because of them.
+
+let feePayer: Promise<{ key: Keypair; left: bigint }> | undefined;
+
+export const openFeePayer = () =>
+  (feePayer = (async () => {
+    const key = Keypair.random();
+    await server.fundAddress(key.publicKey());
+    return { key, left: 9_900n * ONE };
+  })());
+
+async function payerOf(fee: bigint): Promise<Keypair> {
+  let payer = await feePayer?.catch(() => undefined);
+  if (!payer || payer.left < fee) payer = await openFeePayer();
+  payer.left -= fee;
+  return payer.key;
 }
 
 /** An account's transactions carry a running number, so each has to wait for the one before. */
@@ -194,24 +244,28 @@ class FailedOnNetwork extends Error {}
 
 async function finish<T>(ready: contract.AssembledTransaction<T>): Promise<Sent & { result: T }> {
   sentCount++;
-  const sent = await ready.signAndSend();
-  const hash = sent.sendTransactionResponse!.hash;
-  const done = sent.getTransactionResponse;
-  if (done?.status !== "SUCCESS") {
-    if (done?.status === "FAILED") {
-      throw new FailedOnNetwork(`Transaction ${hash} failed on the network: ${JSON.stringify(done.resultXdr.result)}`);
-    }
-    throw new Error(`Transaction ${hash} didn't arrive on the network in time.`);
+  const fee = (storageFees.get(ready.simulation!)! * 6n) / 5n;
+  const envelope = ready.built!.toEnvelope();
+  if (envelope.type !== "envelopeTypeTx") throw new Error("Unknown kind of transaction");
+  const ext = xdr.TransactionExt.sorobanData(withResources(ready.simulationData.transactionData, fee));
+  Object.assign(envelope.value.tx, { ext });
+  const inner = new Transaction(envelope, NETWORK);
+  inner.sign(ready.options.signTransaction as Keypair);
+  const payer = await payerOf(fee);
+  const outer = TransactionBuilder.buildFeeBumpTransaction(payer, `${10 * Number(BASE_FEE)}`, inner, NETWORK);
+  outer.sign(payer);
+
+  const { hash, status, errorResult } = await server.sendTransaction(outer);
+  if (status !== "PENDING") throw new Error(`The network didn't take ${hash}: ${status} ${JSON.stringify(errorResult)}`);
+  const done = await server.pollTransaction(hash, { attempts: 60 });
+  if (done.status === "FAILED") {
+    throw new FailedOnNetwork(`Transaction ${hash} failed on the network: ${JSON.stringify(done.resultXdr.result)}`);
   }
-  return { hash, result: sent.result };
+  if (done.status !== "SUCCESS") throw new Error(`Transaction ${hash} didn't arrive on the network in time.`);
+  return { hash, result: ready.options.parseResultXdr(done.returnValue!) };
 }
 
-const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> =>
-  inTurn(async () => {
-    const ready = await start();
-    addRoom(ready);
-    return finish(ready);
-  });
+const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> => inTurn(async () => finish(await start()));
 const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
 
 // Paying.
@@ -225,24 +279,16 @@ export interface Order {
 
 /** A payment that has passed its trial run, and only has to be sent. */
 export interface Prepared {
-  /** The most that the network can charge for it, in XLM. */
-  fee: bigint;
   /** Money that goes straight to an address has no id. */
   send: () => Promise<Sent & { id: string | null }>;
 }
 
 async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | null): Promise<Prepared> {
-  const tryOut = async () => {
-    const ready = await start();
-    addRoom(ready);
-    return ready;
-  };
-  const [first, count] = await inTurn(async () => [await tryOut(), sentCount] as const);
-  const fee = BigInt(first.simulationData.transactionData.resourceFee) + BigInt(BASE_FEE);
+  const [first, count] = await inTurn(async () => [await start(), sentCount] as const);
   const send = () =>
     inTurn(async () => {
       // If the account has sent something since then, the number of this transaction is taken.
-      let ready = count === sentCount ? first : await tryOut();
+      let ready = count === sentCount ? first : await start();
       for (let triesLeft = 2; ; triesLeft--) {
         try {
           const { hash, result } = await finish(ready);
@@ -250,11 +296,11 @@ async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | nu
         } catch (error) {
           // Someone else may have taken the same free contract a moment before. Nothing was paid then.
           if (!(error instanceof FailedOnNetwork) || !triesLeft) throw error;
-          ready = await tryOut();
+          ready = await start();
         }
       }
     });
-  return { fee, send };
+  return { send };
 }
 
 /** Opens a payment in a contract to itself, which holds the loan and any dollars that wait. */
@@ -391,29 +437,56 @@ export const takePracticeDollars = async (to: string, dollars: bigint, signer: K
   return send(() => client.give({ to, dollars }));
 };
 
-// Trading. The practice market swaps at this account's price, less `SWAP_FEE` thousandths.
+// Trading. Where a trade goes is decided in market.ts.
 
 export const SWAP_FEE = 3n;
-/** The most that one swap moves. */
-export const MOST_SWAP = 1_000n * ONE;
-/** A swap may end up this much worse than what the person saw, in thousandths. */
+/** The most that one trade moves. More than this would shift Soroswap's price too far. */
+export const MOST_SWAP = 500n * ONE;
+/** A trade may end up this much worse than its quote, in thousandths. */
 const SLIP = 10n;
+export const atLeast = (expected: bigint) => (expected * (1000n - SLIP)) / 1000n;
+export const atMost = (expected: bigint) => (expected * (1000n + SLIP)) / 1000n;
 
-/** Buys XLM with `dollars`. `expected` is what the person was shown, here and below. */
-export const buyXlm = async (person: Keypair, dollars: bigint, expected: bigint) => {
+/** How much XLM Soroswap gives for `dollars`, or takes for them. */
+export async function askSoroswap(isBuy: boolean, dollars: bigint): Promise<bigint> {
+  const client = await router();
+  const [cash, coin] = [addresses.dollars, addresses.xlm];
+  return isBuy
+    ? (await read(client.router_get_amounts_out({ amount_in: dollars, path: [cash, coin] }))).unwrap()[1]
+    : (await read(client.router_get_amounts_in({ amount_out: dollars, path: [coin, cash] }))).unwrap()[0];
+}
+
+/** Gives exactly `given`, and returns what came back, which is about `expected`. */
+export async function swapOnSoroswap(person: Keypair, isBuy: boolean, given: bigint, expected: bigint) {
+  const client = await router(person);
+  const path = isBuy ? [addresses.dollars, addresses.xlm] : [addresses.xlm, addresses.dollars];
+  const deadline = BigInt(Math.floor(Date.now() / 1000) + 300);
+  const { hash, result } = await send(() =>
+    client.swap_exact_tokens_for_tokens({
+      amount_in: given,
+      amount_out_min: atLeast(expected),
+      path,
+      to: person.publicKey(),
+      deadline,
+    }),
+  );
+  return { hash, got: result.unwrap()[1] };
+}
+
+export async function swapInPractice(person: Keypair, isBuy: boolean, given: bigint, expected: bigint) {
   const client = await market(person);
-  return send(() => client.buy({ person: person.publicKey(), dollars, least: (expected * (1000n - SLIP)) / 1000n }));
-};
-export const sellXlm = async (person: Keypair, xlm: bigint, expected: bigint) => {
-  const client = await market(person);
-  return send(() => client.sell({ person: person.publicKey(), xlm, least: (expected * (1000n - SLIP)) / 1000n }));
-};
+  const [id, least] = [person.publicKey(), atLeast(expected)];
+  const { hash, result } = await send(() =>
+    isBuy ? client.buy({ person: id, dollars: given, least }) : client.sell({ person: id, xlm: given, least }),
+  );
+  return { hash, got: result };
+}
+
 /** Sells just enough XLM for `to` to get `dollars`, in one transaction. */
-export async function prepareSale(person: Keypair, to: string, dollars: bigint, expected: bigint): Promise<Prepared> {
-  const client = await market(person);
-  const most = (expected * (1000n + SLIP)) / 1000n;
+export async function prepareSale(contractId: string, person: Keypair, to: string, dollars: bigint, expected: bigint) {
+  const client = await connect<Seller>(contractId, person);
   return prepare(
-    () => client.sell_and_pay({ person: person.publicKey(), to, dollars, most }),
+    () => client.sell_and_pay({ person: person.publicKey(), to, dollars, most: atMost(expected) }),
     () => null,
   );
 }

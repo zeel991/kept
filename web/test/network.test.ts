@@ -5,8 +5,9 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { beforeAll, expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
 import { readNotice, signedMail, subjectFor } from "../src/lib/claim";
+import { paySelling, readQuote, swap, type Venue } from "../src/lib/market";
 import { giveDollars, newAccount, newHelper } from "../src/lib/practice";
-import { dollarsFor, xlmFor, xlmToGet, xlmToKeep } from "../src/lib/terms";
+import { xlmToKeep } from "../src/lib/terms";
 import { readMessage } from "../src/mail/message";
 import { sha256 } from "../src/mail/sha256";
 import { Provider } from "./provider";
@@ -96,35 +97,44 @@ test("pays a handle on X, whose owner collects with two signed emails", async ()
   expect((await chain.readBalances(to.publicKey())).dollars).toBe(10n * ONE);
 });
 
-test("buys XLM, sells it for a profit, and pays a shop by selling", async () => {
-  const { buyXlm, sellXlm, prepareSale, readBalances, setPrice } = chain;
-  const id = payer.publicKey();
-  await setPrice(payer, 100);
-  await giveDollars(id, 50n * ONE);
-  const before = await readBalances(id);
-  const bought = await buyXlm(payer, 50n * ONE, xlmFor(50n * ONE, await chain.readPrice(id)));
-  await note("bought XLM", bought);
-  expect((await readBalances(id)).dollars).toBe(before.dollars - 50n * ONE);
-
-  await setPrice(payer, 120);
-  const higher = await chain.readPrice(id);
-  const sold = await sellXlm(payer, bought.result, dollarsFor(bought.result, higher));
-  await note("sold it", sold);
-  console.log(`bought ${Number(bought.result) / 1e7} XLM for $50, sold for $${Number(sold.result) / 1e7}`);
-  // 20% up, less 0.3% each way.
-  expect(near(sold.result, (50n * ONE * 12n * 997n * 997n) / 10_000_000n)).toBe(true);
-
-  const paidBefore = (await readBalances(shop.publicKey())).dollars;
-  const most = xlmToGet(10n * ONE, higher);
-  await note("sold XLM to pay the shop", await (await prepareSale(payer, shop.publicKey(), 10n * ONE, most)).send());
-  expect((await readBalances(shop.publicKey())).dollars - paidBefore).toBe(10n * ONE);
-
-  // Nobody gets a worse price than the one they saw.
-  await setPrice(payer, 90);
-  await expect(sellXlm(payer, 100n * ONE, dollarsFor(100n * ONE, higher))).rejects.toThrow("#2");
-  await expect(prepareSale(payer, shop.publicKey(), 10n * ONE, most)).rejects.toThrow("#2");
-  await setPrice(payer, 100);
+test("trades on Soroswap, and pays a shop from it", async () => {
+  await trade("Soroswap");
 });
+
+test("trades in the practice market once the price has moved", async () => {
+  await chain.setPrice(payer, 120);
+  await trade("Practice market");
+  // Nobody gets a worse price than the one they saw.
+  const quote = await readQuote(false, 10n * ONE, await chain.readPrice(payer.publicKey()), price);
+  await chain.setPrice(payer, 90);
+  await expect(swap(payer, quote)).rejects.toThrow("#2");
+  await expect(paySelling(payer, shop.publicKey(), quote)).rejects.toThrow("#2");
+  await chain.setPrice(payer, 100);
+});
+
+async function trade(venue: Venue) {
+  const { readBalances } = chain;
+  const id = payer.publicKey();
+  const [own, real] = await Promise.all([chain.readPrice(id), chain.readPrice(chain.addresses.desk)]);
+  await giveDollars(id, 20n * ONE);
+  const before = await readBalances(id);
+  const buying = await readQuote(true, 20n * ONE, own, real);
+  expect(buying.venue).toBe(venue);
+  const bought = await swap(payer, buying);
+  await note(`bought on: ${venue}`, bought);
+  const between = await readBalances(id);
+  expect([between.dollars, between.xlm]).toEqual([before.dollars - 20n * ONE, before.xlm + bought.xlm]);
+
+  const sold = await swap(payer, await readQuote(false, 10n * ONE, own, real));
+  await note(`sold on: ${venue}`, sold);
+  expect(near(sold.dollars, 10n * ONE)).toBe(true);
+
+  const had = (await readBalances(shop.publicKey())).dollars;
+  const sale = await paySelling(payer, shop.publicKey(), await readQuote(false, 10n * ONE, own, real));
+  await note(`paid the shop by selling on: ${venue}`, await sale.send());
+  expect((await readBalances(shop.publicKey())).dollars - had).toBe(10n * ONE);
+  console.log(`${venue}: live ${Number(own) / 1e7}, buys at ${Number(buying.rate) / 1e7}`);
+}
 
 test("takes back what nobody collected", async () => {
   const inbox = { owner: await sha256("nobody@example.com"), keys: [(await mailer.key()).id] };

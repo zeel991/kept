@@ -5,6 +5,7 @@ import { useAccount } from "../account";
 import { setPrice, settle, withRoom } from "../lib/chain";
 import * as format from "../lib/format";
 import { addEvent } from "../lib/history";
+import { percentOf } from "../lib/market";
 import { newHelper } from "../lib/practice";
 import { xlmToSell } from "../lib/terms";
 import { rememberSale } from "../lib/trades";
@@ -16,7 +17,7 @@ export function Practice() {
   const task = useTask();
   const [dragged, setDragged] = useState<number | null>(null);
   const [result, setResult] = useState("");
-  const current = Math.round(Number((price * 1000n) / realPrice) / 10);
+  const current = percentOf(price, realPrice);
   const percent = dragged ?? current;
   const at = (realPrice * BigInt(percent)) / 100n;
 
@@ -35,7 +36,7 @@ export function Practice() {
         const { hash } = await settle(id, helper, loan.owed);
         addEvent(id, "sold", hash);
         const sold = xlmToSell(loan.owed, now);
-        const profit = rememberSale(sold, loan.owed, hash);
+        const profit = rememberSale({ xlm: sold, dollars: loan.owed, hash, place: "Set price" });
         setResult(
           `${format.xlm(sold)} was sold, for a ${profit < 0n ? "loss" : "profit"} of ${format.dollars(profit < 0n ? -profit : profit)}. ` +
             `${format.xlm(loan.xlm - sold)} came back to you.`,

@@ -19,7 +19,11 @@ export const percent = (from: bigint, to: bigint) => {
   const change = (Number(to) / Number(from) - 1) * 100;
   return signed(`${Math.abs(change).toFixed(1)}%`, change < 0);
 };
-export const fee = (value: bigint) => (value < ONE ? "Under 1 XLM" : `Up to ${xlm(value, 0)}`);
+/** How far a price is from the live one. */
+export const gap = (share: number) =>
+  Math.abs(share) < 0.0005
+    ? "the live price"
+    : `${(Math.abs(share) * 100).toFixed(1)}% ${share < 0 ? "under" : "over"} live`;
 /** What some XLM is worth, in dollars. */
 export const worth = (amount: bigint, at: bigint) => dollars((amount * at) / ONE);
 

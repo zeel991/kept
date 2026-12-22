@@ -67,14 +67,21 @@ npm --prefix web run test:app           # the app itself, in Chrome
 | [`desk`](contracts/desk) | Opens payments, and gives finished contracts to new ones. Holds no money, has no owner, can't be changed. |
 | [`payment`](contracts/payment) | One for each open payment. Holds the loan, the two prices and any dollars that wait. |
 | [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
+| [`seller`](contracts/seller) | Sells just enough XLM on Soroswap to pay someone. Holds nothing. |
 | [`practice-price`](contracts/practice-price) | Only for trying the app: Reflector's XLM price, times a percentage you set for yourself. |
 | [`practice-market`](contracts/practice-market) | Only for trying the app: swaps XLM and test dollars at that price, for 0.3%, and gives away test dollars. |
 
-**Trading goes through a practice market.** Nobody trades XLM for Blend's test dollars on the test
-network, so there was no real exchange to connect to, and this contract takes the other side at
-Reflector's price. A swap says what it should bring at least, and fails if the price has moved more
-than 1% since. Paying by selling is a single transaction: the XLM leaves, and the shop has its
-dollars. For real money, an exchange such as Soroswap would take the market's place.
+**Trades go to [Soroswap](https://soroswap.finance).** The app asks its router for a quote, shows how
+far that is from the live price, and signs for at most 1% worse. When you pay by selling, our
+[`seller`](contracts/seller) contract buys exactly the dollars that are owed and passes them on, in a
+single transaction, because Soroswap's router only pays out to whoever signs.
+
+Its pool on the test network is small and moves with every trade, so its price is often a few percent
+off the live one. The app keeps the two apart: it values your XLM at Reflector's live price, and shows
+which part of your profit came from the price you got and which from XLM moving since.
+
+Your practice slider can't move Soroswap. So after you try another price, or if Soroswap's price is
+over 12% off, trades go to a practice market of our own, and the app says so before you slide.
 
 **The recipient never depends on the price of XLM.** Dollars are borrowed when the payment opens. If
 XLM crashes before the owner of an inbox collects, the loan is paid off from the XLM and the dollars
@@ -111,8 +118,9 @@ private part on your device and sends only the hash's state and the last lines
 
 The addresses are in [`deployments/testnet.json`](deployments/testnet.json).
 
-Storing anything there has become dear, so fees look odd: a payment that keeps XLM costs about 30 test XLM
-in a contract that is used again, and over 300 in a new one. Some finished contracts are ready for you.
+Storing anything there has become dear: a payment that keeps XLM can cost 30 test XLM in a contract that
+is used again, and over 400 in a new one, which is more than a plain transaction can even offer. So the
+app opens a throwaway account that pays all the fees, in fee-bump transactions, and your XLM stays whole.
 
 These are from a run of `test:network`:
 

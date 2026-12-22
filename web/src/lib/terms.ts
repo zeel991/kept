@@ -4,8 +4,8 @@ import { ONE, SWAP_FEE } from "./chain";
 
 /** The contract asks for 5% more than the loan. The rest is room for interest. */
 const ROOM = 107n;
-/** Stays in the account for fees, which are high on the test network. */
-export const SPARE = 300n * ONE;
+/** Every Stellar account has to hold a little XLM. */
+export const SPARE = 5n * ONE;
 
 /** How much XLM has to be set aside, so that it still covers `dollars` at the `low` price. */
 export function xlmToKeep(dollars: bigint, low: bigint, lends: number): bigint {

@@ -23,7 +23,7 @@ export function TradedPage({ hash }: { hash: string }) {
           <Line
             icon={<Coin of={isBuy ? "xlm" : "dollars"} size={44} />}
             title={`You have ${isBuy ? format.xlm(balances.xlm) : format.dollars(balances.dollars)}`}
-            detail={isBuy ? `It cost you ${format.rate(BigInt(cost!))} on average` : "Ready to pay someone with"}
+            detail={isBuy ? `${trade.place} asked ${format.rate(rateOf(trade))}` : "Ready to pay someone with"}
           />
           {profit !== null && (
             <Line
@@ -33,7 +33,7 @@ export function TradedPage({ hash }: { hash: string }) {
                   <Gain value={BigInt(profit)} /> {BigInt(profit) < 0n ? "loss" : "profit"} taken
                 </>
               }
-              detail={`Cost ${format.rate(BigInt(cost!))}, sold at ${format.rate(rateOf(trade))}`}
+              detail={`Cost ${format.rate(BigInt(cost!))}, ${trade.place} paid ${format.rate(rateOf(trade))}`}
             />
           )}
         </>

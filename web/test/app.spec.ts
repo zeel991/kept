@@ -36,17 +36,20 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await picture("home-new");
 
     // Buying and selling.
-    const swap = async (verb: "Buy" | "Sell", keys: string) => {
+    const swap = async (verb: "Buy" | "Sell", keys: string, on: string) => {
       await page.getByRole("link", { name: verb, exact: true }).click();
       const gift = page.getByRole("button", { name: /500 of test dollars/ });
       if (verb === "Buy" && (await gift.isVisible())) {
         await picture("buy-empty");
         await gift.click();
-        await expect(page.getByRole("button", { name: "Max" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "$100" })).toBeVisible();
       }
       for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
+      const slide = page.getByRole("button", { name: `Slide to ${verb.toLowerCase()}` });
+      await expect(slide).toBeEnabled();
+      await expect(page.getByText(on, { exact: true })).toBeVisible();
       await picture(verb.toLowerCase());
-      await page.getByRole("button", { name: `Slide to ${verb.toLowerCase()}` }).press("Enter");
+      await slide.press("Enter");
       await expect(page.getByRole("heading", { name: verb === "Buy" ? /^Bought for/ : /^Sold/ })).toBeVisible();
       await picture(`${verb.toLowerCase()}-done`);
       await page.getByRole("link", { name: "Done" }).click();
@@ -60,10 +63,10 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.goto("/#/trade");
     await expect(page.getByText("since yesterday")).toBeVisible();
     await picture("trade-new");
-    await swap("Buy", "100");
+    await swap("Buy", "100", "Soroswap");
     await move(112);
     await picture("trade-up");
-    await swap("Sell", "60");
+    await swap("Sell", "60", "Practice market");
     await expect(page.getByText("Profit already taken")).toBeVisible();
     await page.getByRole("button", { name: /Back to the real price/ }).click();
     await expect(page.getByText(/Moving XLM/)).toBeHidden();
@@ -75,6 +78,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await picture("source-shop");
     await page.getByRole("button", { name: /^Sell just enough/ }).click();
     await pay("15");
+    await expect(page.getByText("Paid with XLM that you sold")).toBeVisible();
     await expect(page.getByText("on what it cost you")).toBeVisible();
     await page.goto("/#/");
     await page.getByRole("link", { name: "Pay", exact: true }).click();
