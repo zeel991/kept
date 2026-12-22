@@ -157,10 +157,12 @@ pub trait Payment {
     fn open(env: Env, setup: Setup, terms: Terms, keep: Option<Keep>) -> u32;
 }
 
-/// How a payment sells XLM. Blend calls `exec_op` on the same contract, during a flash loan.
+/// How a payment sells XLM.
 #[contractclient(name = "SellerClient")]
 pub trait Seller {
     fn quote(env: Env, dollars: i128) -> i128;
+    /// Sells XLM that was sent there just before. Returns the dollars, which go to `to`.
+    fn sell(env: Env, xlm: i128, to: Address) -> i128;
 }
 
 /// The part of Soroswap's router that we use. `path` goes from the token that is sold to the one that

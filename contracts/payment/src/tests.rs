@@ -236,13 +236,31 @@ fn at_a_limit_anyone_can_make_it_sell_but_only_near_the_live_price() {
     // The feed says $0.50, but the exchange still pays $0.25. Then it isn't the time to sell there.
     scene.market.set_price(ONE / 2);
     assert_eq!(sell(i128::MAX), moved);
-    // At the low limit it pays more than the live price, and nobody has to sign.
+    // At the low limit nobody has to sign. This takes the most rounds.
     scene.market.set_price(LIMITS.low);
     scene.env().set_auths(&[]);
     payment.contract.sell(&payment.number, &i128::MAX);
     scene.env().mock_all_auths();
     assert_eq!((payment.loan(), scene.free()), (None, 1));
     assert!(scene.xlm(&scene.payer) > 838 * ONE);
+}
+
+#[test]
+fn selling_works_with_the_least_xlm_that_a_payment_takes() {
+    let scene = Scene::new();
+    // At $0.18, this is worth 8% more than Blend needs.
+    let keep = Keep { xlm: 281 * ONE, limits: LIMITS };
+    let payment = scene.pay(Recipient::Address(scene.shop.clone()), Some(keep));
+    let before = scene.xlm(&scene.payer);
+    scene.market.set_price(LIMITS.low);
+    scene.market.trade_down_to(LIMITS.low);
+    let mut budget = scene.env().cost_estimate().budget();
+    budget.reset_unlimited();
+    payment.contract.sell(&payment.number, &i128::MAX);
+    assert!(budget.cpu_instruction_cost() < 200_000_000, "{}", budget.cpu_instruction_cost());
+    let back = scene.xlm(&scene.payer) - before;
+    assert!(back > 57 * ONE && back < 59 * ONE, "{back}");
+    assert_eq!((payment.loan(), scene.free()), (None, 1));
 }
 
 #[test]
