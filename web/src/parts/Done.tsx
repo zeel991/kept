@@ -24,7 +24,7 @@ export function Done({
   const share = useShare();
   const url = format.transactionUrl(hash);
   return (
-    <main className="paid">
+    <main className="finished">
       <svg className="rings" viewBox="0 0 540 540" aria-hidden="true">
         {Array.from({ length: RINGS }, (_, i) => (
           <circle

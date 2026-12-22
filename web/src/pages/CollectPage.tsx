@@ -235,7 +235,7 @@ export function CollectPage({ id }: { id: string }) {
 }
 
 const Collected = ({ amount, hash, to }: { amount: bigint; hash: string; to: string }) => (
-  <main className="paid">
+  <main className="finished">
     <div className="tick">
       <Check />
     </div>
