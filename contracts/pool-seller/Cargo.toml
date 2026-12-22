@@ -1,0 +1,19 @@
+[package]
+name = "pool-seller"
+description = "Sells XLM to one of Aquarius's pools, for people who pay by selling and for payments that pay off their loan."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+shared = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+testkit = { workspace = true }

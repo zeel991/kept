@@ -5,5 +5,5 @@ mod exchange;
 mod provider;
 
 pub use blend::{Market, TestFeed, TestFeedClient, NOW};
-pub use exchange::TestExchange;
+pub use exchange::{TestExchange, TestPool};
 pub use provider::{ending, fingerprint, Provider};

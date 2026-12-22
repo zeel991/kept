@@ -1,0 +1,21 @@
+[package]
+name = "real-network"
+description = "Runs the contracts against a copy of Stellar's real network, where nothing can be spent."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+shared = { workspace = true }
+testkit = { workspace = true }
+base64 = "0.22"
+serde_json = "1"
+ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+desk = { path = "../../contracts/desk" }
+payment = { path = "../../contracts/payment" }
+pool-seller = { path = "../../contracts/pool-seller" }
+trading = { path = "../../contracts/trading" }
