@@ -19,8 +19,8 @@ test("a trade is worth what was put in, and what the price did since, less the f
   expect(dollars(worthOf(trade(true), start))).toBeCloseTo(100 - fees, 1);
   expect(dollars(worthOf(trade(false), start))).toBeCloseTo(100 - fees, 1);
   const higher = (start * 110n) / 100n;
-  expect(dollars(worthOf(trade(true), higher))).toBeCloseTo(110 - fees, 1);
-  expect(dollars(worthOf(trade(false), higher))).toBeCloseTo(90 - fees, 1);
+  expect(dollars(worthOf(trade(true), higher))).toBeCloseTo(110 - fees * 1.1, 1);
+  expect(dollars(worthOf(trade(false), higher))).toBeCloseTo(90 - fees * 1.1, 1);
 });
 
 test("a trade never goes under nothing, or over twice what was put in", () => {

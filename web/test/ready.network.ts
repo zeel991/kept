@@ -57,7 +57,8 @@ const xlm = (amount: bigint) => `${(Number(amount) / 1e7).toFixed(1)} XLM`;
 
 /** Sends 1,000 test dollars from Blend to one of our contracts, through a throwaway account. */
 async function fill(contract: string) {
-  const giver = await newAccount();
+  const giver = Keypair.random(); // The gift itself accepts the dollars. An account that did so before gets none.
+  await server.fundAddress(giver.publicKey());
   const answer = await fetch(FAUCET + giver.publicKey());
   if (!answer.ok) throw new Error(`Blend's faucet says ${answer.status}`);
   const gift = new Transaction((await answer.text()).replaceAll('"', ""), chain.NETWORK);
