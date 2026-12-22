@@ -58,8 +58,8 @@ test("film", async ({ page }) => {
       await wait(130);
     }
   };
-  const slideToPay = async (name: string) => {
-    const slide = app.getByRole("button", { name: "Slide to pay" });
+  const slideToPay = async (name: string, label = "Slide to pay", done = /^Paid to/) => {
+    const slide = app.getByRole("button", { name: label });
     await expect(slide).toBeEnabled();
     await wait(1200);
     mark(`${name}-ready`);
@@ -72,7 +72,7 @@ test("film", async ({ page }) => {
     await wait(150);
     await page.mouse.up();
     mark(`${name}-sent`);
-    await expect(app.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+    await expect(app.getByRole("heading", { name: done })).toBeVisible();
     mark(`${name}-paid`);
     await wait(4200);
   };
@@ -82,7 +82,13 @@ test("film", async ({ page }) => {
   await expect.poll(() => page.frame("app")?.url()).toMatch(/4173/);
   app = page.frame("app")!;
   await expect(app.getByText("You can pay up to")).toBeVisible();
-  await wait(1500);
+  // Test dollars, before the film starts.
+  await open("#/trade/buy");
+  await app.getByRole("button", { name: /500 of test dollars/ }).click();
+  await expect(app.getByRole("button", { name: "$100" })).toBeVisible();
+  await open("#/");
+  await expect(app.getByText("You can pay up to")).toBeVisible();
+  await wait(2500);
   const cdp = await page.context().newCDPSession(page);
   cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
     const file = `${String(frames.length).padStart(5, "0")}.jpg`;
@@ -94,7 +100,21 @@ test("film", async ({ page }) => {
   mark("home");
   await wait(3500);
 
-  await tap(app.getByRole("link", { name: "Pay", exact: true }));
+  await tap(app.getByRole("link", { name: "Trade", exact: true }));
+  mark("trade");
+  await expect(app.getByText("since yesterday")).toBeVisible();
+  await wait(3000);
+  await tap(app.getByRole("link", { name: "Buy", exact: true }));
+  mark("buy");
+  await wait(900);
+  await type("100");
+  await slideToPay("buy", "Slide to buy", /^Bought for/);
+  await tap(app.getByRole("link", { name: "Done" }));
+  await expect(app.getByText("since yesterday")).toBeVisible();
+  mark("bought");
+  await wait(3500);
+
+  await tap(app.getByRole("link", { name: /Pay from this position/ }));
   mark("who");
   await wait(1300);
   await tap(app.getByRole("button", { name: /A practice shop/ }));
@@ -112,7 +132,7 @@ test("film", async ({ page }) => {
   await wait(4500);
   const payment = new URL(app.url()).hash;
 
-  await open("#/account");
+  await open("#/trade");
   const slider = app.getByRole("slider", { name: "Practice price of XLM" });
   await slider.scrollIntoViewIfNeeded();
   await wait(900);
@@ -133,7 +153,7 @@ test("film", async ({ page }) => {
   await open(payment);
   mark("settled");
   await wait(3500);
-  await open("#/account");
+  await open("#/trade");
   mark("reset");
   await app.getByRole("slider", { name: "Practice price of XLM" }).fill("99");
   await app.getByRole("slider", { name: "Practice price of XLM" }).press("ArrowRight");
@@ -158,6 +178,33 @@ test("film", async ({ page }) => {
   await expect(app.getByText("is waiting for your email address")).toBeVisible();
   mark("collect");
   await wait(6500);
+
+  await open("#/earn");
+  await expect(app.getByRole("button", { name: /^Earn on/ })).toBeVisible();
+  mark("earn");
+  await wait(1600);
+  await tap(app.getByRole("button", { name: /^Earn on/ }));
+  mark("earn-sent");
+  await expect(app.getByText("Done. See it on Stellar")).toBeVisible();
+  mark("earning");
+  await wait(4500);
+  await open("#/pay");
+  await wait(900);
+  mark("earn-who");
+  await wait(500);
+  await tap(app.getByRole("link", { name: /Practice shop/ }));
+  mark("earn-amount");
+  await wait(700);
+  await tap(app.getByRole("button", { name: /Keep my XLM/ }));
+  await wait(1300);
+  await tap(app.getByRole("button", { name: /^Dollars that earn/ }));
+  await wait(700);
+  await type("25");
+  await wait(900);
+  await tap(app.getByRole("button", { name: "Review" }));
+  mark("earn-review");
+  await slideToPay("earn-pay");
+
   await open("#/");
   mark("end");
   await wait(5000);
