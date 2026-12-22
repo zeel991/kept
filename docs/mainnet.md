@@ -37,7 +37,8 @@ real network what storing the code would cost: 86 XLM. No contract has an owner,
 it can do nothing afterwards.
 
 **A keeper sells at the limits.** The contract lets anyone do it, but on the real network someone has to.
-`npm --prefix web run keeper` finds every open payment and does it. Its key only pays fees. More than one
+`npm --prefix web run keeper` finds every open payment and does it, and
+`npm --prefix web run test:keeper` lets it do so on the test network. Its key only pays fees. More than one
 should run, in different hands.
 
 **An inbox receives the claim emails.** On the test network that is a public test inbox.
@@ -68,7 +69,7 @@ These need a person, not code. None of them should be skipped.
    where the app is offered.
 3. **Someone to run it:** a paid RPC provider in place of the public server (`VITE_RPC`), a domain and an
    inbox for claims (`VITE_INBOX`), and at least two keepers with alarms.
-4. **A small start.** The app allows $500 for one sale. We would start with a few people we know, and look
+4. **A small start.** The app allows $500 for one payment or one sale. We would start with a few people we know, and look
    at every payment. The app says that nobody outside has checked the contracts yet.
 5. **Money for the launch:** about 100 XLM for the code, and some for the keepers' fees.
 6. **A real email from X.** Paying a handle has only been tried with emails that the test signs itself.

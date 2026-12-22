@@ -15,7 +15,7 @@ import { toEmail, toHandle } from "../lib/claim";
 import * as format from "../lib/format";
 import { paySelling, type Quote } from "../lib/market";
 import { hasInbox } from "../lib/inbox";
-import { isPractice } from "../lib/network";
+import { isFree, isPractice } from "../lib/network";
 import { expectPayment, recordPayment, type Draft } from "../lib/pending";
 import { newAccount } from "../lib/practice";
 import { SPARE, xlmToKeep, xlmToSell } from "../lib/terms";
@@ -174,17 +174,19 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
   const { quote, refusal } = useQuote(false, source === "sell" ? amount : null);
   const needed = source === "keep" ? kept : source === "sell" ? quote && atMost(quote.xlm) + SPARE : null;
   const problem =
-    needed && needed > balances.xlm
-      ? `That needs ${format.xlm(needed)}, more than you have`
-      : source === "sell" && amount && amount > MOST_SWAP
-        ? `One sale can be up to ${format.dollars(MOST_SWAP)}`
-        : source === "earning" && amount && amount > earning
-          ? `Only ${format.dollars(earning)} is earning`
-          : picked && amount && amount > picked.worth
-            ? `This trade is worth ${format.dollars(picked.worth)}`
-            : !isPractice && source === "dollars" && amount && amount > balances.dollars
-              ? `You have ${format.dollars(balances.dollars)}`
-              : refusal;
+    !isFree && amount && amount > MOST_SWAP
+      ? `For now, a payment can be up to ${format.dollars(MOST_SWAP)}`
+      : needed && needed > balances.xlm
+        ? `That needs ${format.xlm(needed)}, more than you have`
+        : source === "sell" && amount && amount > MOST_SWAP
+          ? `One sale can be up to ${format.dollars(MOST_SWAP)}`
+          : source === "earning" && amount && amount > earning
+            ? `Only ${format.dollars(earning)} is earning`
+            : picked && amount && amount > picked.worth
+              ? `This trade is worth ${format.dollars(picked.worth)}`
+              : !isPractice && source === "dollars" && amount && amount > balances.dollars
+                ? `You have ${format.dollars(balances.dollars)}`
+                : refusal;
 
   const have = `You have ${format.xlm(balances.xlm)}`;
   const xlm = <Coin of="xlm" />;

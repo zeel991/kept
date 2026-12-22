@@ -69,5 +69,6 @@ test("the keeper sells at a limit, and the rest comes back", async () => {
   expect((await readPayment(id!))?.loan ?? null).toBeNull();
   const back = (await readBalances(payer.publicKey())).xlm - before;
   console.log(`${Number(xlm - back) / 1e7} of ${Number(xlm) / 1e7} XLM sold`);
-  expect(back).toBeGreaterThan(xlm / 4n);
+  // The contract refuses a price that is over 5% worse than the live one. This leaves 1% for a move since.
+  expect(xlm - back).toBeLessThan((amount * ONE * 106n) / (price * 100n));
 });
