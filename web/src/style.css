@@ -219,9 +219,29 @@ svg {
   background: var(--deep);
   color: #fff;
 }
+.opening small {
+  max-width: 40ch;
+  color: #ffffff9c;
+}
 .opening p {
   max-width: 34ch;
   color: #ffffffc4;
+}
+
+.opening .wallets {
+  width: min(360px, 100vw - 40px);
+  padding: 6px 18px;
+  border-radius: 22px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+}
+.opening .wallets p {
+  max-width: none;
+  color: inherit;
+}
+.wallets .status:empty {
+  display: none;
 }
 
 /* The logo */
