@@ -61,11 +61,13 @@ impl Scene<'_> {
         let payment = env.deployer().upload_contract_wasm(Bytes::from_slice(&env, &code("payment")));
         let desk = env.register(code("desk").as_slice(), (setup, payment));
         println!("XLM is at ${:.5}", price as f64 / ONE as f64);
+        let desk = DeskClient::new(&env, &desk);
+        desk.count_free(); // The first call is charged for storing our code too.
         Self {
             xlm: TokenClient::new(&env, &xlm),
             dollars: TokenClient::new(&env, &dollars),
             seller: PoolSellerClient::new(&env, &seller),
-            desk: DeskClient::new(&env, &desk),
+            desk,
             env,
             feed,
             price,
@@ -99,7 +101,7 @@ impl Scene<'_> {
         Paid { contract: PaymentClient::new(&self.env, &contract), number, payer, kept: kept * ONE }
     }
 
-    /// What the last call took from a transaction's limits.
+    /// What the last call took from a transaction's limits, and its fee. The SDK counts rent too high.
     fn cost(&self, name: &str) {
         let (used, fee) = (self.env.cost_estimate().resources(), self.env.cost_estimate().fee());
         println!(
@@ -206,14 +208,14 @@ fn sells_xlm_to_pay_a_shop() {
     assert!((quote - fair).abs() < fair / 50, "the exchange is {quote} and the feed {fair}");
 }
 
-/// Two payments that are open at once need two contracts, and storing those is most of the cost.
+/// Two payments that are open at once need two contracts. Storing a new one is most of what it costs.
 #[test]
 #[ignore = "needs the internet"]
-fn shows_what_a_new_contract_costs() {
+fn uses_a_finished_contract_again_for_less() {
     let scene = Scene::open(false);
-    for _ in 0..2 {
-        scene.pay(40);
-        println!("{:?}", scene.env.cost_estimate().fee());
-        println!("{:?}", scene.env.cost_estimate().resources());
-    }
+    let first = scene.pay(40);
+    let second = scene.pay(40);
+    assert_ne!(first.contract.address, second.contract.address);
+    first.contract.sell(&first.number, &i128::MAX);
+    assert_eq!(scene.pay(40).contract.address, first.contract.address);
 }
