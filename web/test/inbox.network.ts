@@ -7,7 +7,9 @@ import * as chain from "../src/lib/chain";
 import { destinationIn, signedMail, subjectFor } from "../src/lib/claim";
 import { claimAddress, findClaim } from "../src/lib/inbox";
 import { giveDollars, newAccount } from "../src/lib/practice";
-import { findKey } from "../src/mail/keys";
+import { contract, Networks } from "@stellar/stellar-sdk";
+import addresses from "../../deployments/testnet.json";
+import { findKey, findKeys, keyId, PROVIDERS } from "../src/mail/keys";
 import { readMessage } from "../src/mail/message";
 
 const { STEP, OWNER = "", DOMAIN = "", PAYMENT = "" } = process.env;
@@ -16,7 +18,7 @@ const AMOUNT = 10n * chain.ONE;
 test.runIf(STEP === "open")("opens a payment to a real inbox", async () => {
   expect(OWNER).toMatch(/^[0-9a-f]{64}$/);
   const found = [];
-  for (const selector of ["20251104", "20230601"]) {
+  for (const selector of ["20260707", "20251104"]) {
     const key = await findKey(DOMAIN, selector).catch(() => null);
     console.log(`key ${selector}: ${key ? "found" : "none"}`);
     if (key) found.push(key.id);
@@ -50,4 +52,22 @@ test.runIf(STEP === "collect")("collects with the owner's email", async () => {
   console.log(`COLLECTED https://stellar.expert/explorer/testnet/tx/${hash}`);
   expect((await chain.readBalances(to)).dollars - before).toBe(AMOUNT);
   expect((await chain.readPayment(PAYMENT)).isWaiting).toBe(false);
+});
+
+test.runIf(STEP === "read")("the contract reads the owner's email", async () => {
+  for (const domain of PROVIDERS) console.log(`${domain}: ${(await findKeys(domain)).length} keys`);
+  const raw = await findClaim(PAYMENT);
+  const message = readMessage(raw!);
+  const mail = await signedMail(message);
+  const client = (await contract.Client.from({
+    contractId: addresses.mail,
+    networkPassphrase: Networks.TESTNET,
+    rpcUrl: "https://soroban-testnet.stellar.org",
+  })) as unknown as { read(args: { mail: unknown }): Promise<{ result: { from: Buffer; key: Buffer; subject: Buffer } }> };
+  const { result } = await client.read({ mail });
+  const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
+  console.log(`contract accepts the signature; from the right inbox: ${hex(result.from) === OWNER}`);
+  console.log(`subject as sent: ${result.subject.toString() === message.subject}`);
+  console.log(`key is Gmail's: ${hex(result.key) === hex(await keyId("gmail.com", mail.modulus))}`);
+  expect(hex(result.from)).toBe(OWNER);
 });
