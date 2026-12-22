@@ -11,4 +11,5 @@ before the Rust tests, because `contracts/desk/tests` loads the compiled payment
 - `web/src/lib/chain.ts` is the only file that talks to the network. `web/src/mail/` rebuilds the bytes
   that an email provider signed.
 - `web/src/mail/address.ts` and `crates/dkim/src/address.rs` have to follow the same rules.
-- `scripts/deploy.sh` deploys everything with a new throwaway key.
+- `scripts/deploy.sh` deploys everything with throwaway keys. After that, `npm --prefix web run ready` and
+  `scripts/keep-code.sh 49` pay the test network to keep it for seven weeks, in place of one.
