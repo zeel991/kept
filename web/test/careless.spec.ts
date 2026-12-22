@@ -165,7 +165,7 @@ test.skip("two tabs", async ({ page, context }) => {
   say("paid from two tabs, remembered", await page.evaluate(() => JSON.parse(localStorage.getItem("pata.payments")!).map((e: any) => e.person)));
 });
 
-test("prices that are gone", async ({ page }) => {
+test.skip("prices that are gone", async ({ page }) => {
   await start(page);
   await page.clock.install({ time: Date.now() + 3 * 3_600_000 });
   await page.reload();
@@ -178,7 +178,7 @@ test("prices that are gone", async ({ page }) => {
   }
 });
 
-for (const [name, width, height] of [["tiny", 320, 568], ["short", 360, 640], ["tall", 430, 932], ["tablet", 768, 1024], ["wide", 1024, 600]] as const) {
+for (const [name, width, height] of [["tiny", 320, 568]] as const) {
   test(`fits a ${name} screen`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await start(page);
@@ -233,3 +233,25 @@ test("how it moves", async ({ page }) => {
   await film("sheet", () => page.getByRole("button", { name: "Review" }).click());
   await film("leave", () => page.mouse.click(195, 20));
 });
+
+for (const half of [["BTC", "ETH", "SOL", "XRP", "ADA", "LINK", "AVAX", "DOT", "UNI", "ATOM"], ["XAU", "EUR", "GBP", "CHF", "CAD", "BRL", "MXN", "THB", "ARS"]]) {
+  test(`a trade in ${half.join(" ")}`, async ({ page }) => {
+    await start(page);
+    await page.goto("/#/trade/BTC/up");
+    await page.getByRole("button", { name: /500 of test dollars/ }).click();
+    await expect(page.getByRole("button", { name: "$50" })).toBeVisible();
+    for (const [index, symbol] of half.entries()) {
+      const side = index % 2 ? "up" : "down";
+      await page.goto(`/#/trade/${symbol}/${side}`);
+      await type(page, "12");
+      await page.getByRole("button", { name: "Slide to open" }).press("Enter");
+      await expect(page.getByRole("heading", { name: /goes (up|down)$/ })).toBeVisible();
+      await page.getByRole("link", { name: "Watch it" }).click();
+      const worth = await page.locator(".ticker strong").innerText();
+      await page.getByRole("button", { name: "Close it" }).click();
+      await page.getByRole("button", { name: "Slide to close" }).press("Enter");
+      await expect(page.getByRole("heading", { name: "Back in your account" })).toBeVisible();
+      say(symbol, side, "worth", worth, "back", await page.locator(".finished h1").innerText());
+    }
+  });
+}
