@@ -26,7 +26,12 @@ export function PositionPage({ number }: { number: number }) {
   const worth = useWorth(trade);
   const shown = useSmooth(worth);
   const price = useSmooth(board[trade?.market ?? ""]?.price ?? null);
-  if (!trade) return past.length ? <Over number={number} /> : <MissingPage text="You have no trade with this number." />;
+  if (!trade) {
+    if (!past.length) return <MissingPage text="You have no trade with this number." />;
+    // Right after it opened, the network may need a moment to show it.
+    const isNew = past[0].what === "opened" && Date.now() / 1000 - past[0].time < 60;
+    return isNew ? <MissingPage text="Fetching your trade…" /> : <Over number={number} />;
+  }
 
   const { market: symbol, is_up: isUp, dollars, price: start, opened } = trade;
   const { name } = marketOf(symbol)!;
