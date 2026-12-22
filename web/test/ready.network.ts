@@ -122,7 +122,7 @@ async function build(keys: xdr.LedgerKey[], extendTo: number, fee: bigint) {
     await server.fundAddress(payer.key.publicKey());
   }
   return new TransactionBuilder(await server.getAccount(payer.key.publicKey()), {
-    fee: String(BigInt(BASE_FEE) + fee),
+    fee: BASE_FEE,
     networkPassphrase: chain.NETWORK,
   })
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
@@ -142,7 +142,7 @@ async function pay(keys: xdr.LedgerKey[], extendTo: number, fee: bigint) {
   const trial = await simulate(await build(keys, extendTo, 0n));
   if (!("transactionData" in trial)) throw new Error("Can't extend");
   const source = await server.getAccount(payer!.key.publicKey());
-  const transaction = new TransactionBuilder(source, { fee: String(BigInt(BASE_FEE) + fee), networkPassphrase: chain.NETWORK })
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: chain.NETWORK })
     .addOperation(Operation.extendFootprintTtl({ extendTo }))
     .setSorobanData(trial.transactionData.setResourceFee(fee).build())
     .setTimeout(60)
