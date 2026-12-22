@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { explain } from "../lib/explain";
+import { explain, type Asked } from "../lib/explain";
 
 /** Runs one slow thing at a time, and keeps what to tell the person about it. */
-export function useTask(ofMarket = false) {
+export function useTask(asked: Asked = "payment") {
   const [step, setStep] = useState("");
   const [problem, setProblem] = useState("");
   const run = async (first: string, work: (say: (step: string) => void) => Promise<void>) => {
@@ -11,7 +11,7 @@ export function useTask(ofMarket = false) {
     try {
       await work(setStep);
     } catch (error) {
-      setProblem(explain(error, ofMarket));
+      setProblem(explain(error, asked));
     } finally {
       setStep("");
     }

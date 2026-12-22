@@ -1,16 +1,26 @@
 // Gets the test network ready for people who try the app. `npm run ready`
 //
 // The network keeps contracts for a week unless someone pays for longer, and a new borrower at Blend
-// costs more to store than all the rest of a payment. So this fills the practice market, opens and
+// costs more to store than all the rest of a payment. So this fills the practice market and the pool for
+// trades with test dollars from Blend, opens and
 // pays off some payments, which leaves their contracts free to be used again, and then pays for
 // everything to be kept until `UNTIL`. The code itself costs more: see `scripts/keep-code.sh`.
 
-import { BASE_FEE, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, type xdr } from "@stellar/stellar-sdk";
+import {
+  BASE_FEE,
+  Keypair,
+  Operation,
+  SorobanDataBuilder,
+  Transaction,
+  TransactionBuilder,
+  type xdr,
+} from "@stellar/stellar-sdk";
 import { expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
 import { signedMail, subjectFor } from "../src/lib/claim";
 import { giveDollars, newAccount } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
+import { closeTrade, marketOf, openTrade, readTrading, worthOf } from "../src/lib/trading";
 import { readMessage } from "../src/mail/message";
 import { sha256 } from "../src/mail/sha256";
 import { Provider } from "./provider";
@@ -20,6 +30,10 @@ const UNTIL = new Date(process.env.UNTIL ?? "2027-02-10");
 const CONTRACTS = Number(process.env.CONTRACTS ?? 10);
 /** What the practice market should have at least. */
 const FILL = { dollars: BigInt(process.env.DOLLARS ?? 6_000) * ONE, xlm: BigInt(process.env.XLM ?? 60_000) * ONE };
+/** What the pool for trades should have at least. */
+const POOL = BigInt(process.env.POOL ?? 5_000) * ONE;
+/** Gives each new account 1,000 of the dollars that Blend lends on the test network. */
+const FAUCET = "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets?userId=";
 /** What one transaction may spend here, a little under what the network allows. */
 const MOST = 400n * ONE;
 const LEDGER_SECONDS = 5;
@@ -41,21 +55,51 @@ server.simulateTransaction = async (...args) => {
 };
 const xlm = (amount: bigint) => `${(Number(amount) / 1e7).toFixed(1)} XLM`;
 
+/** Sends 1,000 test dollars from Blend to one of our contracts, through a throwaway account. */
+async function fill(contract: string) {
+  const giver = await newAccount();
+  const answer = await fetch(FAUCET + giver.publicKey());
+  if (!answer.ok) throw new Error(`Blend's faucet says ${answer.status}`);
+  const gift = new Transaction((await answer.text()).replaceAll('"', ""), chain.NETWORK);
+  gift.sign(giver);
+  const { hash } = await server.sendTransaction(gift);
+  expect((await server.pollTransaction(hash, { attempts: 30 })).status).toBe("SUCCESS");
+  await (await chain.prepareTransfer(giver, contract, 1_000n * ONE)).send();
+}
+
 test("fills the practice market", async () => {
   const { market } = chain.addresses;
   for (;;) {
     const { xlm, dollars } = await chain.readBalances(market);
     console.log(`the practice market has ${Number(xlm) / 1e7} XLM and ${Number(dollars) / 1e7} dollars`);
     if (xlm >= FILL.xlm && dollars >= FILL.dollars) break;
-    const giver = Keypair.random();
-    await server.fundAddress(giver.publicKey());
-    if (dollars < FILL.dollars) await chain.borrowFor(market, 600n * ONE, 9_400n * ONE, giver);
-    else await chain.giveXlm(market, 9_900n * ONE, giver);
+    if (dollars < FILL.dollars) await fill(market);
+    if (xlm < FILL.xlm) {
+      const giver = Keypair.random();
+      await server.fundAddress(giver.publicKey());
+      await chain.giveXlm(market, 9_900n * ONE, giver);
+    }
   }
   // One trade, so that everything it touches is among what gets kept.
   const trader = await newAccount();
   await giveDollars(trader.publicKey(), ONE);
   await chain.swapInPractice(trader, true, ONE, 0n);
+});
+
+test("fills the pool for trades", async () => {
+  const { trading } = chain.addresses;
+  for (;;) {
+    const { dollars } = await chain.readBalances(trading);
+    console.log(`the pool has ${Number(dollars) / 1e7} dollars`);
+    if (dollars >= POOL) break;
+    await fill(trading);
+  }
+  const trader = await newAccount();
+  await giveDollars(trader.publicKey(), 20n * ONE);
+  const { board } = await readTrading(trader.publicKey());
+  console.log(`${Object.keys(board).length} prices are live: ${Object.keys(board).join(" ")}`);
+  const { result } = await openTrade(trader, marketOf("BTC")!, true, 20n * ONE, board.BTC.price);
+  await closeTrade(trader, result, worthOf(result, board.BTC.price));
 });
 
 test("leaves contracts that can be used again", async () => {

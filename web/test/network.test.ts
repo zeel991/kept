@@ -8,6 +8,15 @@ import { readNotice, signedMail, subjectFor } from "../src/lib/claim";
 import { paySelling, percentOf, readQuote, swap, type Venue } from "../src/lib/market";
 import { giveDollars, newAccount, newHelper } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
+import {
+  closeTrade,
+  marketOf,
+  movePrice as moveMarket,
+  openTrade,
+  payFromTrade,
+  readTrading,
+  worthOf,
+} from "../src/lib/trading";
 import { readMessage } from "../src/mail/message";
 import { sha256 } from "../src/mail/sha256";
 import { Provider } from "./provider";
@@ -143,6 +152,48 @@ async function trade(venue: Venue) {
   expect((await readBalances(shop.publicKey())).dollars - had).toBe(10n * ONE);
   console.log(`${venue}: live ${Number(own) / 1e7}, buys at ${Number(buying.rate) / 1e7}`);
 }
+
+test("follows gold up, pays a shop out of the trade, and closes the rest", async () => {
+  const id = payer.publicKey();
+  const { readBalances } = chain;
+  await giveDollars(id, 50n * ONE);
+  const gold = marketOf("XAU")!;
+  const before = (await readBalances(id)).dollars;
+  const { board } = await readTrading(id);
+  const opened = await openTrade(payer, gold, true, 50n * ONE, board.XAU.price);
+  await note("opened a trade", opened);
+  expect((await readBalances(id)).dollars).toBe(before - 50n * ONE);
+  // The next question may go to a server that is a moment behind.
+  const see = async (isRight: (now: Awaited<ReturnType<typeof readTrading>>) => boolean) => {
+    for (;;) {
+      const now = await readTrading(id);
+      if (isRight(now)) return now;
+      await new Promise((done) => setTimeout(done, 1_000));
+    }
+  };
+  expect((await see((now) => now.openTrades.length === 1)).openTrades[0]).toEqual(opened.result);
+
+  await note("moved the price", await moveMarket(payer, "XAU", 110));
+  const moved = await see((now) => now.board.XAU.price !== now.board.XAU.real);
+  const worth = worthOf(opened.result, moved.board.XAU.price);
+  expect(worth > 54n * ONE && worth < 55n * ONE).toBe(true);
+  const had = (await readBalances(shop.publicKey())).dollars;
+  await note(
+    "paid the shop from it",
+    await (await payFromTrade(payer, opened.result, worth, shop.publicKey(), 20n * ONE)).send(),
+  );
+  expect((await readBalances(shop.publicKey())).dollars - had).toBe(20n * ONE);
+
+  const { openTrades } = await see((now) => now.openTrades[0].dollars < 50n * ONE);
+  const rest = worthOf(openTrades[0], moved.board.XAU.price);
+  expect(near(rest, worth - 20n * ONE)).toBe(true);
+  // Nobody gets less than they agreed to.
+  await expect(closeTrade(payer, openTrades[0], rest * 2n)).rejects.toThrow("#3");
+  const closed = await closeTrade(payer, openTrades[0], rest);
+  await note("closed the rest", closed);
+  expect(near(closed.result, rest)).toBe(true);
+  expect((await see((now) => now.openTrades.length === 0)).openTrades).toEqual([]);
+});
 
 test("pays off a loan by selling on Soroswap, with nobody's dollars", async () => {
   const recipient = { tag: "Address", values: [shop.publicKey()] } as const;

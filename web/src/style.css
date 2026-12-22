@@ -1271,6 +1271,23 @@ section > header svg {
 .chart .cost.under {
   transform: none;
 }
+.spark {
+  flex: none;
+  overflow: visible;
+}
+.line > .spark {
+  width: 58px;
+  height: 24px;
+}
+.markets .amount {
+  min-width: 84px;
+}
+.page h2 + .buttons {
+  margin-top: 12px;
+}
+.panel .bare {
+  border: 0;
+}
 .trade .chart svg {
   touch-action: pan-y;
   cursor: crosshair;

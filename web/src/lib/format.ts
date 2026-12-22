@@ -24,6 +24,12 @@ export const gap = (share: number) =>
   Math.abs(share) < 0.0005
     ? "the live price"
     : `${(Math.abs(share) * 100).toFixed(1)}% ${share < 0 ? "under" : "over"} live`;
+/** A market's price, which has 14 decimals. Small ones need more digits than large ones. */
+export function quote(value: bigint | number): string {
+  const amount = Number(value) / 1e14;
+  const digits = amount >= 10 ? 2 : amount >= 0.01 ? 4 : 6;
+  return `$${coins(digits).format(amount)}`;
+}
 /** What some XLM is worth, in dollars. */
 export const worth = (amount: bigint, at: bigint) => dollars((amount * at) / ONE);
 

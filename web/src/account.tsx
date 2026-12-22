@@ -21,6 +21,7 @@ import { explain } from "./lib/explain";
 import { isOpen, readHistory, useHistory, type Entry } from "./lib/history";
 import { giveDollars, newAccount } from "./lib/practice";
 import { startBook, useTrades } from "./lib/trades";
+import { readTrading, type Board, type OpenTrade } from "./lib/trading";
 import { Wordmark } from "./parts/Mark";
 
 interface AccountState {
@@ -33,6 +34,9 @@ interface AccountState {
   lending: LendingTerms;
   /** Dollars at Blend, which earn until they are needed. */
   earning: bigint;
+  /** The markets that have a price right now, and this person's trades there. */
+  board: Board;
+  openTrades: OpenTrade[];
   /** The payments that can still change, by their id. */
   payments: Record<string, PaymentView>;
   refresh: () => Promise<void>;
@@ -54,12 +58,14 @@ async function openAccount(): Promise<Keypair> {
 async function readAll(): Promise<Omit<AccountState, "refresh">> {
   const key = await (opening ??= openAccount());
   const address = key.publicKey();
-  const [balances, price, realPrice, lending, earning, views] = await Promise.all([
+  const [balances, price, realPrice, lending, earning, trading, views] = await Promise.all([
     readBalances(address),
     readPrice(address),
     readPrice(addresses.desk),
     readLendingTerms(),
     readEarning(address),
+    // Paying has to work even when a price feed doesn't.
+    readTrading(address).catch((error) => (console.warn(error), { board: {}, openTrades: [] })),
     Promise.all(
       readHistory()
         .filter(isOpen)
@@ -75,6 +81,7 @@ async function readAll(): Promise<Omit<AccountState, "refresh">> {
     realPrice,
     lending,
     earning,
+    ...trading,
     payments: Object.fromEntries(views.flatMap((view) => (view ? [[view.id, view]] : []))),
   };
 }

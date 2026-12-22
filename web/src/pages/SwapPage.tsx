@@ -19,7 +19,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
   const { held, cost } = usePosition();
   const [text, setText] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const task = useTask(true);
+  const task = useTask("market");
 
   const amount = format.readDollars(text);
   const quote = useQuote(isBuy, amount, attempt);
@@ -53,7 +53,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
   return (
     <div className="paying swap">
       <TopBar
-        back="#/trade"
+        back="#/trade/XLM"
         title={
           <Line
             icon={<Coin of="xlm" size={36} />}

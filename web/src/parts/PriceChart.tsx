@@ -1,20 +1,13 @@
-// The real price of XLM through the past day, up to the price that this account sees now.
+// A real price through the past day, up to the price that this account sees now.
 
-import { useEffect, useState, type PointerEvent } from "react";
-import { readPastDay } from "../lib/chain";
+import type { PointerEvent } from "react";
+import { useAccount } from "../account";
 import * as format from "../lib/format";
 
 const [WIDTH, HEIGHT] = [350, 190];
-let pastDay: Promise<bigint[]> | undefined;
 
-export function usePastDay(): bigint[] | null {
-  const [prices, setPrices] = useState<bigint[] | null>(null);
-  useEffect(() => {
-    pastDay ??= readPastDay(24);
-    pastDay.then(setPrices, () => (pastDay = undefined));
-  }, []);
-  return prices;
-}
+/** XLM's prices, with the 7 decimals that its payments use. */
+export const usePastDay = (): bigint[] | null => useAccount().board.XLM?.past.map((price) => price / 10n ** 7n) ?? null;
 
 export interface Mark {
   price: bigint;
@@ -30,12 +23,16 @@ export function PriceChart({
   marks,
   picked = null,
   onPick,
+  name = "XLM",
+  show = (price, isCost) => (isCost ? format.rate : format.price)(price),
 }: {
   past: bigint[] | null;
   price: bigint;
   marks: Mark[];
   picked?: number | null;
   onPick?: (index: number | null) => void;
+  name?: string;
+  show?: (price: bigint, isCost?: boolean) => string;
 }) {
   const points = [...(past ?? []), price].map(Number);
   const values = [...points, ...marks.map((mark) => Number(mark.price))];
@@ -59,7 +56,7 @@ export function PriceChart({
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
-        aria-label={`XLM is at ${format.price(price)}`}
+        aria-label={`${name} is at ${show(price)}`}
         {...(onPick && { onPointerDown: pick, onPointerMove: pick, onPointerLeave: () => onPick(null) })}
       >
         <defs>
@@ -92,7 +89,7 @@ export function PriceChart({
           className={isCost ? `cost ${y(points[0]) < y(price) ? "under" : "over"}` : undefined}
           style={{ top: `${(y(price) / HEIGHT) * 100}%` }}
         >
-          {label} {(isCost ? format.rate : format.price)(price)}
+          {label} {show(price, isCost)}
         </span>
       ))}
     </div>

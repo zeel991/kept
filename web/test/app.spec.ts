@@ -68,9 +68,9 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await slider.press("ArrowLeft");
       await expect(page.getByText(/Moving XLM/)).toBeHidden();
     };
-    await page.goto("/#/trade");
+    await page.goto("/#/trade/XLM");
     await expect(page.getByText("since yesterday")).toBeVisible();
-    await picture("trade-new");
+    await picture("xlm-new");
     await swap("Buy", "20", "Soroswap");
     await move(112);
     await picture("trade-up");
@@ -99,12 +99,60 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await picture("payment");
 
     // XLM falls past the low price, so just enough of it is sold.
-    if (size === "phone") await page.goto("/#/trade");
+    if (size === "phone") await page.goto("/#/trade/XLM");
     await move(72);
     await expect(page.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
     await picture("sold");
     await page.getByRole("button", { name: /Back to the real price/ }).click();
     await expect(page.getByText(/Moving XLM/)).toBeHidden();
+
+    // Our own market: gold up, which then pays a shop, and Bitcoin down.
+    await page.goto("/#/trade");
+    await expect(page.getByRole("link", { name: /Argentine peso/ })).toBeVisible();
+    await picture("markets");
+    await page.getByLabel("Search the markets").fill("gol");
+    await page.getByRole("link", { name: /Gold/ }).click();
+    await expect(page.getByText("since yesterday")).toBeVisible();
+    await picture("market");
+    const follow = async (side: "Up" | "Down", keys: string) => {
+      await page.getByRole("link", { name: side, exact: true }).click();
+      await expect(page.getByRole("button", { name: "$50" })).toBeVisible();
+      for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
+      await expect(page.getByText("You have $").first()).toBeVisible();
+      await picture(`open-${side.toLowerCase()}`);
+      await page.getByRole("button", { name: "Slide to open" }).press("Enter");
+      await expect(page.getByRole("heading", { name: /going (up|down)$/ })).toBeVisible();
+      await picture(`opened-${side.toLowerCase()}`);
+      await page.getByRole("link", { name: "Watch it" }).click();
+      await expect(page.getByText("Started at, with the fee")).toBeVisible();
+    };
+    const moveMarket = async (name: string, percent: number) => {
+      const slider = page.getByRole("slider", { name: `Practice price of ${name}` });
+      await slider.fill(String(percent + 1));
+      await slider.press("ArrowLeft");
+      await expect(page.getByText(`Moving ${name}`)).toBeHidden();
+    };
+    await follow("Up", "60");
+    await moveMarket("Gold", 112);
+    await expect(page.getByText(/^\+\$[67]\./).first()).toBeVisible();
+    await picture("position");
+    await page.getByRole("link", { name: "Pay from it" }).click();
+    await shop();
+    await picture("source-trade");
+    await pay("20");
+    await expect(page.getByText("Paid out of your trade")).toBeVisible();
+    await page.getByRole("link", { name: /Gold, up/ }).click();
+    await page.getByRole("button", { name: "Close it" }).click();
+    await expect(page.getByRole("button", { name: "Slide to close" })).toBeEnabled();
+    await picture("closing");
+    await page.getByRole("button", { name: "Slide to close" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Back in your account" })).toBeVisible();
+    await picture("closed");
+    await page.goto("/#/trade/BTC");
+    await follow("Down", "25");
+    await page.goto("/#/trade");
+    await expect(page.getByText("Your open trades")).toBeVisible();
+    await picture("markets-open");
 
     // Dollars that earn until a shop gets them.
     await page.goto("/#/earn");
@@ -145,8 +193,8 @@ for (const [size, viewport] of Object.entries(sizes)) {
 
     await page.goto("/#/");
     await picture("home");
-    await page.goto("/#/trade");
-    await picture("trade");
+    await page.goto("/#/trade/XLM");
+    await picture("xlm");
     await page.goto("/#/history");
     await expect(page.getByText("Meera", { exact: true })).toBeVisible();
     await picture("history");

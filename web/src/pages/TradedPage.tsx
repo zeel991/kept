@@ -1,7 +1,11 @@
 import { useAccount } from "../account";
 import * as format from "../lib/format";
 import { useTrades } from "../lib/trades";
+import { profitOf, useFollows, type Follow } from "../lib/follows";
+import { marketOf } from "../lib/trading";
 import { Coin, Line } from "../parts/bits";
+import { sideOf } from "../parts/FollowLine";
+import { MarketIcon } from "../parts/MarketIcon";
 import { Done } from "../parts/Done";
 import { Gain, rateOf } from "../parts/TradeLine";
 import { MissingPage } from "./MissingPage";
@@ -9,7 +13,9 @@ import { MissingPage } from "./MissingPage";
 export function TradedPage({ hash }: { hash: string }) {
   const { balances, lending } = useAccount();
   const { trades, cost } = useTrades();
+  const follow = useFollows().find((one) => one.hash === hash);
   const trade = trades.find((one) => one.hash === hash);
+  if (follow) return <FollowedPage follow={follow} />;
   if (!trade) return <MissingPage />;
   const { isBuy, xlm, dollars, profit } = trade;
   const dollarsText = format.dollars(BigInt(dollars));
@@ -47,6 +53,55 @@ export function TradedPage({ hash }: { hash: string }) {
           Earn {(lending.earns * 100).toFixed(0)}% until then
         </a>
       )}
+      <a className="button bare" href="#/trade/XLM">
+        Done
+      </a>
+    </Done>
+  );
+}
+
+/** The same for a trade that follows a price. */
+function FollowedPage({ follow }: { follow: Follow }) {
+  const { balances } = useAccount();
+  const { market, isUp, dollars, brought, number } = follow;
+  const profit = profitOf(follow);
+  const putIn = format.dollars(BigInt(dollars));
+  const { name, fee } = marketOf(market)!;
+  return (
+    <Done
+      amount={profit === null ? putIn : format.dollars(BigInt(brought!))}
+      title={profit === null ? `On ${name} going ${isUp ? "up" : "down"}` : "Back in your account"}
+      transaction={follow}
+      slip={
+        profit === null ? (
+          <Line
+            icon={<MarketIcon symbol={market} />}
+            title={sideOf(market, isUp)}
+            detail={`${fee}% is already in the price. Close it when you like`}
+          />
+        ) : (
+          <>
+            <Line
+              icon={<MarketIcon symbol={market} />}
+              title={
+                <>
+                  <Gain value={profit} /> {profit < 0n ? "loss" : "profit"}
+                </>
+              }
+              detail={`${sideOf(market, isUp)}. You had put in ${putIn}`}
+            />
+            <Line
+              icon={<Coin of="dollars" size={44} />}
+              title={`You have ${format.dollars(balances.dollars)}`}
+              detail="Ready to pay someone with"
+            />
+          </>
+        )
+      }
+    >
+      <a className="button light" href={profit === null ? `#/position/${number}` : "#/pay?from=dollars"}>
+        {profit === null ? "Watch it" : "Pay someone with it"}
+      </a>
       <a className="button bare" href="#/trade">
         Done
       </a>
