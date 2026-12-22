@@ -77,13 +77,29 @@ test("film", async ({ page }) => {
     await wait(4200);
   };
 
+  const drag = async (name: string, to: number, ms: number, start = "move") => {
+    const slider = app.getByRole("slider", { name: `Practice price of ${name}` });
+    await slider.evaluate((el) => el.closest("section")!.scrollIntoView({ behavior: "smooth", block: "end" }));
+    await wait(1100);
+    mark(start);
+    await wait(1000);
+    const box = (await slider.boundingBox())!;
+    const [low, high, now] = await slider.evaluate((el: HTMLInputElement) => [+el.min, +el.max, +el.value]);
+    const x = (value: number) => box.x + 10 * SCALE + ((value - low) / (high - low)) * (box.width - 20 * SCALE);
+    await go(x(now), box.y + box.height / 2, 500);
+    await page.mouse.down();
+    await go(x(to), box.y + box.height / 2, ms);
+    await wait(300);
+    await page.mouse.up();
+  };
+
   await page.route("**/stage", (route) => route.fulfill({ contentType: "text/html", body: STAGE }));
   await page.goto("/stage");
   await expect.poll(() => page.frame("app")?.url()).toMatch(/4173/);
   app = page.frame("app")!;
   await expect(app.getByText("You can pay up to")).toBeVisible();
   // Test dollars, before the film starts.
-  await open("#/trade/buy");
+  await open("#/trade/XLM/buy");
   await app.getByRole("button", { name: /500 of test dollars/ }).click();
   await expect(app.getByRole("button", { name: "$100" })).toBeVisible();
   await open("#/");
@@ -101,9 +117,59 @@ test("film", async ({ page }) => {
   await wait(3500);
 
   await tap(app.getByRole("link", { name: "Trade", exact: true }));
-  mark("trade");
+  mark("markets");
+  await wait(1900);
+  await page.mouse.move(195 * SCALE, 500 * SCALE);
+  for (let i = 0; i < 40; i++) {
+    await page.mouse.wheel(0, 14 * SCALE);
+    await wait(30);
+  }
+  await wait(700);
+  for (let i = 0; i < 40; i++) {
+    await page.mouse.wheel(0, -14 * SCALE);
+    await wait(18);
+  }
+  await wait(400);
+  await tap(app.getByRole("link", { name: /Bitcoin/ }));
+  mark("market");
+  await wait(2300);
+  await tap(app.getByRole("link", { name: "Up", exact: true }));
+  mark("open-amount");
+  await wait(700);
+  await type("100");
+  await slideToPay("open", "Slide to open", /goes up$/);
+  await tap(app.getByRole("link", { name: "Watch it" }));
+  mark("position");
+  await wait(1200);
+  await drag("Bitcoin", 118, 1700);
+  mark("move-set");
+  await expect(app.getByText(/Moving Bitcoin/)).toBeHidden();
+  await app.evaluate(() => document.querySelector(".ticker")!.scrollIntoView({ behavior: "smooth", block: "end" }));
+  mark("moved");
+  await wait(3500);
+  await tap(app.getByRole("link", { name: "Pay from it" }));
+  mark("from-who");
+  await wait(1200);
+  await tap(app.getByRole("button", { name: /A practice shop/ }));
+  await expect(app.getByText("Practice shop", { exact: true })).toBeVisible();
+  mark("from-amount");
+  await wait(900);
+  await type("40");
+  await wait(900);
+  await tap(app.getByRole("button", { name: "Review" }));
+  mark("from-review");
+  await slideToPay("from");
+  await tap(app.getByRole("link", { name: /Bitcoin, up/ }));
+  mark("rest");
+  await wait(2200);
+  await tap(app.getByRole("button", { name: "Close it" }));
+  mark("closing");
+  await slideToPay("close", "Slide to close", /^Back in/);
+
+  await open("#/trade/XLM");
   await expect(app.getByText("since yesterday")).toBeVisible();
-  await wait(3000);
+  mark("xlm");
+  await wait(2500);
   await tap(app.getByRole("link", { name: "Buy", exact: true }));
   mark("buy");
   await wait(900);
@@ -111,13 +177,12 @@ test("film", async ({ page }) => {
   await slideToPay("buy", "Slide to buy", /^Bought for/);
   await tap(app.getByRole("link", { name: "Done" }));
   await expect(app.getByText("since yesterday")).toBeVisible();
-  mark("bought");
-  await wait(3500);
+  await wait(1500);
 
   await tap(app.getByRole("link", { name: /Pay from this position/ }));
   mark("who");
   await wait(1300);
-  await tap(app.getByRole("button", { name: /A practice shop/ }));
+  await tap(app.getByRole("link", { name: /Practice shop/ }));
   await expect(app.getByText("Practice shop", { exact: true })).toBeVisible();
   mark("shop-amount");
   await wait(900);
@@ -132,20 +197,9 @@ test("film", async ({ page }) => {
   await wait(4500);
   const payment = new URL(app.url()).hash;
 
-  await open("#/trade");
-  const slider = app.getByRole("slider", { name: "Practice price of XLM" });
-  await slider.scrollIntoViewIfNeeded();
-  await wait(900);
-  mark("price");
-  await wait(1200);
-  const box = (await slider.boundingBox())!;
-  const [low, high, now] = await slider.evaluate((el: HTMLInputElement) => [+el.min, +el.max, +el.value]);
-  const x = (value: number) => box.x + 10 * SCALE + ((value - low) / (high - low)) * (box.width - 20 * SCALE);
-  await go(x(now), box.y + box.height / 2, 500);
-  await page.mouse.down();
-  await go(x(73), box.y + box.height / 2, 2200);
-  await wait(300);
-  await page.mouse.up();
+  await open("#/trade/XLM");
+  await expect(app.getByText("since yesterday")).toBeVisible();
+  await drag("XLM", 73, 2200, "price");
   mark("price-set");
   await expect(app.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
   mark("sold");
@@ -153,7 +207,7 @@ test("film", async ({ page }) => {
   await open(payment);
   mark("settled");
   await wait(3500);
-  await open("#/trade");
+  await open("#/trade/XLM");
   mark("reset");
   await app.getByRole("slider", { name: "Practice price of XLM" }).fill("99");
   await app.getByRole("slider", { name: "Practice price of XLM" }).press("ArrowRight");
