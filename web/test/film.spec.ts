@@ -118,15 +118,17 @@ test("film", async ({ page }) => {
   await wait(300);
   await page.mouse.up();
   mark("price-set");
-  await wait(2500);
-  await page.goto(payment);
-  mark("selling");
   await expect(page.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
   mark("sold");
   await wait(5000);
+  await page.goto(payment);
+  mark("settled");
+  await wait(3500);
   await page.goto("/#/account");
   mark("reset");
-  await page.getByRole("button", { name: /Back to the real price/ }).click();
+  await page.getByRole("slider", { name: "Practice price of XLM" }).fill("99");
+  await page.getByRole("slider", { name: "Practice price of XLM" }).press("ArrowRight");
+  await wait(1000);
   await expect(page.getByText(/Moving XLM/)).toBeHidden();
 
   await page.goto("/#/pay");
