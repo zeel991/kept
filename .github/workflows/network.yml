@@ -72,7 +72,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
       - run: which ffmpeg || (for i in 1 2 3; do timeout 60 sudo apt-get install -y -q ffmpeg > /dev/null && break; done)
-      - run: npx playwright test $([ '${{ inputs.only }}' = local ] || echo --config playwright.live.ts)
+      - run: npx playwright test --config playwright.${{ inputs.only == 'local' && 'config' || inputs.only || 'live' }}.ts
       - name: Keep the pictures on their own branch
         if: always()
         run: |
