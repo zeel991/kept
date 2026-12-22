@@ -128,7 +128,11 @@ export interface Sent {
 async function send(call: Call<unknown>): Promise<Sent> {
   const sent = await (await call).signAndSend();
   const hash = sent.sendTransactionResponse!.hash;
-  if (sent.getTransactionResponse?.status !== "SUCCESS") throw new Error(`Transaction ${hash} failed on the network.`);
+  const done = sent.getTransactionResponse;
+  if (done?.status !== "SUCCESS") {
+    const reason = done?.status === "FAILED" ? JSON.stringify(done.resultXdr.result) : "it didn't arrive in time";
+    throw new Error(`Transaction ${hash} failed on the network: ${reason}`);
+  }
   return { hash };
 }
 const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
