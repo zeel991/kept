@@ -140,16 +140,14 @@ jobs:
             target
           key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
-      - run: stellar contract build --package practice-market && ls -l target/wasm32v1-none/release/*.wasm
+      - run: stellar contract build --package seller && ls -l target/wasm32v1-none/release/*.wasm
       - run: |
           J=deployments/testnet.json; g() { jq -r ".$1" $J; }
           stellar keys generate maker --fund --overwrite
-          M=$(stellar contract deploy --source maker --wasm target/wasm32v1-none/release/practice_market.wasm -- --dollars "$(g dollars)" --xlm "$(g xlm)" --feed "$(g feed)")
-          echo "MARKET $M"
-          stellar keys generate mover --fund --overwrite
-          B=$(stellar contract invoke --id "$(g dollars)" --source mover -- balance --id "$(g bank)" | tr -d '"'); echo "BANK HAS $B"
-          stellar contract invoke --id "$(g bank)" --source mover --send yes -- give --to "$M" --amount "$B" || true
-          stellar contract invoke --id "$(g xlm)" --source mover --send yes -- transfer --from mover --to "$M" --amount 90000000000
-          echo "POOL HAS $(stellar contract invoke --id "$(g dollars)" --source mover -- balance --id "$(g pool)")"
-          echo "MARKET HAS $(stellar contract invoke --id "$(g dollars)" --source mover -- balance --id "$M")"
-          stellar contract invoke --id "$(g feed)" --source mover -- lastprice --asset "{\"Stellar\":\"$(stellar keys address mover)\"}"
+          stellar keys generate keeper --fund --overwrite
+          M=$(stellar contract deploy --source maker --wasm target/wasm32v1-none/release/seller.wasm -- --router CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD --xlm "$(g xlm)" --dollars "$(g dollars)")
+          echo "SELLER $M"
+          for days in 14 21 28 35 42 49; do
+            stellar contract extend --source keeper --wasm target/wasm32v1-none/release/seller.wasm --ledgers-to-extend $((days * 24 * 3600 / 5)) --durability persistent
+            stellar contract extend --source keeper --id "$M" --ledgers-to-extend $((days * 24 * 3600 / 5)) --durability persistent
+          done
