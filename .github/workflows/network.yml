@@ -129,7 +129,7 @@ jobs:
   market:
     if: inputs.step == 'market'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     env: { STELLAR_NETWORK: testnet }
     steps:
       - uses: actions/checkout@v4
@@ -140,14 +140,25 @@ jobs:
             target
           key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
-      - run: stellar contract build --package seller && ls -l target/wasm32v1-none/release/*.wasm
+      - run: stellar contract build && ls -l target/wasm32v1-none/release/*.wasm
+      - run: cargo test --workspace
       - run: |
           J=deployments/testnet.json; g() { jq -r ".$1" $J; }
-          stellar keys generate maker --fund --overwrite
-          stellar keys generate keeper --fund --overwrite
-          M=$(stellar contract deploy --source maker --wasm target/wasm32v1-none/release/seller.wasm -- --router CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD --xlm "$(g xlm)" --dollars "$(g dollars)")
-          echo "SELLER $M"
+          W=target/wasm32v1-none/release
+          for k in a b c keeper keeper2; do stellar keys generate $k --fund --overwrite; done
+          S=$(stellar contract deploy --source a --wasm $W/seller.wasm -- --router "$(g soroswap)" --xlm "$(g xlm)" --dollars "$(g dollars)")
+          echo "NEW seller $S"
+          P=$(stellar contract upload --source b --wasm $W/payment.wasm)
+          echo "NEW paymentCode $P"
+          D=$(stellar contract deploy --source c --wasm $W/desk.wasm -- --payment "$P" --setup "{\"pool\":\"$(g pool)\",\"dollars\":\"$(g dollars)\",\"xlm\":\"$(g xlm)\",\"feed\":\"$(g feed)\",\"price_of\":\"Payer\",\"mail\":\"$(g mail)\",\"seller\":\"$S\"}")
+          echo "NEW desk $D"
           for days in 14 21 28 35 42 49; do
-            stellar contract extend --source keeper --wasm target/wasm32v1-none/release/seller.wasm --ledgers-to-extend $((days * 24 * 3600 / 5)) --durability persistent
-            stellar contract extend --source keeper --id "$M" --ledgers-to-extend $((days * 24 * 3600 / 5)) --durability persistent
+            L=$((days * 24 * 3600 / 5))
+            stellar contract extend --source keeper --wasm $W/seller.wasm --ledgers-to-extend $L --durability persistent
+            stellar keys generate keeper --fund --overwrite
+            stellar contract extend --source keeper --wasm $W/payment.wasm --ledgers-to-extend $L --durability persistent
+            stellar keys generate keeper2 --fund --overwrite
+            stellar contract extend --source keeper2 --wasm $W/desk.wasm --ledgers-to-extend $L --durability persistent
+            stellar contract extend --source keeper2 --id "$S" --ledgers-to-extend $L --durability persistent
+            stellar contract extend --source keeper2 --id "$D" --ledgers-to-extend $L --durability persistent
           done

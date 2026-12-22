@@ -573,6 +573,7 @@ name = "desk"
 version = "0.1.0"
 dependencies = [
  "mail",
+ "seller",
  "shared",
  "soroban-sdk",
  "testkit",
@@ -1338,6 +1339,7 @@ dependencies = [
  "desk",
  "mail",
  "practice-price",
+ "seller",
  "shared",
  "soroban-sdk",
  "testkit",
@@ -1630,6 +1632,7 @@ version = "0.1.0"
 dependencies = [
  "shared",
  "soroban-sdk",
+ "testkit",
 ]
 
 [[package]]
