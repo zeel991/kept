@@ -142,6 +142,7 @@ function addRoom({ simulationData }: contract.AssembledTransaction<unknown>) {
 
 /** An account's transactions carry a running number, so each has to wait for the one before. */
 let lastSent: Promise<unknown> = Promise.resolve();
+let sentCount = 0;
 function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const turn = lastSent.then(work, work);
   lastSent = turn.catch(() => {});
@@ -149,6 +150,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 async function finish(ready: contract.AssembledTransaction<unknown>): Promise<Sent> {
+  sentCount++;
   const sent = await ready.signAndSend();
   const hash = sent.sendTransactionResponse!.hash;
   const done = sent.getTransactionResponse;
@@ -185,23 +187,30 @@ export interface Prepared {
   send: () => Promise<Sent>;
 }
 
-async function prepare<T>(call: Call<T>, idOf: (result: T) => string | null): Promise<Prepared> {
-  const ready = await call;
-  addRoom(ready);
+async function prepare<T>(start: () => Call<T>, idOf: (result: T) => string | null): Promise<Prepared> {
+  const tryOut = async () => {
+    const ready = await start();
+    addRoom(ready);
+    return ready;
+  };
+  const [ready, count] = await inTurn(async () => [await tryOut(), sentCount] as const);
   const fee = BigInt(ready.simulationData.transactionData.resourceFee) + BigInt(BASE_FEE);
-  return { id: idOf(ready.result), fee, send: () => inTurn(() => finish(ready)) };
+  // If the account has sent something since then, the number of this transaction is taken.
+  const send = () => inTurn(async () => finish(count === sentCount ? ready : await tryOut()));
+  return { id: idOf(ready.result), fee, send };
 }
 
 /** Opens a payment contract, which holds the loan and any dollars that wait. */
 export async function preparePayment(payer: Keypair, order: Order): Promise<Prepared> {
   const salt = crypto.getRandomValues(new Uint8Array(32));
-  const call = (await desk(payer)).pay({ payer: payer.publicKey(), keep: undefined, ...order, salt });
-  return prepare(call, (id) => id);
+  const client = await desk(payer);
+  return prepare(() => client.pay({ payer: payer.publicKey(), keep: undefined, ...order, salt }), (id) => id);
 }
 
 /** Dollars to an address need no payment contract. */
 export async function prepareTransfer(from: Keypair, to: string, amount: bigint): Promise<Prepared> {
-  return prepare((await token(addresses.dollars, from)).transfer({ from: from.publicKey(), to, amount }), () => null);
+  const client = await token(addresses.dollars, from);
+  return prepare(() => client.transfer({ from: from.publicKey(), to, amount }), () => null);
 }
 
 export interface PaymentView {

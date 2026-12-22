@@ -53,7 +53,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await expect(page.getByText("came back to you")).toBeVisible({ timeout: 150_000 });
     await picture("sold");
     await page.getByRole("button", { name: /Back to the real price/ }).click();
-    await expect(page.getByRole("button", { name: /Back to the real price/ })).toBeHidden();
+    await expect(page.getByText(/Moving XLM/)).toBeHidden();
 
     // An inbox, and a handle on X.
     await page.goto("/#/pay?to=meera.nair@gmail.com");
