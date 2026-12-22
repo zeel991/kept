@@ -69,7 +69,7 @@ function App() {
   const route = useRoute();
   const screen = useRef<HTMLDivElement>(null);
   const isTab = route.page !== "scan" && TABS.some(([page]) => page === route.page);
-  useEffect(() => screen.current?.scrollTo(0, 0), [route.page, route.id]);
+  useEffect(() => void screen.current?.scrollTo(0, 0), [route.page, route.id]);
   return (
     <>
       <aside className="beside">

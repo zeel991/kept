@@ -8,7 +8,10 @@ for (const [size, viewport] of Object.entries(sizes)) {
   test(`on a ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("pageerror", (error) => {
+      errors.push(error.message);
+      console.log(error.stack);
+    });
     page.on("console", (message) => message.type() === "error" && console.log(message.text().slice(0, 1500)));
     const picture = async (name: string) => {
       await page.waitForTimeout(700); // Lets the movement end.
