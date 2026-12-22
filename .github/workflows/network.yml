@@ -97,6 +97,8 @@ jobs:
       - run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
       - run: stellar contract build
       - run: ls -l target/wasm32v1-none/release/*.wasm
+      - if: inputs.only == ''
+        run: cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
       - run: cargo test -p real-network -- --ignored --nocapture --test-threads 1 $ONLY
         env:
           ONLY: ${{ inputs.only }}
