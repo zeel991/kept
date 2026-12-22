@@ -28,15 +28,14 @@ test("the keeper sells at a limit, and the rest comes back", async () => {
   console.log(id, "opened with XLM at", Number(price) / 1e7);
 
   const KEEPER_STATE = join(mkdtempSync(join(tmpdir(), "keeper-")), "state.json");
-  const look = () =>
-    console.log(
-      execFileSync("node", ["dist-keeper/keeper.js"], {
-        encoding: "utf8",
-        env: { ...process.env, KEEPER_ONCE: "1", KEEPER_STATE },
-      }).trim(),
-    );
+  const look = () => {
+    const env = { ...process.env, KEEPER_ONCE: "1", KEEPER_STATE };
+    const text = execFileSync("node", ["dist-keeper/keeper.js"], { encoding: "utf8", env }).trim();
+    console.log(text);
+    return text;
+  };
   for (let tries = 0; tries < 20; tries++) {
-    look();
+    expect(look()).toMatch(/[1-9]\d* loans were open/); // It has to find ours, even among older ones.
     if (!(await readPayment(id!))?.loan) break;
     await new Promise((done) => setTimeout(done, 60_000));
   }
