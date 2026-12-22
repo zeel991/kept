@@ -104,7 +104,12 @@ async function extend(keys: xdr.LedgerKey[]): Promise<void> {
   }
   // Too much for one transaction, so it goes in steps.
   const step = left + Math.floor((target - left) * (Number((MOST * 9n) / 10n) / Number(fee)));
-  await pay(keys, step, await tryToExtend(keys, step));
+  const stepFee = await tryToExtend(keys, step);
+  if (stepFee > MOST) {
+    console.log(`left out ${JSON.stringify(keys[0])}: ${step - left} ledgers more cost ${xlm(stepFee)}`);
+    return;
+  }
+  await pay(keys, step, stepFee);
   return extend(keys);
 }
 
