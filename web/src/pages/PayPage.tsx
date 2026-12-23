@@ -13,15 +13,16 @@ import {
   type Recipient,
 } from "../lib/chain";
 import { newSecret, secretText, toEmail, toHandle, UnsignedError } from "../lib/claim";
+import { canCross, CHAINS, prepareCrossing, readFloat, type CrossingSource } from "../lib/crossing";
 import * as format from "../lib/format";
 import { paySelling, type Quote } from "../lib/market";
 import { hasInbox } from "../lib/inbox";
-import { isFree, isPractice } from "../lib/network";
+import { isFree, isPractice, network } from "../lib/network";
 import { expectPayment, recordPayment, type Draft } from "../lib/pending";
 import { newAccount } from "../lib/practice";
 import { SPARE, xlmToKeep, xlmToSell } from "../lib/terms";
 import { profitOn } from "../lib/trades";
-import { partFor, payFromTrade, worthOf, type OpenTrade } from "../lib/trading";
+import { mostPartFor, partFor, payFromTrade, worthOf, type OpenTrade } from "../lib/trading";
 import { Amount, Avatar, Coin, Line, Problem, TopBar } from "../parts/bits";
 import { sideOf } from "../parts/FollowLine";
 import { MarketIcon } from "../parts/MarketIcon";
@@ -45,6 +46,14 @@ type Wait = keyof typeof WAITS;
 type Source = "keep" | "sell" | "dollars" | "earning" | `trade-${number}`;
 /** These pay out at once, so they can't wait for someone to collect. */
 const isAtOnce = (source: Source) => source === "sell" || source === "earning" || source.startsWith("trade");
+/** Whether this app can pay them here. */
+const canPay = (person: format.Person) =>
+  person.kind === "address" || (person.kind === "chain" ? canCross : hasInbox);
+/** What can pay them. A payment that waits can't come from what pays out at once. To another chain,
+ * the dollars come from the person, a trade or a sale, but not from a loan or Blend. */
+const canPayWith = (person: format.Person, source: Source) =>
+  person.kind === "address" ||
+  (person.kind === "chain" ? source !== "keep" && source !== "earning" : !isAtOnce(source));
 
 export function PayPage({ query }: { query: URLSearchParams }) {
   const { address } = useAccount();
@@ -52,7 +61,7 @@ export function PayPage({ query }: { query: URLSearchParams }) {
   const wanted = query.get("from") ?? "";
   const from = /^(keep|dollars|trade-\d+)$/.test(wanted) ? (wanted as Source) : undefined;
   const person = format.readPerson(to);
-  if (!person || person.value === address || (person.kind !== "address" && !hasInbox))
+  if (!person || person.value === address || !canPay(person))
     return <PersonStep start={to} from={from} />;
   return <AmountStep key={person.value} person={person} start={format.readDollars(query.get("amount") ?? "") ? query.get("amount")! : ""} from={from} />;
 }
@@ -76,7 +85,7 @@ function PersonStep({ start, from }: { start: string; from?: Source }) {
           className="search"
           onSubmit={(event) => {
             event.preventDefault();
-            if (person && person.value !== address && (person.kind === "address" || hasInbox))
+            if (person && person.value !== address && canPay(person))
               location.hash = payLink(person, from);
           }}
         >
@@ -94,9 +103,11 @@ function PersonStep({ start, from }: { start: string; from?: Source }) {
         </form>
         {person?.value === address ? (
           <p className="quiet">That is your own address. Pay someone else.</p>
-        ) : person && person.kind !== "address" && !hasInbox ? (
+        ) : person && !canPay(person) ? (
           <p className="quiet">
-            Paying an email address or a handle on X isn't open here yet. Pay a Stellar address for now.
+            {person.kind === "chain"
+              ? "Paying an address on another chain isn't open here yet. Pay a Stellar address for now."
+              : "Paying an email address or a handle on X isn't open here yet. Pay a Stellar address for now."}
           </p>
         ) : person ? (
           <a href={payLink(person, from)}>
@@ -113,7 +124,9 @@ function PersonStep({ start, from }: { start: string; from?: Source }) {
               <PracticeShop from={from} />
             )}
             {text && !people.length && (
-              <p className="quiet">Type a whole email address, an X handle with its @, or a Stellar address.</p>
+              <p className="quiet">
+                Type a whole email address, an X handle with its @, a Stellar address, or a 0x address on another chain.
+              </p>
             )}
           </>
         )}
@@ -166,6 +179,7 @@ const EXPLAINED = {
   email: "They collect it by sending one email",
   handle: "They collect it with an email from X",
   address: "Gets the dollars at once",
+  chain: "Gets USDC on Arc, Base, Ethereum or Arbitrum",
 };
 
 function AmountStep({ person, start, from }: { person: format.Person; start: string; from?: Source }) {
@@ -174,7 +188,8 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
   const [note, setNote] = useState("");
   const [source, setSource] = useState<Source>(() => {
     const own: Source = balances.dollars >= ONE ? "dollars" : "keep";
-    return !from || (person.kind !== "address" && isAtOnce(from)) ? own : from;
+    if (person.kind === "chain") return from && canPayWith(person, from) ? from : "dollars";
+    return !from || !canPayWith(person, from) ? own : from;
   });
   const [open, setOpen] = useState<"" | "source" | "review">("");
   const [limits, setLimits] = useState<Limits>({ low: (price * STANDARD.low) / 100n, high: (price * STANDARD.high) / 100n });
@@ -255,7 +270,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
     };
   }
   const choices = (Object.keys(sources) as Source[]).filter(
-    (one) => (person.kind === "address" || !isAtOnce(one)) && (one !== "earning" || earning > 0n),
+    (one) => canPayWith(person, one) && (one !== "earning" || earning > 0n),
   );
   const shown = sources[source] ?? sources.keep;
   return (
@@ -277,7 +292,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
         <button className="source" onClick={() => setOpen("source")}>
           <Line icon={shown.icon} title={shown.title} detail={problem ? <span className="wrong">{problem}</span> : shown.detail} end={<CaretUpDown />} />
         </button>
-        {from?.startsWith("trade-") && person.kind !== "address" && (
+        {from?.startsWith("trade-") && (person.kind === "email" || person.kind === "handle") && (
           <p className="small">A trade can only pay a shop or another Stellar address, so this comes from elsewhere.</p>
         )}
         <Problem text={unsigned} />
@@ -372,8 +387,10 @@ function Review({
   // The secret in the link of the payment that is prepared.
   const secret = useRef<Uint8Array | null>(null);
   const [wait, setWait] = useState<Wait>("7 days");
+  const [chain, setChain] = useState("arc");
   const [isEditing, setIsEditing] = useState(false);
-  const isWaiting = person.kind !== "address";
+  const isOtherChain = person.kind === "chain";
+  const isWaiting = person.kind === "email" || person.kind === "handle";
   const first = person.kind === "email" ? person.name.split(" ")[0] : person.name;
 
   // Every change runs the payment on the network without sending it. This finds its fee and any problem.
@@ -384,6 +401,31 @@ function Review({
     trial.restart("Checking with the network", async () => {
       await Promise.resolve();
       if (isStale) return;
+      if (isOtherChain) {
+        const float = await readFloat();
+        if (float < amount) {
+          throw new Error(
+            float < ONE
+              ? "Circle's test USDC for other chains has run out for now. Try again in a few hours."
+              : `For now, up to ${format.dollars(float)} can go to another chain`,
+          );
+        }
+        let from: CrossingSource;
+        if (quote) {
+          if (quote.venue !== network.exchange) {
+            throw new Error(`To another chain, XLM sells on ${network.exchange} only, and it can't fill this now. Pay with dollars.`);
+          }
+          from = { tag: "Sale", values: [atMost(quote.xlm)] };
+        } else if (picked) {
+          from = { tag: "Trade", values: [picked.trade.number, mostPartFor(picked.trade, picked.worth, amount)] };
+        } else {
+          await topUp(account, amount);
+          from = { tag: "Dollars", values: undefined };
+        }
+        const crossing = await prepareCrossing(account.key, from, amount, CHAINS[chain], person.value);
+        if (!isStale) setPrepared(crossing);
+        return;
+      }
       if (quote) {
         const sale = await paySelling(account.key, person.value, quote);
         if (!isStale) setPrepared(sale);
@@ -417,7 +459,7 @@ function Review({
       }
     });
     return () => void (isStale = true);
-  }, [isEditing, wait, quote]);
+  }, [isEditing, wait, quote, chain]);
 
   const submit = () =>
     paying.run("Paying", async () => {
@@ -431,6 +473,7 @@ function Review({
           amount: amount.toString(),
           keptXlm: kept?.toString() ?? null,
           secret: picked || quote || !secret.current ? undefined : secretText(secret.current),
+          chain: isOtherChain ? chain : undefined,
         },
         follow: picked ? { market: picked.trade.market, isUp: picked.trade.is_up, number: picked.trade.number } : undefined,
         sale: quote?.venue,
@@ -531,6 +574,22 @@ function Review({
             <dd>{format.xlm(atMost(quote.xlm))}</dd>
           </>
         )}
+        {isOtherChain && (
+          <>
+            <dt>Arrives on</dt>
+            <dd>
+              <select aria-label="Arrives on" value={chain} onChange={(event) => setChain(event.target.value)}>
+                {Object.entries(CHAINS).map(([key, one]) => (
+                  <option key={key} value={key}>
+                    {one.name}, its test network
+                  </option>
+                ))}
+              </select>
+            </dd>
+            <dt>Arrives as</dt>
+            <dd>USDC, through Circle</dd>
+          </>
+        )}
         <dt>Network fee</dt>
         <dd>
           {isPractice ? "Paid for you, on the test network" : prepared ? `At most ${format.xlm(prepared.fee, 2)}` : "Working it out…"}
@@ -550,6 +609,12 @@ function Review({
           </>
         )}
       </dl>
+      {isOtherChain && (
+        <p className="small">
+          Circle signs for it in a few minutes. Then the person you pay, or anyone, finishes it on {CHAINS[chain].name}.
+          {isPractice && " Here, your test dollars swap one for one for Circle's test USDC."}
+        </p>
+      )}
       <Problem text={trial.problem || paying.problem} />
       <Slide
         label="Slide to pay"

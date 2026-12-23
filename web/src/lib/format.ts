@@ -56,8 +56,8 @@ export function readDollars(text: string): bigint | null {
 }
 
 export interface Person {
-  kind: "address" | "email" | "handle";
-  /** What a payment needs: the address, the email address, or the handle without its @. */
+  kind: "address" | "email" | "handle" | "chain";
+  /** What a payment needs: the address, the email address, the handle without its @, or the address on another chain. */
   value: string;
   name: string;
   /** What stands under the name, if that says more. */
@@ -79,6 +79,9 @@ export function readPerson(text: string): Person | null {
       name: isShop ? "Practice shop" : short(value),
       detail: isShop ? short(value) : "Stellar address",
     };
+  }
+  if (/^0x[0-9a-fA-F]{40}$/.test(value)) {
+    return { kind: "chain", value, name: `${value.slice(0, 6)}…${value.slice(-4)}`, detail: "Address on another chain" };
   }
   const handle = readHandle(value);
   if (handle) return { kind: "handle", value: handle, name: value, detail: "on X" };

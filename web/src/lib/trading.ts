@@ -201,10 +201,15 @@ export async function closeTrade(person: Signer, { number, dollars }: OpenTrade,
 }
 
 /** Pays `to` out of a trade. What it takes of what was put in comes back as `sold`. */
+/** The most of a trade that paying `amount` may close, with room for the price to move a little. */
+export const mostPartFor = (trade: OpenTrade, worth: bigint, amount: bigint) => {
+  const part = partFor(trade, worth, amount);
+  return part + (part * SLIP) / 1000n + 1n;
+};
+
 export async function payFromTrade(person: Signer, trade: OpenTrade, worth: bigint, to: string, amount: bigint) {
   const client = await trading(person);
-  const part = partFor(trade, worth, amount);
-  const most = part + (part * SLIP) / 1000n + 1n;
+  const most = mostPartFor(trade, worth, amount);
   return prepare(
     () => client.pay({ person: person.publicKey(), number: trade.number, to, dollars: amount, most }),
     (sold) => ({ id: null, sold }),

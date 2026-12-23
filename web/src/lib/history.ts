@@ -22,6 +22,8 @@ export interface Entry {
   keptXlm: string | null;
   /** For a payment that waits: the secret in its link, which collecting needs. */
   secret?: string;
+  /** For a payment to another chain: which one, as in `CHAINS`. */
+  chain?: string;
   events: Event[];
 }
 

@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:network": "vitest run --config vitest.network.ts",
+    "test:crossing": "vitest run --config vitest.crossing.ts",
     "ready": "vitest run --config vitest.ready.ts",
     "keeper": "vite build --ssr keeper/keeper.ts --outDir dist-keeper --logLevel warn && node dist-keeper/keeper.js",
     "test:keeper": "VITE_NETWORK=rehearsal vite build --ssr keeper/keeper.ts --outDir dist-keeper --logLevel warn && vitest run --config vitest.rehearsal.ts",

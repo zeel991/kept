@@ -3,6 +3,8 @@ import { useAccount } from "../account";
 import { profitOf, useFollows } from "../lib/follows";
 import * as format from "../lib/format";
 import { collectNote } from "../parts/collectNote";
+import { CHAINS } from "../lib/crossing";
+import { CrossedLine } from "../parts/CrossedLine";
 import { useHistory } from "../lib/history";
 import { useTrades } from "../lib/trades";
 import { Coin, Line } from "../parts/bits";
@@ -30,7 +32,11 @@ export function PaidPage({ id }: { id: string }) {
   return (
     <Done
       amount={amount}
-      title={`${view?.isWaiting ? "Ready for" : "Paid to"} ${person.name}`}
+      title={
+        entry.chain
+          ? `Sent to ${person.name} on ${CHAINS[entry.chain]?.name ?? "another chain"}`
+          : `${view?.isWaiting ? "Ready for" : "Paid to"} ${person.name}`
+      }
       transaction={entry.events[0]}
       slip={
         <>
@@ -51,7 +57,8 @@ export function PaidPage({ id }: { id: string }) {
               />
             </a>
           )}
-          {!entry.keptXlm && !view?.isWaiting && (
+          {entry.chain && <CrossedLine hash={entry.events[0].hash} chainKey={entry.chain} to={person.value} />}
+          {!entry.keptXlm && !view?.isWaiting && !entry.chain && (
             <Line
               icon={<Coin of="dollars" size={44} />}
               title={person.name === "Practice shop" ? "The shop has its dollars" : "The dollars have arrived"}

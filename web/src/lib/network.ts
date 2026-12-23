@@ -18,6 +18,8 @@ interface Addresses {
   dollars: string;
   xlm: string;
   reflector: string;
+  /** Pays addresses on other chains through Circle's CCTP. Only the test network has it for now. */
+  crossing?: string;
 }
 interface Network {
   /** What the app calls it. */

@@ -1,6 +1,6 @@
 // Small pieces that several pages use.
 
-import { ArrowLeft, EnvelopeSimple, Storefront, User, XLogo } from "@phosphor-icons/react";
+import { ArrowLeft, EnvelopeSimple, GlobeHemisphereWest, Storefront, User, XLogo } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import usdc from "../images/usdc.svg";
 import xlm from "../images/xlm.svg";
@@ -25,15 +25,16 @@ const tintOf = (text: string) =>
 
 export function Avatar({ person, size = 44 }: { person: Person; size?: number }) {
   const { kind, value, name } = person;
-  const icon = name === "Practice shop" ? <Storefront /> : <User />;
+  const icon = name === "Practice shop" ? <Storefront /> : kind === "chain" ? <GlobeHemisphereWest /> : <User />;
+  const isPlain = kind === "address" || kind === "chain";
   return (
     <span
-      className={`avatar ${kind === "address" ? "plain" : tintOf(value)}`}
+      className={`avatar ${isPlain ? "plain" : tintOf(value)}`}
       style={{ width: size, height: size, fontSize: size * 0.33 }}
       aria-hidden="true"
     >
-      {kind === "address" ? icon : initials(name)}
-      {kind !== "address" && (
+      {isPlain ? icon : initials(name)}
+      {!isPlain && (
         <i className={kind}>{kind === "email" ? <EnvelopeSimple weight="fill" /> : <XLogo weight="bold" />}</i>
       )}
     </span>
