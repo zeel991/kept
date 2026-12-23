@@ -22,11 +22,16 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin
+          key: scout-tools-1
+      - name: Install the Stellar CLI, which Scout needs for this Soroban version
+        run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
       - name: CoinFabrik's Scout for Soroban
         run: |
           rustup toolchain install stable --profile minimal
-          cargo +stable install cargo-dylint dylint-link
-          cargo +stable install cargo-scout-audit
+          command -v cargo-scout-audit || cargo +stable install cargo-dylint dylint-link cargo-scout-audit
           for contract in payment desk mail seller pool-seller; do
             echo "::group::$contract"
             (cd contracts/$contract && cargo scout-audit --output-format md --output-path ../../scout-$contract.md) || echo "scout failed on $contract"
