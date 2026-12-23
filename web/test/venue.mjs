@@ -1,10 +1,11 @@
-const H='https://horizon-testnet.stellar.org', I='GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56', C='GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
+const H='https://horizon-testnet.stellar.org', R='https://soroban-testnet.stellar.org';
 const get=async(u)=>{try{const r=await fetch(u);return await r.json()}catch(e){return {error:String(e)}}};
-for (const [n,i] of [['blend',I],['circle',C]]) {
-  const b=await get(`${H}/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=USDC&buying_asset_issuer=${i}&limit=8`);
-  console.log('V BOOK',n,'bids',JSON.stringify(b.bids?.slice(0,8).map(x=>[x.price,x.amount])),'asks',JSON.stringify(b.asks?.slice(0,8).map(x=>[x.price,x.amount])));
-  const p=await get(`${H}/liquidity_pools?reserves=native,USDC:${i}`);
-  console.log('V POOLS',n,JSON.stringify(p._embedded?.records?.map(x=>[x.id,x.reserves.map(r=>r.amount),x.total_trustlines])));
-  for (const a of ['100','1000','5000']) { const q=await get(`${H}/paths/strict-send?source_asset_type=native&source_amount=${a}&destination_assets=USDC:${i}`); console.log('V PATH',n,a,JSON.stringify(q._embedded?.records?.slice(0,2).map(r=>[r.destination_amount,r.path.map(z=>z.asset_code)]))); }
-}
-for (const f of ['testnet.contracts.json','testnet.pairs.json','tokens.json']) { const j=await get(`https://raw.githubusercontent.com/soroswap/core/main/public/${f}`); console.log('V SOROSWAP',f,JSON.stringify(j).slice(0,1500)); }
+const rpc=async(method,params)=>(await (await fetch(R,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})).json());
+const s=await rpc('getFeeStats'); console.log('V FEES',JSON.stringify(s.result?.sorobanInclusionFee),JSON.stringify(s.result?.latestLedger));
+console.log('V HEALTH',JSON.stringify((await rpc('getHealth')).result));
+for(let i=0;i<4;i++){const l=await rpc('getLatestLedger');console.log('V LEDGER',Date.now()%1e6,l.result?.sequence);await new Promise(r=>setTimeout(r,1500));}
+const led=await get(`${H}/ledgers?order=desc&limit=120`);
+const rows=led._embedded?.records?.map(x=>[x.closed_at.slice(11,19),x.successful_transaction_count,x.failed_transaction_count,x.tx_set_operation_count]);
+console.log('V LEDGERS',JSON.stringify(rows?.filter((_,i)=>i%4==0)));
+for(const h of ['9e9cf352b8b60160b492f7f7a8f7608cb94b2a6d1387e3f9db78c2a3d3631282','7545f00fd6669616f5ca5df9ebd7abf05b78b6cd77cb95ad72e62161bc125851','9d47d7cc1f5a8404682245fac415c2f9a317d476a992c6d63586d7c105fdcfec']) console.log('V TX',h.slice(0,8),(await rpc('getTransaction',{hash:h})).result?.status);
+for (const id of ['state_target_soroban_size_bytes']) ;
