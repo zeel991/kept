@@ -78,7 +78,7 @@ test("without a connection it says so, and goes on afterwards", async ({ page })
   await page.goto("/#/trade");
   await expect(page.getByText("Bitcoin, up")).toHaveCount(1);
   await page.goto("/#/trade/BTC/up");
-  await expect(page.getByText("$450.00", { exact: true })).toBeVisible();
+  await expect(page.getByText("$150.00", { exact: true })).toBeVisible();
 });
 
 test("wrong links and amounts lead nowhere, and say so", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GIFT, topUp, useAccount, usePosition } from "../account";
+import { topUp, useAccount, usePosition, withGift } from "../account";
 import { atLeast, MOST_SWAP, ONE } from "../lib/chain";
 import * as format from "../lib/format";
 import { swap, type Quote } from "../lib/market";
@@ -38,7 +38,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
   const trade = (quote: Quote) =>
     task.run(isShort ? "Getting test dollars" : isBuy ? "Buying" : "Selling", async (say) => {
       try {
-        if (isShort) await topUp(account, balances.dollars + GIFT);
+        if (isShort) await topUp(account, withGift(amount!, balances.dollars));
         say(isBuy ? "Buying" : "Selling");
         const done = { ...(await swap(key, quote)), place: quote.venue };
         if (isBuy) rememberBuy(held, price, done);
@@ -78,7 +78,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
             title={isBuy ? format.dollars(balances.dollars) : format.xlm(balances.xlm)}
             detail={
               isShort
-                ? "You get $500 of test dollars as you slide"
+                ? "You get free test dollars as you slide"
                 : isBuy
                   ? "Yours to buy with"
                   : `Free to sell, worth ${format.worth(balances.xlm, price)}`

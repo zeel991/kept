@@ -1,7 +1,6 @@
 // Everything that this app asks of the contracts, or tells them.
 
 import {
-  BASE_FEE,
   contract,
   Keypair,
   Operation,
@@ -304,6 +303,8 @@ async function build<T>(start: () => Call<T>): Promise<contract.AssembledTransac
 
 /** The most that a transaction offers to be taken before others when the network is busy: a thousandth of an XLM. */
 const TO_GET_IN = 10_000n;
+/** The same in practice, for each step. The test network gets crowded too, and its XLM is free. */
+const TO_GET_IN_FREE = 2_000_000n;
 
 /** What the network can take for a transaction that has passed its trial run. */
 const feeOf = (ready: contract.AssembledTransaction<unknown>) => (storageFees.get(ready.simulation!)! * 6n) / 5n;
@@ -341,8 +342,8 @@ async function finish<T>(
 }
 
 async function payFeeFor(transaction: Transaction, fee: bigint) {
-  const payer = await payerOf(fee);
-  const outer = TransactionBuilder.buildFeeBumpTransaction(payer, `${10 * Number(BASE_FEE)}`, transaction, NETWORK);
+  const payer = await payerOf(fee + 2n * TO_GET_IN_FREE);
+  const outer = TransactionBuilder.buildFeeBumpTransaction(payer, `${TO_GET_IN_FREE}`, transaction, NETWORK);
   outer.sign(payer);
   return outer;
 }

@@ -74,7 +74,7 @@ export function EarnPage() {
           )}
           {isPractice && !balances.dollars && !earning && (
             <button className="button" disabled={task.isBusy} onClick={getDollars}>
-              Get $500 of test dollars first
+              Get $200 of test dollars first
             </button>
           )}
         </div>
