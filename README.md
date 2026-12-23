@@ -23,11 +23,13 @@ Around that, four more things work:
   by itself at your two prices, without anyone else's dollars.
 - **Earn** lends your spare dollars at Blend, and a payment to a shop can come straight from there.
 
-You can pay three kinds of people:
+You can pay four kinds of people:
 
 - **A Stellar address**, such as a shop. It gets the dollars in the same transaction.
 - **An email address.** The owner collects by sending one email. They need no app and no account.
 - **A handle on X.** The owner collects with one email of their own and one that X sent them.
+- **An address on another chain**, on Arc, Base, Ethereum or Arbitrum. It gets USDC through Circle's
+  [CCTP](https://developers.circle.com/cctp), out of anything a shop can be paid from.
 
 No server, company or signer decides who may collect. The contract checks the signature that Gmail,
 Outlook, iCloud or X already puts on every email (DKIM), and pays the address in the email's subject.
@@ -78,6 +80,7 @@ npm --prefix web run test:wallet        # the app with a wallet, as it would be 
 | [`payment`](contracts/payment) | One for each open payment. Holds the loan, the two prices and any dollars that wait. |
 | [`mail`](contracts/mail) | Reads a signed email: who sent it, what its subject says. Any contract can use it. |
 | [`seller`](contracts/seller) | Sells XLM on Soroswap to pay a shop or a loan. Holds nothing. |
+| [`crossing`](contracts/crossing) | Pays an address on another chain: takes the dollars, from a trade or by selling XLM if need be, and burns as much USDC through Circle's CCTP, in one transaction. Has no owner. |
 | [`trading`](contracts/trading) | Follows 19 prices up or down with dollars, against one pool. Has no owner, can't be changed. |
 | [`pool-seller`](contracts/pool-seller) | For the real network: sells XLM on Aquarius, as `seller` does on Soroswap. |
 | [`trading-next`](contracts/trading-next) | For the real network: the same trades, at prices that nobody can know when they ask. |
@@ -102,6 +105,18 @@ stocks.
 **Paying from a trade closes just enough of it.** The app says how much of what you put in that takes.
 The contract works it out again at its own price, and refuses if it would take over 0.5% more. This works for a Stellar
 address. For an email address or a handle, close the trade first and pay with the dollars.
+
+**Another chain gets USDC through Circle.** The [`crossing`](contracts/crossing) contract takes the
+dollars, from the payer's own, a trade that partly closes or XLM that is sold, and in the same
+transaction burns that much USDC with Circle's CCTP, naming the address on the other chain. Circle signs
+the burn, ours in under a minute, and anyone can then mint it there: the person paid, Pata's page with a
+wallet, or anyone else. Nobody has to trust Pata with that step. One payment may send at most $100.
+
+On the test network Pata's dollars are Blend's test dollars, not Circle's test USDC, and no market there
+swaps one for the other. So the contract keeps a float of Circle's test USDC, filled from
+[Circle's faucet](https://faucet.circle.com), and swaps one for one. The app says so on the review
+screen, and checks the float before it lets anyone pay. On the real network Blend lends Circle's USDC
+itself, so there is nothing to swap and no float.
 
 **XLM goes to Soroswap.** The app asks its router for a quote, shows how
 far that is from the live price, and signs for at most 1% worse. When you pay by selling, our
@@ -184,7 +199,7 @@ Storing anything there has become dear: a payment that keeps XLM can cost 30 tes
 is used again, and over 400 in a new one, which is more than a plain transaction can even offer. So the
 app opens a throwaway account that pays all the fees, in fee-bump transactions, and your XLM stays whole.
 
-These are from runs of `test:network`:
+These are from runs of `test:network` and, for Arc, `test:crossing`:
 
 | What | Transaction | What came after |
 | --- | --- | --- |
@@ -195,6 +210,7 @@ These are from runs of `test:network`:
 | Trading on Soroswap | [bought](https://stellar.expert/explorer/testnet/tx/be03a4777fec2c08d70dd7996497d9c32b21535714014e1c8e3126752979eee8) | [sold](https://stellar.expert/explorer/testnet/tx/c461ca8a76e649673971bfbf0e516c896961b7841eacc2f98bd1f78c0063c918), and [paid a shop by selling](https://stellar.expert/explorer/testnet/tx/c19d2a71bd4dcec1c223e9fa5a2591b935488c998d8c848d30feda9c15924178) |
 | A loan that ends early | | [paid off by selling on Soroswap](https://stellar.expert/explorer/testnet/tx/57a37b1fdc169f279d87ed4c8e4d1a04d34153b14141d797f30106ae7953e22d) |
 | $50 on gold going up | [opened](https://stellar.expert/explorer/testnet/tx/882af4c03ad1f83f7f158e8f1ed89a9436b0385e1db8675c3808d0c361ad4c31) | [paid a shop $20 out of it](https://stellar.expert/explorer/testnet/tx/6616d5c20f7b5013132883f3285a1567df0766466fb4047fa1c5df97e611d297), then [closed the rest](https://stellar.expert/explorer/testnet/tx/92be4499c34501513d9a3b3d1a5957b6d22178c1e6d43664b8cffb035b5a4440) |
+| $1 to a new address on Arc | [burnt on Stellar](https://stellar.expert/explorer/testnet/tx/326cd796f92070504303de8786f5389a2903c94e23df5a2c2fbb8cbb9fd446b5) | [minted on Arc](https://explorer.testnet.arc.io/tx/0xf53c6fe078b9c46f07e83c76a90e2f761ae2d9c5f27eaa99e33c284a693b22ad) once Circle had signed |
 | Dollars that earn | [put to work at Blend](https://stellar.expert/explorer/testnet/tx/d85067af2326a3e80e6ef591a0a842d062525a94d9ec4172d7b5d2a9a4a45198) | [paid a shop from there](https://stellar.expert/explorer/testnet/tx/aee29253faae7f0c010433e83141d561064288b18886cb1a35bb1f763ce3ade7) |
 
 The emails in those runs are signed with keys that the test makes itself. We also collected a payment
@@ -227,6 +243,9 @@ that we and a second reader tried, and the test for each.
 | Winning more than the pool has | Traders who are all right at once | The pool can pay every open trade twice what was put in. It can still lose all it has, and then nobody new can trade. |
 | Leaving a trade open for good | Its owner | After a week anyone may end it. Its worth goes to the owner. If the feed has died by then, what was put in goes back. |
 | Taking what waits in a contract | Its owner | It has none, and nobody can change its code. A mistake in it can't be fixed either. |
+| Sending to the wrong chain or address | The payer | The app only takes a 0x address of the right length, and the contract refuses an empty one. A wrong but valid address gets the USDC, and nobody can take it back. |
+| Emptying the float of test USDC | Anyone, on the test network | The contract refuses a payment that the float can't cover, before anything moves, and the app checks first. Only the test network has a float. |
+| Holding up the mint on the other chain | Anyone | Nobody can stop it. Circle's signature is public, and anyone may mint with it to the address that was named. |
 | Stopping payments | The desk's guardian | It can stop new payments and set how large they may be, and nothing else. Open payments still end as agreed. On the real network it starts at $500 a payment and $5,000 in all. |
 | Holding up an email | Whoever knows the claim mailbox (maildrop.cc is public) | Its name comes from the link's secret, so only someone with the link can fill it. They can delay a claim, not redirect it. You can also hand over a saved email yourself. |
 
@@ -238,6 +257,9 @@ And some limits:
 - **Dollars that earn can be stuck for a while** if all of them are lent out, and lenders carry a loss
   that Blend's insurance fund can't cover.
 - **Dollars count as $1.** The contract doesn't watch the price of USDC.
+- **The other chain needs a wallet to finish.** Circle's service that finishes a transfer by itself
+  doesn't take ones from Stellar yet, so someone has to send the last transaction there and pay its gas.
+  On Arc that gas is USDC.
 - **Your average price lives in your browser.** The chain has every trade, but the app doesn't read
   old ones back. Another browser starts a new practice account.
 - **The market for trades is an experiment.** For real money, whoever fills its pool takes the other side
