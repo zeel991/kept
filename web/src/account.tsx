@@ -22,7 +22,7 @@ import { dollars } from "./lib/format";
 import { isOpen, readHistory, useHistory, type Entry } from "./lib/history";
 import { recoverPayments } from "./lib/pending";
 import { isPractice, NOTICE, practice } from "./lib/network";
-import { giveDollars, newAccount } from "./lib/practice";
+import { giveDollars, makeReady, openPracticeAccount } from "./lib/practice";
 import { startBook, useTrades } from "./lib/trades";
 import { readTrading, type Board, type OpenTrade } from "./lib/trading";
 import { connected, walletOf } from "./lib/wallet";
@@ -58,8 +58,12 @@ let opening: Promise<Signer> | undefined;
 async function openAccount(): Promise<Signer> {
   if (connected) return walletOf(connected);
   const stored = localStorage.getItem(STORED);
-  if (stored) return Keypair.fromSecret(stored);
-  const key = await newAccount();
+  if (stored) {
+    const key = Keypair.fromSecret(stored);
+    makeReady(key);
+    return key;
+  }
+  const key = await openPracticeAccount();
   localStorage.setItem(STORED, key.secret());
   return key;
 }
@@ -102,6 +106,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [problem, setProblem] = useState("");
   /** Whether the last tries to read the network failed, so that what is on the screen may be old. */
   const [isBehind, setIsBehind] = useState(false);
+  const [isNew] = useState(() => !connected && !localStorage.getItem(STORED));
   const looks = useRef({ started: 0, shown: 0, failed: 0 });
   const refresh = useCallback(async () => {
     const count = looks.current;
@@ -143,9 +148,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           </button>
         </>
       ) : (
-        <p role="status">{connected ? "Opening your account" : localStorage.getItem(STORED)
-              ? "Opening your account"
-              : "Making you a practice account, with 10,000 test XLM"}</p>
+        <>
+          {isNew && <p className="idea">Pay straight from a trade, and keep the rest of it open.</p>}
+          <p role="status">
+            {isNew ? "Making you a practice account, with 10,000 test XLM" : "Opening your account"}
+          </p>
+        </>
       )}
     </main>
   );

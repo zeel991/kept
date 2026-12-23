@@ -102,8 +102,6 @@ export function OpenPage({ market, isUp, start }: { market: Market; isUp: boolea
           <dd>
             {fee}% in, {fee}% out
           </dd>
-          <dt>Can stay open</dt>
-          <dd>A week</dd>
         </dl>
         <Problem text={task.problem} />
         <Slide

@@ -267,7 +267,7 @@ async function payerOf(fee: bigint): Promise<Keypair> {
 /** An account's transactions carry a running number, so each has to wait for the one before. */
 let lastSent: Promise<unknown> = Promise.resolve();
 let sentCount = 0;
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
+export function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const turn = lastSent.then(work, work);
   lastSent = turn.catch(() => {});
   return turn;

@@ -1,7 +1,7 @@
 // Accounts and dollars for trying the app on the test network. Nothing here has any value.
 
 import { Keypair } from "@stellar/stellar-sdk";
-import { acceptDollars, borrowFor, giveXlm, ONE, server, takePracticeDollars } from "./chain";
+import { acceptDollars, borrowFor, giveXlm, inTurn, ONE, server, takePracticeDollars } from "./chain";
 import { isPoolFull, isRunOut } from "./explain";
 import { practice } from "./network";
 
@@ -10,6 +10,36 @@ export async function newAccount(): Promise<Keypair> {
   const account = await newCaller();
   await acceptDollars(account);
   return account;
+}
+
+/** Set until this browser's account can hold dollars. */
+const UNREADY = "pata.unready";
+
+/**
+ * A new account for this browser, as soon as it exists. It gets ready to receive dollars while its owner looks around.
+ * Everything that it sends after that waits for its turn, so nothing can come too early.
+ */
+export async function openPracticeAccount(): Promise<Keypair> {
+  const account = await newCaller();
+  localStorage.setItem(UNREADY, "yes");
+  makeReady(account);
+  return account;
+}
+
+/** Also ends what a page began that was closed too soon. */
+export function makeReady(account: Keypair) {
+  if (!localStorage.getItem(UNREADY)) return;
+  inTurn(async () => {
+    for (let triesLeft = 3; ; triesLeft--) {
+      try {
+        await acceptDollars(account);
+        return localStorage.removeItem(UNREADY);
+      } catch (error) {
+        if (!triesLeft) throw error;
+        await new Promise((done) => setTimeout(done, 1_500));
+      }
+    }
+  }).catch((error) => console.warn(error));
 }
 
 /** Gives `to` test dollars. If the practice contract has run out, a throwaway account borrows them. */

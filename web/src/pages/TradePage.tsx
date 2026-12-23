@@ -67,7 +67,7 @@ export function TradePage() {
               <Line
                 icon={<MarketIcon symbol={symbol} />}
                 title={name}
-                detail={symbol === "XLM" ? `You have ${format.xlm(held, 0)}` : symbol}
+                detail={symbol === "XLM" ? `${format.xlm(held, 0)} held` : symbol}
                 end={
                   <>
                     <Spark points={past} />
