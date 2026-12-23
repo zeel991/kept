@@ -29,4 +29,17 @@ auditor would decide whether that is so.
 
 ## What the tools found
 
-Cargo audit, cargo deny and Scout: being run now.
+**Cargo audit** (December 23) flags five crates. None of them is in the contracts that would run on the
+network: `cargo tree --target wasm32v1-none` finds none of them there. They come with the tools that run
+the tests on our own machines.
+
+| Crate | What it says | Where it comes from |
+| --- | --- | --- |
+| `rsa` 0.9 | Timing can leak a private key (RUSTSEC-2023-0071) | `testkit`, which signs test emails with keys made for the test. The contracts only check signatures, with our own code. |
+| `crypto-bigint` 0.5 | Some operations aren't constant-time (RUSTSEC-2026-0387) | The Soroban simulator that runs the tests |
+| `curve25519-dalek` 4.1 | A bug in one AVX-512 path (RUSTSEC-2026-0620) | The Soroban simulator |
+| `chrono`, `paste` | No longer maintained | The Soroban simulator |
+
+**Cargo deny** found nothing more about where the crates come from or which are banned.
+
+**Scout** (CoinFabrik's checks for Soroban): being run now.
