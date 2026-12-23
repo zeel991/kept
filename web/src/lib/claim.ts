@@ -115,10 +115,10 @@ export async function toHandle(handle: string, secret: Uint8Array): Promise<Reci
  * could list one of their own, write the claim themselves, and take the dollars back before the
  * recipient collects. The recipient checks here, before relying on the payment.
  */
-export async function strangeKeys(recipient: Recipient, domain: string): Promise<string[]> {
+export async function strangeKeys(recipient: Recipient, domain: string, find = findKeys): Promise<string[]> {
   if (recipient.tag === "Address") return [];
   const [to] = recipient.values;
-  const known = async (where: string) => new Set((await findKeys(where)).map((key) => key.id.join()));
+  const known = async (where: string) => new Set((await find(where)).map((key) => key.id.join()));
   const problems: string[] = [];
   if ("x_keys" in to) {
     const x = await known("x.com");

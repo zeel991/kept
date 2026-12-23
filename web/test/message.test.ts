@@ -1,6 +1,6 @@
 import { createHash, createSign, createVerify, generateKeyPairSync } from "node:crypto";
 import { expect, test } from "vitest";
-import { checkKey } from "../src/lib/claim";
+import { checkKey, strangeKeys } from "../src/lib/claim";
 import type { Recipient } from "../src/lib/chain";
 import { normalize, readHandle } from "../src/mail/address";
 import { keyId } from "../src/mail/keys";
@@ -95,4 +95,26 @@ test("says so when a provider signs with a key that the payer didn't know of", a
   await checkKey(message, mail, await inbox("ana@gmail.com", "new"));
   // Someone else's email is the contract's to refuse.
   await checkKey(message, mail, await inbox("bob@gmail.com", "old"));
+});
+
+test("warns when a payment accepts keys that the provider doesn't publish", async () => {
+  // A payer can list a key of their own, write the claim themselves and take the dollars first.
+  const key = async (domain: string, modulus: string) => ({ id: await keyId(domain, bytes(modulus)), modulus: bytes(modulus) });
+  const published: Record<string, Awaited<ReturnType<typeof key>>[]> = {
+    "gmail.com": [await key("gmail.com", "real")],
+    "x.com": [await key("x.com", "x")],
+  };
+  const find = async (domain: string) => published[domain] ?? [];
+  const code = new Uint8Array(32);
+  const inbox = (keys: Uint8Array[]): Recipient => ({ tag: "Email", values: [{ owner: new Uint8Array(32), keys, code }] });
+  const real = published["gmail.com"][0].id;
+  const own = (await key("gmail.com", "the payer's")).id;
+  expect(await strangeKeys(inbox([real]), "gmail.com", find)).toEqual([]);
+  expect(await strangeKeys(inbox([real, own]), "gmail.com", find)).toEqual(["gmail.com"]);
+  const handle = (x: Uint8Array): Recipient => ({
+    tag: "Handle",
+    values: [{ name: new Uint8Array(32), x_keys: [x], mail_keys: [real], code }],
+  });
+  expect(await strangeKeys(handle(published["x.com"][0].id), "x.com", find)).toEqual([]);
+  expect(await strangeKeys(handle((await key("x.com", "fake")).id), "x.com", find)).toEqual(["x.com"]);
 });
