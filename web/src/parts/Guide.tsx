@@ -16,7 +16,7 @@ const end = () => isOver.change(() => true);
 
 const STEPS = [
   { title: "Put $50 on gold going up", detail: "Real prices, free test dollars" },
-  { title: "Move its price 12% your way", detail: "For you alone, so you needn't wait for the market" },
+  { title: "Move its price 12% your way", detail: "Only for you, so there's no waiting" },
   { title: "Pay a shop $20 out of that trade", detail: "Just enough of it closes, in one transaction" },
   { title: "See the rest of it still open", detail: "Pay from it again, or close it" },
 ];

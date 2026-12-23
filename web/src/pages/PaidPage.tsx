@@ -37,7 +37,7 @@ export function PaidPage({ id }: { id: string }) {
             <Line
               icon={<span className="avatar plain">{person.kind === "email" ? <EnvelopeSimple /> : <XLogo />}</span>}
               title={`Now send ${first} the link`}
-              detail={`Nobody else tells them. Yours again after ${format.date(view.terms.expires)}`}
+              detail={`Yours again after ${format.date(view.terms.expires)}`}
             />
           )}
           {entry.keptXlm && (
@@ -65,7 +65,7 @@ export function PaidPage({ id }: { id: string }) {
                 detail={
                   <>
                     {rest !== null && `${sideOf(follow.market, follow.isUp)}. `}
-                    <Gain value={profitOf(follow)!} /> {profitOf(follow)! < 0n ? "loss" : "profit"} on what you paid
+                    <Gain value={profitOf(follow)!} /> {profitOf(follow)! < 0n ? "loss" : "profit"} taken
                   </>
                 }
                 end={<CaretRight />}
