@@ -1,4 +1,4 @@
-// Slide to pay. A keyboard or a screen reader can press it instead.
+// Slide to pay, so that no stray touch pays. A mouse, a keyboard or a screen reader can press it instead.
 
 import { ArrowRight, CircleNotch } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
@@ -24,11 +24,13 @@ export function Slide({
   const onMove = (event: PointerEvent) => {
     if (start.current !== null) setMoved(Math.min(Math.max(event.clientX - start.current, 0), room()));
   };
-  const onEnd = () => {
+  const onEnd = ({ type, pointerType }: PointerEvent) => {
     if (start.current === null) return;
     start.current = null;
-    if (moved > room() * 0.8 && !isDisabled) finish();
-    else setMoved(0);
+    const isTap = type === "pointerup" && moved < 6;
+    if (!isDisabled && (moved > room() * 0.8 || (isTap && pointerType === "mouse"))) return finish();
+    setMoved(isTap ? 54 : 0);
+    if (isTap) setTimeout(() => start.current === null && setMoved((now) => (now === 54 ? 0 : now)), 320); // Shows how.
   };
   const finish = () => {
     setMoved(room());

@@ -1,10 +1,12 @@
 import { ArrowUpRight, CaretRight } from "@phosphor-icons/react";
-import { useAccount } from "../account";
+import { useAccount, usePosition } from "../account";
 import * as format from "../lib/format";
 import { addresses, isPractice, network, practice } from "../lib/network";
 import { connected, switchTo } from "../lib/wallet";
 import { Amount, Coin, Line } from "../parts/bits";
 import { ConnectWallet } from "../parts/ConnectWallet";
+import { sideOf, useInTrades } from "../parts/FollowLine";
+import { MarketIcon } from "../parts/MarketIcon";
 
 const CONTRACTS = [
   ["Opens payments", addresses.desk],
@@ -21,7 +23,9 @@ const CONTRACTS = [
 ];
 
 export function AccountPage() {
-  const { address, balances, price, earning, lending } = useAccount();
+  const { address, balances, price, earning, lending, openTrades } = useAccount();
+  const { kept, loans } = usePosition();
+  const inTrades = useInTrades();
   const rate = (lending.earns * 100).toFixed(0);
   return (
     <main className="page tab">
@@ -45,6 +49,26 @@ export function AccountPage() {
             end={<CaretRight />}
           />
         </a>
+        {openTrades.length > 0 && (
+          <a href="#/trade">
+            <Line
+              icon={<MarketIcon symbol={openTrades[0].market} />}
+              title={`${format.dollars(inTrades)} in trades`}
+              detail={openTrades.map(({ market, is_up }) => sideOf(market, is_up)).join("; ")}
+              end={<CaretRight />}
+            />
+          </a>
+        )}
+        {loans.length > 0 && (
+          <a href={loans.length > 1 ? "#/history" : `#/payment/${loans[0].entry.id}`}>
+            <Line
+              icon={<Coin of="xlm" />}
+              title={`${format.xlm(kept)} set aside`}
+              detail={`For ${format.dollars(loans.reduce((sum, { loan }) => sum + loan.owed, 0n))} that you borrowed`}
+              end={<CaretRight />}
+            />
+          </a>
+        )}
       </div>
       <section>
         <h2>{connected ? `Your ${connected.name} wallet` : "Use your own wallet"}</h2>

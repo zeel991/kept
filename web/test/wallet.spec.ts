@@ -63,7 +63,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     wallet.says = "yes";
     const before = wallet.asked;
     await slide("Slide to pay");
-    await expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^(Paid to|Ready for) / })).toBeVisible();
     expect(wallet.asked).toBe(before + 1);
     await picture("paid");
     await page.reload(); // The account and its history are still there.
@@ -85,7 +85,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.getByRole("button", { name: /delete/i }).click();
     await page.getByRole("button", { name: "Review" }).click();
     await slide("Slide to pay");
-    await expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^(Paid to|Ready for) / })).toBeVisible();
 
     await page.goto("/#/account");
     await picture("account");

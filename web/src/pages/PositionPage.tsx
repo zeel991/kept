@@ -5,6 +5,7 @@ import * as format from "../lib/format";
 import { closeTrade, marketOf, type OpenTrade } from "../lib/trading";
 import { Amount, Line, Problem, TopBar } from "../parts/bits";
 import { FollowLine, sideOf, useWorth } from "../parts/FollowLine";
+import { NextStep } from "../parts/Guide";
 import { MarketIcon } from "../parts/MarketIcon";
 import { Practice, Practiced } from "../parts/Practice";
 import { PriceChart } from "../parts/PriceChart";
@@ -68,13 +69,14 @@ export function PositionPage({ number }: { number: number }) {
               name={name}
               show={format.quote}
             />
+            <NextStep after={2}>{null}</NextStep>
           </>
         )}
         <div className="panel">
           <dl className="bare">
             <dt>{name} now</dt>
             <dd>{quote ? format.quote(quote.price) : "Not known"}</dd>
-            <dt>Started at, with the fee</dt>
+            <dt>Price you got in at</dt>
             <dd>{format.quote(start)}</dd>
             <dt>Opened</dt>
             <dd>

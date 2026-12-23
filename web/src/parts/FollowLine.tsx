@@ -14,6 +14,15 @@ export function useWorth(trade: OpenTrade | undefined): bigint | null {
   return trade && quote ? worthOf(trade, quote.price) : null;
 }
 
+/** What all open trades are worth. One without a recent price counts as what was put in. */
+export function useInTrades(): bigint {
+  const { openTrades, board } = useAccount();
+  return openTrades.reduce((sum, trade) => {
+    const quote = board[trade.market];
+    return sum + (quote ? worthOf(trade, quote.price) : trade.dollars);
+  }, 0n);
+}
+
 /** An open trade in a list. */
 export function FollowedTrade({ trade }: { trade: OpenTrade }) {
   const worth = useWorth(trade);

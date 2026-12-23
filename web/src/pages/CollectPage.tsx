@@ -177,7 +177,8 @@ export function CollectPage({ id }: { id: string }) {
           <h2>{steps === 2 ? "2. Send this email" : "Send this email"}</h2>
           <p>
             From {isForHandle ? "the address that X writes to" : "the address that was paid"}, with the subject as it is.
-            Your email provider signs it, and that signature is the proof.
+            Your email provider signs it, and that signature is the proof. The subject names this payment and the account
+            that gets it, so the dollars can go nowhere else. Nobody asks you for a password or a code.
           </p>
           <dl className="letter">
             <dt>To</dt>

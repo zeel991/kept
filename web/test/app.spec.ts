@@ -27,7 +27,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await expect(slide).toBeEnabled();
       await picture(`review-${keys}`);
       await slide.press("Enter");
-      await expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^(Paid to|Ready for) / })).toBeVisible();
       await picture(`paid-${keys}`);
     };
 
@@ -127,7 +127,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await expect(page.getByRole("heading", { name: /goes (up|down)$/ })).toBeVisible();
       await picture(`opened-${side.toLowerCase()}`);
       await page.getByRole("link", { name: "Watch it" }).click();
-      await expect(page.getByText("Started at, with the fee")).toBeVisible();
+      await expect(page.getByText("Price you got in at")).toBeVisible();
     };
     const moveMarket = async (name: string, percent: number) => {
       const slider = page.getByRole("slider", { name: `Practice price of ${name}` });

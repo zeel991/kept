@@ -8,8 +8,9 @@ import { payLink } from "./PayPage";
 /** Where a code or a pasted link leads in this app, or `null` if it's for something else. */
 export function followText(text: string): string | null {
   const value = text.trim();
-  const own = value.match(/#\/(?:pay\?\S+|collect\/C[A-Z2-7]{55}-\d+)$/)?.[0];
-  if (own) return own;
+  const own = value.match(/#\/(?:pay\?\S+|(?:collect|paid|payment)\/C[A-Z2-7]{55}-\d+)$/)?.[0];
+  // Whoever paid may have copied the address of their own page.
+  if (own) return own.replace(/^#\/(paid|payment)\//, "#/collect/");
   // Stellar wallets show codes in this form, which SEP-7 describes.
   const wallet = value.startsWith("web+stellar:pay?") && new URLSearchParams(value.split("?")[1]);
   const person = readPerson(wallet ? (wallet.get("destination") ?? "") : value);

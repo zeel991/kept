@@ -51,7 +51,7 @@ export function Done({
       <h1>{amount}</h1>
       <h2>{title}</h2>
       <a className="when" href={url} target="_blank" rel="noreferrer">
-        {format.date(time)}, {format.time(time)}
+        {format.date(time)}, {format.time(time)}. <u>See it on Stellar</u>
       </a>
       <div className="slip">{slip}</div>
       <footer>{children}</footer>

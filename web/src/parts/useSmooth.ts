@@ -17,7 +17,9 @@ export function useSmooth<T extends bigint | null>(value: T): T {
       if (left) frame = requestAnimationFrame(step);
     };
     let frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    // A window behind others gets hardly any frames, and must not show an old amount for that.
+    const end = setTimeout(() => setShown(value), LASTS + 150);
+    return () => (cancelAnimationFrame(frame), clearTimeout(end));
   }, [value]);
   return shown ?? value;
 }

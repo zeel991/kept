@@ -14,11 +14,11 @@ import { ONE } from "../lib/chain";
 import { hasInbox } from "../lib/inbox";
 import { isPractice, network, NOTICE } from "../lib/network";
 import { useTrades } from "../lib/trades";
-import { MARKETS, worthOf } from "../lib/trading";
+import { MARKETS } from "../lib/trading";
 import { Amount, Avatar, Coin, Line } from "../parts/bits";
 import { EarnLine } from "../parts/EarnLine";
 import { EntryLine } from "../parts/EntryLine";
-import { FollowedTrade } from "../parts/FollowLine";
+import { FollowedTrade, useInTrades } from "../parts/FollowLine";
 import { Guide } from "../parts/Guide";
 import { Lines, Wordmark } from "../parts/Mark";
 import { useSmooth } from "../parts/useSmooth";
@@ -36,16 +36,13 @@ export function recentPeople(): format.Person[] {
 }
 
 export function HomePage() {
-  const { balances, price, earning, board, payments, openTrades } = useAccount();
+  const { balances, price, earning, payments, openTrades } = useAccount();
   const history = useHistory();
   const { trades } = useTrades();
   const people = recentPeople().slice(0, 5);
   const { held, loans } = usePosition();
   const dollars = balances.dollars + earning;
-  const inTrades = openTrades.reduce(
-    (sum, trade) => sum + (board[trade.market] ? worthOf(trade, board[trade.market].price) : trade.dollars),
-    0n,
-  );
+  const inTrades = useInTrades();
   const owed = loans.reduce((sum, { loan }) => sum + loan.owed, 0n);
   const all = format.dollars(useSmooth((held * price) / ONE + dollars + inTrades - owed)).split(".");
   const parts = [
