@@ -12,6 +12,9 @@ test.beforeEach(({ page }) => {
 });
 
 const slide = (page: Page) => page.getByRole("button", { name: "Slide to pay" });
+test.beforeEach(({ context }) => {
+  context.on("console", (message) => message.type() === "error" && console.log(`SAID ${message.text().slice(0, 700)}`));
+});
 const type = async (page: Page, keys: string) => {
   for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
 };
