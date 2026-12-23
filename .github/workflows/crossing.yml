@@ -1,0 +1,76 @@
+name: pay another chain
+# Pays an address on Arc from Pata through Circle's CCTP, the whole way. Circle's faucet takes a
+# person, so it goes in three runs:
+#   step "keys": makes a throwaway Stellar account and Arc key, kept for a day, and prints where
+#                Circle's faucet should send test USDC.
+#   step "fill": moves the Stellar account's USDC into the contract that pays other chains.
+#   step "arc":  pays a new Arc address $1, waits for Circle's signature and mints it on Arc,
+#                with the Arc key paying for gas.
+# "fill" and "arc" take the id of the "keys" run.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: keys, fill or arc
+        default: keys
+      keys:
+        description: The id of the run that made the keys
+        default: ""
+permissions:
+  contents: read
+  actions: read
+env:
+  STELLAR_NETWORK: testnet
+  USDC: CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
+  ISSUER: GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Stellar CLI
+        run: curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz | sudo tar xz -C /usr/local/bin
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: cd web && npm ci && npm i --no-save viem@2
+
+      - name: Make the keys
+        if: inputs.step == 'keys'
+        run: |
+          mkdir keys
+          stellar keys generate filler --fund
+          stellar tx new change-trust --source filler --line "USDC:$ISSUER" >/dev/null
+          stellar keys secret filler > keys/stellar
+          stellar keys address filler > keys/stellar.address
+          cd web && node --input-type=module -e '
+            import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+            import { writeFileSync } from "node:fs";
+            const key = generatePrivateKey();
+            writeFileSync("../keys/arc", key);
+            console.log(`Arc: ${privateKeyToAccount(key).address}`);
+          '
+          echo "Stellar: $(stellar keys address filler)"
+      - uses: actions/upload-artifact@v4
+        if: inputs.step == 'keys'
+        with: { name: keys, path: keys, retention-days: 1 }
+
+      - uses: actions/download-artifact@v4
+        if: inputs.step != 'keys'
+        with: { name: keys, path: keys, run-id: "${{ inputs.keys }}", github-token: "${{ github.token }}" }
+
+      - name: Fill the float
+        if: inputs.step == 'fill'
+        run: |
+          CROSSING=$(jq -er .crossing deployments/testnet.json)
+          SECRET=$(cat keys/stellar) FILLER=$(cat keys/stellar.address)
+          balance() { stellar contract invoke --id "$USDC" --source "$SECRET" --send no -- balance --id "$1" | tr -d '"'; }
+          HAVE=$(balance "$FILLER")
+          echo "The account has $HAVE"
+          [ "$HAVE" != 0 ] && stellar contract invoke --id "$USDC" --source "$SECRET" -- transfer --from "$FILLER" --to "$CROSSING" --amount "$HAVE"
+          echo "The float holds $(balance "$CROSSING")"
+
+      - name: Pay an address on Arc, the whole way
+        if: inputs.step == 'arc'
+        working-directory: web
+        run: ARC_KEY=$(cat ../keys/arc) npm run test:crossing
