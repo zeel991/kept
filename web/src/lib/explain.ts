@@ -68,7 +68,7 @@ export function explain(error: unknown, asked: Asked = "payment"): string {
     return "Storing this payment costs too much on the network right now. Try again later.";
   }
   if (/queue full|retry later/i.test(text)) return "The network is busy. Try again in a moment.";
-  if (text.includes("failed on the network") || text.includes("tx_bad_seq")) {
+  if (text.includes("failed on the network") || /tx_bad_seq|TRY_AGAIN_LATER/.test(text)) {
     return "Something else got in first, so nothing was sent. Try again.";
   }
   if (/fetch|network|timeout/i.test(text)) return "The network didn't answer. Check your connection and try again.";
