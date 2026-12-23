@@ -45,8 +45,9 @@ sign up for, and no key or wallet to add. You can connect your own under **Accou
 minute**, on the first screen, takes you through the first two of these steps:
 
 1. Open **Trade**, pick **Gold**, press **Up** and put $50 in. The test dollars are free, and come by
-   themselves. Press **Watch it**, then drag **Try another price** up. It stands beside the app, or
-   further down on a phone, and moves gold for your account only. Your profit follows it.
+   themselves. Press **Watch it**, then open **Demo tool: try another price of Gold** and drag it up.
+   It stands beside the app, or further down on a phone, and moves gold for your account only. Every
+   other price stays the real one. Your profit follows it.
 2. Press **Pay from it**, pick **A practice shop**, type 20 and slide to pay. The shop has its dollars,
    and the rest of your trade is still open. **Close it** brings that back.
 3. Pay the shop another $40. Tap the line above the keys to pick **Keep my XLM**: the shop has its
