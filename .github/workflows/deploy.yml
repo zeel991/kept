@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: Leave empty for everything, or "desk" for the desk and the payment code alone
+        description: Leave empty for everything, "desk" for the desk and the payment code alone, or "crossing" for payments to other chains
         default: ""
 permissions:
   contents: read
@@ -27,4 +27,4 @@ jobs:
       - run: cargo test --workspace
       - name: Deploy
         env: { ONLY: "${{ inputs.only }}" }
-        run: bash scripts/deploy.sh $ONLY
+        run: if [ "$ONLY" = crossing ]; then bash scripts/deploy-crossing.sh; else bash scripts/deploy.sh $ONLY; fi

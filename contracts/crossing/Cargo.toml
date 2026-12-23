@@ -1,0 +1,17 @@
+[package]
+name = "crossing"
+description = "Pays an address on another chain with Circle's CCTP, out of anything that Pata pays from."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
