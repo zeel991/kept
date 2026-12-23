@@ -116,7 +116,7 @@ fn what_the_payer_signs_works_whichever_free_contract_they_get() {
     // the desk, not for that contract, so her payment still goes through, in another contract.
     let market = Market::open(ONE / 4);
     let (env, desk) = (&market.env, open_desk(&market));
-    let (ana, ben, shop) = (market.person(1_000, 0), market.person(1_000, 0), market.person(0, 0));
+    let (ana, ben, shop) = (market.person(1_000, 100), market.person(1_000, 0), market.person(0, 0));
     let to = Recipient::Address(shop.clone());
     let (first, _) = desk.pay(&ana, &to, &(40 * ONE), &Some(KEEP), &0, &salt(env));
     payment::Client::new(env, &first).close(&1, &(50 * ONE));
@@ -138,7 +138,7 @@ fn the_guardian_can_stop_new_payments_but_not_the_ones_that_are_open() {
     let guardian = Address::generate(&market.env);
     let rules = Rules { guardian: guardian.clone(), paused: false, most_each: 50 * ONE, most_total: 100 * ONE };
     let (env, desk) = (&market.env, open_desk_with(&market, rules));
-    let (payer, shop) = (market.person(1_000, 0), market.person(0, 0));
+    let (payer, shop) = (market.person(1_000, 100), market.person(0, 0));
     let to = Recipient::Address(shop.clone());
     let (open, _) = desk.pay(&payer, &to, &(40 * ONE), &Some(KEEP), &0, &salt(env));
     desk.pause(&true);
