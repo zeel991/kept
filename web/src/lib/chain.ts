@@ -277,8 +277,30 @@ const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(1
 
 /** The network took the transaction and undid all of it, except for the fee. */
 export class FailedOnNetwork extends Error {}
-/** The network took nothing: this account's number was used already, by another tab or before a server knew of it. */
-class OldNumber extends FailedOnNetwork {}
+/** The network took nothing, because the server that was asked hasn't seen this account's last transaction yet. */
+class TooSoon extends FailedOnNetwork {}
+
+// Every transaction of an account carries the next number. The network's servers aren't all equally fast, so one of them
+// may still give out a number that is used already, also by another tab of this browser.
+const LAST = "pata.last";
+const storage = "localStorage" in globalThis ? localStorage : new Map<string, string>();
+const readLast = (): [account: string, number: string][] =>
+  JSON.parse((storage instanceof Map ? storage.get(LAST) : storage.getItem(LAST)) ?? "[]");
+const lastNumber = (account: string) => BigInt(readLast().find(([one]) => one === account)?.[1] ?? 0);
+function keepLast({ source, sequence }: Transaction) {
+  const all = JSON.stringify([[source, sequence], ...readLast().filter(([one]) => one !== source)].slice(0, 8));
+  storage instanceof Map ? storage.set(LAST, all) : storage.setItem(LAST, all);
+}
+const isNew = ({ source, sequence }: Transaction) => BigInt(sequence) > lastNumber(source);
+
+/** Builds a transaction with a number that isn't used yet. */
+async function build<T>(start: () => Call<T>): Promise<contract.AssembledTransaction<T>> {
+  for (let triesLeft = 8; ; triesLeft--) {
+    const ready = await start();
+    if (!ready.built || isNew(ready.built) || !triesLeft) return ready;
+    await pause(1_000);
+  }
+}
 
 /** The most that a transaction offers to be taken before others when the network is busy: a thousandth of an XLM. */
 const TO_GET_IN = 10_000n;
@@ -331,10 +353,11 @@ async function deliver(transaction: Parameters<rpc.Server["sendTransaction"]>[0]
   const { hash, status, errorResult } = await server.sendTransaction(transaction);
   if (status !== "PENDING") {
     const reason = JSON.stringify(errorResult);
-    const NotTaken = reason?.includes("tx_bad_seq") ? OldNumber : Error;
+    const NotTaken = status === "TRY_AGAIN_LATER" || reason?.includes("tx_bad_seq") ? TooSoon : Error;
     throw new NotTaken(`The network didn't take ${hash}: ${status} ${reason}`);
   }
   const done = await server.pollTransaction(hash, { attempts: 60 });
+  if (done.status !== "NOT_FOUND") keepLast("innerTransaction" in transaction ? transaction.innerTransaction : transaction);
   if (done.status === "FAILED") {
     throw new FailedOnNetwork(`Transaction ${hash} failed on the network: ${JSON.stringify(done.resultXdr.result)}`);
   }
@@ -345,6 +368,7 @@ async function deliver(transaction: Parameters<rpc.Server["sendTransaction"]>[0]
 /** On Stellar, an account has to accept a token before anyone can send it. */
 export async function acceptDollars(signer: Signer) {
   const source = await server.getAccount(signer.publicKey());
+  if (BigInt(source.sequenceNumber()) < lastNumber(signer.publicKey())) throw new TooSoon("tx_bad_seq");
   const transaction = new TransactionBuilder(source, { fee: `${TO_GET_IN}`, networkPassphrase: NETWORK })
     .addOperation(Operation.changeTrust({ asset: USDC }))
     .setTimeout(300)
@@ -375,10 +399,10 @@ export const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> =>
   inTurn(async () => {
     for (let triesLeft = 4; ; triesLeft--) {
       try {
-        return await finish(await start());
+        return await finish(await build(start));
       } catch (error) {
-        if (!(error instanceof OldNumber) || !triesLeft) throw error;
-        await new Promise((done) => setTimeout(done, 2_000)); // Every server knows the new number by then.
+        if (!(error instanceof TooSoon) || !triesLeft) throw error;
+        await pause(2_000);
       }
     }
   });
@@ -419,7 +443,7 @@ export async function readOutcome(hash: string): Promise<Outcome | "failed" | nu
 
 export async function prepare<T>(start: () => Call<T>, read: (result: T) => Outcome): Promise<Prepared> {
   const tryOut = async () => {
-    const ready = await start();
+    const ready = await build(start);
     ready.simulationData; // Throws if the trial run failed.
     return ready;
   };
