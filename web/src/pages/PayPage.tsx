@@ -50,7 +50,7 @@ export function PayPage({ query }: { query: URLSearchParams }) {
   const { address } = useAccount();
   const to = query.get("to") ?? "";
   const wanted = query.get("from") ?? "";
-  const from = /^(dollars|trade-\d+)$/.test(wanted) ? (wanted as Source) : undefined;
+  const from = /^(keep|dollars|trade-\d+)$/.test(wanted) ? (wanted as Source) : undefined;
   const person = format.readPerson(to);
   if (!person || person.value === address || (person.kind !== "address" && !hasInbox))
     return <PersonStep start={to} from={from} />;

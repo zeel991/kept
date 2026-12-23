@@ -1,7 +1,7 @@
 // Accounts and dollars for trying the app on the test network. Nothing here has any value.
 
 import { Keypair } from "@stellar/stellar-sdk";
-import { acceptDollars, borrowFor, giveXlm, inTurn, ONE, server, takePracticeDollars } from "./chain";
+import { acceptDollars, borrowFor, FailedOnNetwork, giveXlm, inTurn, ONE, server, takePracticeDollars } from "./chain";
 import { isPoolFull, isRunOut } from "./explain";
 import { practice } from "./network";
 
@@ -52,10 +52,23 @@ export async function giveDollars(to: string, amount: bigint) {
   }
 }
 
+/**
+ * Someone else may have changed the market between a transaction's trial run and the real one. The network then undoes
+ * all of it, so nothing has moved, and it is safe to try again.
+ */
+async function twice<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof FailedOnNetwork)) throw error;
+    return work();
+  }
+}
+
 /** Runs a swap. If the practice market can't cover it, a throwaway account fills it up first. */
 export async function withFullMarket<T>(swap: () => Promise<T>): Promise<T> {
   try {
-    return await swap();
+    return await twice(swap);
   } catch (error) {
     if (!isRunOut(error)) throw error;
     const [borrower, giver] = await Promise.all([newCaller(), newCaller()]);
@@ -68,7 +81,7 @@ export async function withFullMarket<T>(swap: () => Promise<T>): Promise<T> {
 /** Opens a trade. If our pool can't cover it, a throwaway account adds borrowed dollars to the pool first. */
 export async function withFullPool<T>(open: () => Promise<T>): Promise<T> {
   try {
-    return await open();
+    return await twice(open);
   } catch (error) {
     if (!isPoolFull(error)) throw error;
     const borrower = await newCaller();
