@@ -142,8 +142,11 @@ export function CollectPage({ id, secret: text }: { id: string; secret: string }
 
   const subject = subjectFor(id, to);
   const address = claimAddress(id, secret);
-  const inGmail = `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: address, su: subject, body: "" })}`;
-  const elsewhere = `mailto:${address}?subject=${encodeURIComponent(subject)}`;
+  // The inbox turns away an email with nothing in it: Gmail's signature on an empty body doesn't check
+  // out there. So the email starts with a line, which the person may change.
+  const body = "Collecting my Pata payment.";
+  const inGmail = `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: address, su: subject, body })}`;
+  const elsewhere = `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const steps = isForHandle ? 2 : 1;
   return (
     <>
@@ -214,8 +217,8 @@ export function CollectPage({ id, secret: text }: { id: string; secret: string }
             <Eye />
             <p>
               <b>Your name and email address become public.</b> The email's sender, subject and date stay on {network.name}{" "}
-              for anyone to read, next to the account that gets the dollars. The inbox is public too, so write nothing else
-              in the email. If you mind, don't collect: the payer gets the dollars back.
+              for anyone to read, next to the account that gets the dollars. The inbox is public too, so keep the email to its one
+              line. If you mind, don't collect: the payer gets the dollars back.
             </p>
           </div>
           <div className="buttons" onClick={() => isReady && setIsWaitingForMail(true)}>
