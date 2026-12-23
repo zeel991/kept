@@ -18,7 +18,7 @@ const type = async (page: Page, keys: string) => {
 };
 const start = async (page: Page, hash = "") => {
   await page.goto(`/${hash}`);
-  if (!hash) await expect(page.getByText("You can pay up to")).toBeVisible();
+  if (!hash) await expect(page.locator(".most")).toBeVisible();
 };
 const say = (...all: unknown[]) => console.log("SEEN", ...all);
 const amount = (page: Page) => page.getByLabel("Amount").innerText();
@@ -85,7 +85,7 @@ test.skip("a slow connection, and none", async ({ page }) => {
   await page.goto("/");
   await page.waitForTimeout(1500);
   await shot(page, "opening");
-  await expect(page.getByText("You can pay up to")).toBeVisible();
+  await expect(page.locator(".most")).toBeVisible();
   say("first screen on a slow line after", Date.now() - from);
   await page.unroute(RPC);
   await page.route(RPC, (route) => route.abort());
@@ -141,7 +141,7 @@ test.skip("leaving while it pays", async ({ page }) => {
   await page.waitForTimeout(2500);
   await page.reload();
   await page.goto("/#/");
-  await expect(page.getByText("You can pay up to")).toBeVisible();
+  await expect(page.locator(".most")).toBeVisible();
   await page.waitForTimeout(15_000);
   await shot(page, "reloaded");
   say("reloaded while paying: was", before, "is", await count());
@@ -151,7 +151,7 @@ test.skip("two tabs", async ({ page, context }) => {
   await start(page);
   const other = await context.newPage();
   await other.goto("/");
-  await expect(other.getByText("You can pay up to")).toBeVisible();
+  await expect(other.locator(".most")).toBeVisible();
   const send = async (on: Page, to: string) => {
     await on.goto(`/#/pay?to=${to}`);
     await type(on, "3");
