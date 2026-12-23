@@ -118,6 +118,9 @@ test("someone who connects a wallet pays from it, and finds the practice account
   await expect(page.locator(".most")).toBeVisible();
   await expect(page.getByText("$7.00")).toBeHidden(); // Another account, another history.
 
+  // Someone else may take the same free contract at the same moment. Then nothing is paid, and the wallet is asked again.
+  let again = 0;
+  page.on("console", (message) => message.text().startsWith("Trying again") && again++);
   // Keeping XLM, then dollars that the app gets for free. The wallet signs each once, and pays no fee.
   const asked = wallet.asked;
   await review(page, shop, "8");
@@ -125,7 +128,7 @@ test("someone who connects a wallet pays from it, and finds the practice account
   await isPaid(page);
   await page.goto("/#/account");
   await expect(page.getByText(/^9,\d{3}\.\d+ XLM$/)).toBeVisible();
-  expect(wallet.asked).toBe(asked + 1);
+  expect(wallet.asked).toBe(asked + 1 + again);
   await page.getByRole("button", { name: /Disconnect/ }).click();
   await expect(page.getByText("$7.00").first()).toBeVisible();
   await expect(page.getByText("$8.00")).toBeHidden();

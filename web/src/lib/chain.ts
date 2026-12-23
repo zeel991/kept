@@ -462,6 +462,7 @@ export async function prepare<T>(start: () => Call<T>, read: (result: T) => Outc
           // Someone else may have taken the same free contract a moment before. Nothing was paid then.
           // If two people collide, a pause of a different length for each keeps them apart.
           if (!(error instanceof FailedOnNetwork) || !triesLeft) throw error;
+          console.warn(`Trying again: ${error.message}`);
           await new Promise((done) => setTimeout(done, Math.random() * 6_000));
           ready = await tryOut();
         }
