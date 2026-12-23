@@ -44,10 +44,24 @@ pub fn check(
     if letter.from != owner || !keys.contains(&letter.key) {
         return Err(Error::Sender);
     }
-    if letter.subject != subject(env, number, to) {
+    let claim = subject(env, number, to);
+    if letter.subject != claim && letter.subject != readable(env, number, to) {
         return Err(Error::Subject);
     }
     Ok(())
+}
+
+/// The only words that may come before the claim, so that the email reads as what it is. Any other
+/// words, such as the `Re: ` of a reply, still collect nothing: someone could get a reply to a
+/// subject that they wrote themselves.
+const LEAD: &[u8] = b"Collecting my Pata payment: ";
+
+/// The subject that the app writes: `Collecting my Pata payment: Claim <this contract>-<number> to
+/// <the address>`.
+pub fn readable(env: &Env, number: u32, to: &Address) -> Bytes {
+    let mut readable = Bytes::from_slice(env, LEAD);
+    readable.append(&subject(env, number, to));
+    readable
 }
 
 /// `Claim <this contract>-<number> to <the address>`. It names one payment, so it can't collect

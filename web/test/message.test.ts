@@ -1,6 +1,6 @@
 import { createHash, createSign, createVerify, generateKeyPairSync } from "node:crypto";
 import { expect, test } from "vitest";
-import { checkKey, strangeKeys } from "../src/lib/claim";
+import { bodyFor, checkKey, destinationIn, strangeKeys, subjectFor } from "../src/lib/claim";
 import type { Recipient } from "../src/lib/chain";
 import { normalize, readHandle } from "../src/mail/address";
 import { keyId } from "../src/mail/keys";
@@ -117,4 +117,24 @@ test("warns when a payment accepts keys that the provider doesn't publish", asyn
   });
   expect(await strangeKeys(handle(published["x.com"][0].id), "x.com", find)).toEqual([]);
   expect(await strangeKeys(handle((await key("x.com", "fake")).id), "x.com", find)).toEqual(["x.com"]);
+});
+
+test("reads the account from either subject, and from nothing else", () => {
+  const payment = "CABC-2";
+  const to = "GXYZ";
+  const as = (subject: string) => ({ subject }) as Parameters<typeof destinationIn>[0];
+  expect(subjectFor(payment, to)).toBe("Collecting my Pata payment: Claim CABC-2 to GXYZ");
+  expect(subjectFor(payment, to, false)).toBe("Claim CABC-2 to GXYZ");
+  expect(destinationIn(as(subjectFor(payment, to)), payment)).toBe(to);
+  expect(destinationIn(as(subjectFor(payment, to, false)), payment)).toBe(to);
+  expect(destinationIn(as("Collecting my Pata payment:\r\n Claim CABC-2 to GXYZ"), payment)).toBe(to);
+  expect(destinationIn(as(`Re: ${subjectFor(payment, to)}`), payment)).toBeNull();
+  expect(destinationIn(as(subjectFor("CABC-3", to)), payment)).toBeNull();
+});
+
+test("the claim email reads as a letter, with nothing private in it", () => {
+  const body = bodyFor({ amount: "$5.00", paidTo: "my email address", payment: "CABC…WXYZ-2", into: "GABC…WXYZ", until: "Dec 30", app: "https://pata.example/" });
+  expect(body.split("\n")[0]).toBe("Pata payment claim");
+  expect(body).toContain("Amount: $5.00");
+  expect(body).not.toMatch(/@/);
 });

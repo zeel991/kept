@@ -1,8 +1,8 @@
 import { CaretRight, Check, EnvelopeSimple, Eye, Warning } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account";
-import { claim, readPayment, type Ending, type PaymentView, type SignedMail } from "../lib/chain";
-import { canCollect, checkKey, destinationIn, readNotice, readSecret, signedMail, strangeKeys, subjectFor } from "../lib/claim";
+import { claim, readPayment, takesReadableSubject, type Ending, type PaymentView, type SignedMail } from "../lib/chain";
+import { bodyFor, canCollect, checkKey, destinationIn, readNotice, readSecret, signedMail, strangeKeys, subjectFor } from "../lib/claim";
 import { explain } from "../lib/explain";
 import * as format from "../lib/format";
 import { addEvent, remember } from "../lib/history";
@@ -66,6 +66,11 @@ export function CollectPage({ id, secret: text }: { id: string; secret: string }
   const [done, setDone] = useState<string | null>(null);
   // Keys that the payer listed, but the provider doesn't publish.
   const [strange, setStrange] = useState<string[]>([]);
+  // Payments from before Dec 23 take the bare claim as their subject.
+  const [isReadable, setIsReadable] = useState(true);
+  useEffect(() => {
+    takesReadableSubject(id).then(setIsReadable, () => setIsReadable(false));
+  }, [id]);
   useEffect(() => {
     if (!secret) return setProblem(CUT);
     readPayment(id).then(
@@ -140,11 +145,19 @@ export function CollectPage({ id, secret: text }: { id: string; secret: string }
   }
   if (done) return <Collected amount={view.terms.amount} hash={done} to={to} />;
 
-  const subject = subjectFor(id, to);
+  const subject = subjectFor(id, to, isReadable);
   const address = claimAddress(id, secret);
-  // The inbox turns away an email with nothing in it: Gmail's signature on an empty body doesn't check
-  // out there. So the email starts with a line, which the person may change.
-  const body = "Collecting my Pata payment.";
+  // The inbox turns away an email with nothing in it, so the email says what it is in a few lines.
+  // Nothing in it is private: the inbox is public.
+  const [contract, number] = id.split("-");
+  const body = bodyFor({
+    amount: format.dollars(view.terms.amount),
+    paidTo: isForHandle ? `my handle on X` : "my email address",
+    payment: `${format.short(contract)}-${number}`,
+    into: format.short(to),
+    until: format.date(view.terms.expires),
+    app: location.href.split("#")[0].replace(/\?.*$/, ""),
+  });
   const inGmail = `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: address, su: subject, body })}`;
   const elsewhere = `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   const steps = isForHandle ? 2 : 1;
@@ -217,8 +230,8 @@ export function CollectPage({ id, secret: text }: { id: string; secret: string }
             <Eye />
             <p>
               <b>Your name and email address become public.</b> The email's sender, subject and date stay on {network.name}{" "}
-              for anyone to read, next to the account that gets the dollars. The inbox is public too, so keep the email to its one
-              line. If you mind, don't collect: the payer gets the dollars back.
+              for anyone to read, next to the account that gets the dollars. The inbox is public too, so write nothing else in
+              the email. If you mind, don't collect: the payer gets the dollars back.
             </p>
           </div>
           <div className="buttons" onClick={() => isReady && setIsWaitingForMail(true)}>

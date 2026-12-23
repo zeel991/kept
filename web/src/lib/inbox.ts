@@ -3,6 +3,7 @@
 // subject says.
 
 import { isFree } from "./network";
+import { claimIn } from "./claim";
 
 const API = "https://api.maildrop.cc/graphql";
 /** The domain of our own inbox, which also answers over HTTPS. */
@@ -51,7 +52,7 @@ export async function findClaim(
     "query ($mailbox: String!) { inbox(mailbox: $mailbox) { id subject } }",
     { mailbox },
   );
-  const found = inbox.find(({ subject }) => subject.replace(/\s+/g, " ").startsWith(`Claim ${payment} to `));
+  const found = inbox.find(({ subject }) => claimIn(subject).startsWith(`Claim ${payment} to `));
   if (!found) return null;
   const { message } = await ask<{ message: { data: string } }>(
     "query ($mailbox: String!, $id: String!) { message(mailbox: $mailbox, id: $id) { data } }",

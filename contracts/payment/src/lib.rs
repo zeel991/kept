@@ -20,7 +20,7 @@ use loan::Loan;
 use shared::{DeskClient, Ending, Keep, Limits, Recipient, Setup, SignedMail, Terms, ONE};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token::TokenClient, Address,
-    BytesN, Env,
+    Bytes, BytesN, Env,
 };
 
 /// Whoever brings the dollars for a loan gets XLM worth this much more, in thousandths.
@@ -87,7 +87,8 @@ pub enum Error {
     NothingWaiting = 8,
     /// The recipient still has time to collect.
     StillWaiting = 9,
-    /// The email doesn't say `Claim <this payment> to <the address>`.
+    /// The email's subject isn't `Claim <this payment> to <the address>`, with nothing before it but
+    /// `Collecting my Pata payment: `.
     Subject = 10,
     /// The email isn't from the recipient, or isn't signed with a key that the payer chose.
     Sender = 11,
@@ -273,6 +274,12 @@ impl Payment {
         TokenClient::new(&env, &setup.dollars).transfer(&env.current_contract_address(), &to, &terms.amount);
         Claimed { number, to, amount: terms.amount }.publish(&env);
         make_free(&env);
+    }
+
+    /// The subject that an email collecting payment `number` into `to` should have. The words
+    /// before `Claim` only make the email readable; the claim needs nothing else.
+    pub fn subject(env: Env, number: u32, to: Address) -> Bytes {
+        claim::readable(&env, number, &to)
     }
 
     /// After the expiry, sends dollars that nobody collected back to the payer. If they were

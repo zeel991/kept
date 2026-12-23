@@ -13,6 +13,7 @@ import {
   type Loan,
 } from "../lib/chain";
 import * as format from "../lib/format";
+import { collectNote } from "../parts/collectNote";
 import { addEvent, EVENT_NAMES, stateOf, STATE_NAMES, useHistory } from "../lib/history";
 import { isPractice, network } from "../lib/network";
 import { newHelper } from "../lib/practice";
@@ -151,7 +152,10 @@ export function PaymentPage({ id }: { id: string }) {
           {isWaiting && !isLate && (
             <button
               className="button quiet"
-              onClick={() => share.run(collectLink(id, entry.secret), `${format.dollars(BigInt(entry.amount))} is waiting for you`)}
+              onClick={() => {
+                const note = collectNote(view.terms.amount, view.terms.expires);
+                share.run(collectLink(id, entry.secret), note.title, note.text);
+              }}
             >
               {share.done || "Share the link"}
             </button>

@@ -152,6 +152,8 @@ interface Payment {
     secret: Uint8Array;
   }): Call<void>;
   take_back(args: { number: number; helper: string; most: bigint }): Call<void>;
+  /** Only payments from after Dec 23 have it, and they accept the readable subject. */
+  subject?(args: { number: number; to: string }): Call<Buffer>;
 }
 interface Feed {
   set(args: { person: string; percent: number }): Call<void>;
@@ -512,6 +514,12 @@ export async function readPayment(id: string): Promise<PaymentView | null> {
   const { client, number } = await payment(id);
   const [status, loan] = await Promise.all([read(client.status({ number })), read(client.loan({ number }))]);
   return status && { id, terms: status.terms, isWaiting: status.is_waiting, loan };
+}
+
+/** Whether a payment accepts the readable subject: only its code knows, and newer code says so. */
+export async function takesReadableSubject(id: string): Promise<boolean> {
+  const { client } = await payment(id);
+  return typeof client.subject === "function";
 }
 
 /** Interest grows between signing and arriving. This leaves room for it, and what's left comes back. */

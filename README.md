@@ -121,7 +121,7 @@ stay where they are.
 **Anyone can do the work, nobody can redirect it.** Once a price is reached, anyone may have the
 contract sell. It takes XLM out of Blend, sells it on Soroswap and repays, a few rounds in one
 transaction, and refuses any price more than 5% under the feed's. Or someone brings the dollars that
-are owed and takes XLM worth 0.5% more. Either way the payer gets the rest. Anyone may deliver an email too, because it can only do what its subject says: `Claim <payment> to <address>`.
+are owed and takes XLM worth 0.5% more. Either way the payer gets the rest. Anyone may deliver an email too, because it can only do what its subject says: `Collecting my Pata payment: Claim <payment> to <address>`. The words before `Claim` are the only ones allowed there, so a reply (`Re: …`) collects nothing.
 
 **Finished contracts are used again.** Blend keeps one loan per address, so payments can't share a
 contract while they are open. But storing a new borrower at Blend is most of what a payment costs. So

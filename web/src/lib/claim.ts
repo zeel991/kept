@@ -6,12 +6,42 @@ import { endingFrom, readMessage, type Message } from "../mail/message";
 import { sha256 } from "../mail/sha256";
 import type { Ending, Recipient, SignedMail } from "./chain";
 
-/** The subject that collects `payment`, exactly as the contract expects it. */
-export const subjectFor = (payment: string, to: string) => `Claim ${payment} to ${to}`;
+/** The words that a payment from after Dec 23 accepts before its claim, so that the email reads as what it is. */
+export const LEAD = "Collecting my Pata payment: ";
+
+/** The subject that collects `payment`, exactly as the contract expects it. Older payments take the bare claim. */
+export const subjectFor = (payment: string, to: string, isReadable = true) =>
+  `${isReadable ? LEAD : ""}Claim ${payment} to ${to}`;
+
+/** The `Claim … to …` part of a subject, with or without the readable words before it. */
+export const claimIn = (subject: string) => {
+  const one = subject.replace(/\s+/g, " ").trim();
+  return one.startsWith(LEAD) ? one.slice(LEAD.length) : one;
+};
 
 /** Reads `to` back from the subject, so that the email alone is enough. */
-export const destinationIn = (message: Message, payment: string) =>
-  message.subject.startsWith(`Claim ${payment} to `) ? message.subject.split(" ")[3] : null;
+export const destinationIn = (message: Message, payment: string) => {
+  const claim = claimIn(message.subject);
+  return claim.startsWith(`Claim ${payment} to `) ? claim.split(" ")[3] : null;
+};
+
+/** The body of the email that collects a payment. The contract reads only the subject; this is for people. */
+export function bodyFor(lines: { amount: string; paidTo: string; payment: string; into: string; until: string; app: string }) {
+  return [
+    "Pata payment claim",
+    "",
+    `Amount: ${lines.amount}`,
+    `Paid to: ${lines.paidTo}`,
+    `Payment: ${lines.payment}`,
+    `Collect into: ${lines.into}`,
+    `Open until: ${lines.until}`,
+    "",
+    "I'm collecting this payment. My email provider signs this email, and Pata checks that signature on Stellar.",
+    "The subject names the payment and the account, so the dollars can only go to that account.",
+    "",
+    `Sent with Pata: ${lines.app}`,
+  ].join("\n");
+}
 
 type FindKey = typeof findKey;
 

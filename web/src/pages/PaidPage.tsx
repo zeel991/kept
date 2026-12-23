@@ -2,6 +2,7 @@ import { CaretRight, EnvelopeSimple, XLogo } from "@phosphor-icons/react";
 import { useAccount } from "../account";
 import { profitOf, useFollows } from "../lib/follows";
 import * as format from "../lib/format";
+import { collectNote } from "../parts/collectNote";
 import { useHistory } from "../lib/history";
 import { useTrades } from "../lib/trades";
 import { Coin, Line } from "../parts/bits";
@@ -90,7 +91,10 @@ export function PaidPage({ id }: { id: string }) {
       }
     >
       {view?.isWaiting && (
-        <button className="button light" onClick={() => share.run(collectLink(id, entry.secret), `${amount} is waiting for you`)}>
+        <button className="button light" onClick={() => {
+            const note = collectNote(view.terms.amount, view.terms.expires);
+            share.run(collectLink(id, entry.secret), note.title, note.text);
+          }}>
           {share.done || `Share the link with ${first}`}
         </button>
       )}
