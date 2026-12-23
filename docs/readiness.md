@@ -42,4 +42,25 @@ the tests on our own machines.
 
 **Cargo deny** found nothing more about where the crates come from or which are banned.
 
-**Scout** (CoinFabrik's checks for Soroban): being run now.
+**Scout** (CoinFabrik's checks for Soroban, December 23) reads each contract's code for known kinds of
+mistake. What it marks, and what we make of it:
+
+| Contract | Critical | Medium | What they are |
+| --- | --- | --- | --- |
+| `payment` | 25 | 24 | Arithmetic that could overflow, `unwrap` on stored values, Blend's imported interface |
+| `desk` | 1 | 7 | The running total, `unwrap` on stored values |
+| `mail` | 0 | 2 | Two `expect`s in reading X's line |
+| `seller` | 2 | 1 | Arithmetic, one `unwrap` |
+| `pool-seller` | 1 | 2 | Arithmetic, two `unwrap`s |
+
+- **Arithmetic.** Every contract is built with `overflow-checks = true`, so an overflow stops the call
+  and changes nothing; it can't wrap around to a wrong amount. With payments capped at $500, the largest
+  products stay far below the limit of an `i128`. Where Scout says that a division comes before a
+  multiplication, the rounding is less than a stroop, and the tests check those amounts.
+- **`unwrap` and `expect` on stored values.** They read values that the constructor or `open` always
+  writes, so they can only fail if the storage has expired. Every use now renews it.
+- **Imported contracts.** Blend's pool is imported from its own compiled code, as Blend publishes it.
+- **Recursion over storage** in `claim.rs` is the writing of a payment's number, ten digits at most.
+
+None of these changed a test's result. An auditor should look again at the arithmetic in `loan.rs`,
+where most of them are.
