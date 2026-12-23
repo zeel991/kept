@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GIFT, topUp, useAccount } from "../account";
+import { topUp, useAccount, withGift } from "../account";
 import { ONE } from "../lib/chain";
 import { rememberFollow } from "../lib/follows";
 import * as format from "../lib/format";
@@ -42,7 +42,7 @@ export function OpenPage({ market, isUp, start }: { market: Market; isUp: boolea
   const open = (dollars: bigint) =>
     task.run(isShort ? "Getting test dollars" : "Opening", async (say) => {
       try {
-        await topUp(account, dollars > balances.dollars ? balances.dollars + GIFT : dollars);
+        await topUp(account, isShort ? withGift(dollars, balances.dollars) : dollars);
         say("Opening");
         const { hash, result } = await withFullPool(() => openTrade(key, market, isUp, dollars, quote.price));
         rememberFollow({
@@ -82,7 +82,7 @@ export function OpenPage({ market, isUp, start }: { market: Market; isUp: boolea
           <Line
             icon={<Coin of="dollars" />}
             title={format.dollars(balances.dollars)}
-            detail={isShort ? "You get $500 of test dollars as you slide" : "Yours to trade with"}
+            detail={isShort ? "You get free test dollars as you slide" : "Yours to trade with"}
           />
           <div className="shares">
             {shares.map((dollars) => (

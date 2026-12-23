@@ -208,7 +208,9 @@ export function usePosition(): Position {
 }
 
 /** The test dollars that someone gets who asks for some. */
-export const GIFT = 500n * ONE;
+export const GIFT = 200n * ONE;
+/** What to fill an account up to when it has less than someone wants to spend, so that the next time needs no wait. */
+export const withGift = (wanted: bigint, has: bigint) => (wanted > has + GIFT ? wanted : has + GIFT);
 
 /** Makes sure that the account has `amount` dollars. In practice, dollars are free. */
 export async function topUp({ key, balances }: AccountState, amount: bigint) {
