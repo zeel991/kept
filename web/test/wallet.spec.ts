@@ -52,7 +52,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.getByRole("link", { name: "Done" }).click();
 
     // Paying while keeping the XLM. Saying no in the wallet pays nothing.
-    await page.goto(`/#/pay?to=${shop}`);
+    await page.goto(`/#/pay?to=${shop}&from=keep`);
     await press("40");
     await page.getByRole("button", { name: "Review" }).click();
     await expect(page.getByText(/^At most .* XLM$/)).toBeVisible();
