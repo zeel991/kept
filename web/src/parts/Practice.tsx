@@ -113,7 +113,7 @@ function PriceSlider({
   };
   return (
     <section className="practice" aria-label="Practice price">
-      <h2>Try another price</h2>
+      <h2>Try another price of {name}</h2>
       <p>{about}</p>
       <output>{show(at)}</output>
       <input

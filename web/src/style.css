@@ -951,6 +951,9 @@ input[type="range"]::-moz-range-thumb {
   background: #d5ebe1;
   color: var(--in);
 }
+.guide .past button {
+  min-height: 44px;
+}
 .guide li svg {
   width: 18px;
   height: 18px;
@@ -1195,6 +1198,15 @@ section > header svg {
 .swap .small,
 .swap .problem {
   margin-bottom: 14px;
+}
+@media (max-height: 720px) {
+  .swap .sum {
+    margin-top: 0;
+    font-size: 64px;
+  }
+  .swap .gets {
+    margin-bottom: 8px;
+  }
 }
 .review {
   display: grid;

@@ -94,13 +94,13 @@ export function PriceChart({
       {marks.map(({ label, isCost, price }) => (
         <span
           key={label}
-          className={isCost ? `cost ${y(points[0]) < y(price) && y(price) < HEIGHT - 24 ? "under" : "over"}` : undefined}
+          className={isCost ? `cost ${y(points[0]) < y(price) && y(price) < HEIGHT - 36 ? "under" : "over"}` : undefined}
           style={{ top: `${(y(price) / HEIGHT) * 100}%` }}
         >
           {label} {show(price, isCost)}
         </span>
       ))}
-      {past && past.length > 1 && (
+      {past && past.length > 1 && !marks.some(({ isCost }) => !isCost) && (
         <p className="axis" aria-hidden="true">
           24 hours ago<i>Now</i>
         </p>
