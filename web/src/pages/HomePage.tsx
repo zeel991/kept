@@ -59,7 +59,7 @@ export function HomePage() {
     <>
       <div className="hero" role="region" aria-label="Your money">
         <Lines x={332} y={150} />
-        <header>
+        <header role="group">
           <a className="round" href="#/account" aria-label="Me, your account">
             Me
           </a>
@@ -97,7 +97,7 @@ export function HomePage() {
       </div>
       <main className="home">
         <p className="small narrow-only">{NOTICE}</p>
-        {MARKETS.length > 0 && <Guide />}
+        <Guide />
         <section>
           <header>
             <h2>People</h2>

@@ -223,7 +223,13 @@ svg {
   max-width: 40ch;
   color: #ffffff9c;
 }
-.opening p {
+.opening .idea {
+  margin: 0;
+  max-width: 18ch;
+  font-size: 24px;
+  color: #fff;
+}
+.opening p:not(.idea) {
   max-width: 34ch;
   color: #ffffffc4;
 }
@@ -306,14 +312,10 @@ svg {
   grid-column: 3;
 }
 /* An icon on its own is small, so the room around it takes the tap as well. */
-.top > a:last-child:not(.round),
+.top > .round > :is(a, button),
 section > header > a {
   padding: 12px;
   margin: -12px;
-}
-.top > a:last-child:not(.round) {
-  justify-self: end;
-  margin-right: -2px;
 }
 
 .line {
@@ -1210,6 +1212,7 @@ section > header svg {
   margin: 2px;
 }
 .sheet select {
+  min-height: 40px;
   max-width: 100%;
   border: 0;
   background: none;
@@ -1571,6 +1574,7 @@ details p {
   overflow-wrap: anywhere;
 }
 summary {
+  padding: 10px 0;
   cursor: pointer;
   font-weight: 600;
 }

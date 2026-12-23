@@ -8,6 +8,7 @@ import { Coin, Line } from "../parts/bits";
 import { sideOf } from "../parts/FollowLine";
 import { MarketIcon } from "../parts/MarketIcon";
 import { Done } from "../parts/Done";
+import { NextStep, useGuide } from "../parts/Guide";
 import { Gain } from "../parts/TradeLine";
 import { useShare } from "../parts/useShare";
 import { MissingPage } from "./MissingPage";
@@ -18,6 +19,7 @@ export function PaidPage({ id }: { id: string }) {
   const sale = useTrades().trades.find((trade) => trade.hash === id);
   const follow = useFollows().find((one) => one.hash === id);
   const share = useShare();
+  const isNext = useGuide()?.at === 2 && follow !== undefined;
   if (!entry) return <MissingPage text="This payment isn't in this browser." />;
   const person = format.readPerson(entry.person)!;
   const view = payments[id];
@@ -34,7 +36,7 @@ export function PaidPage({ id }: { id: string }) {
             <Line
               icon={<span className="avatar plain">{person.kind === "email" ? <EnvelopeSimple /> : <XLogo />}</span>}
               title={`Waiting for ${first} to collect`}
-              detail={`Back to you if nobody does by ${format.date(view.terms.expires)}`}
+              detail={`Yours again after ${format.date(view.terms.expires)}`}
             />
           )}
           {entry.keptXlm && (
@@ -90,7 +92,8 @@ export function PaidPage({ id }: { id: string }) {
           {share.done || `Share the link with ${first}`}
         </button>
       )}
-      <a className={view?.isWaiting ? "button bare" : "button light"} href="#/">
+      {follow && <NextStep after={2}>{null}</NextStep>}
+      <a className={view?.isWaiting || isNext ? "button bare" : "button light"} href="#/">
         Done
       </a>
     </Done>

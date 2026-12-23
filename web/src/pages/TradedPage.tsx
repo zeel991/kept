@@ -7,6 +7,7 @@ import { Coin, Line } from "../parts/bits";
 import { sideOf } from "../parts/FollowLine";
 import { MarketIcon } from "../parts/MarketIcon";
 import { Done } from "../parts/Done";
+import { NextStep } from "../parts/Guide";
 import { Gain, rateOf } from "../parts/TradeLine";
 import { MissingPage } from "./MissingPage";
 
@@ -99,9 +100,11 @@ function FollowedPage({ follow }: { follow: Follow }) {
         )
       }
     >
-      <a className="button light" href={profit === null ? `#/pay?from=trade-${number}` : "#/pay?from=dollars"}>
-        {profit === null ? "Pay from this trade" : "Pay someone with it"}
-      </a>
+      <NextStep after={profit === null ? 1 : -1}>
+        <a className="button light" href={profit === null ? `#/pay?from=trade-${number}` : "#/pay?from=dollars"}>
+          {profit === null ? "Pay from this trade" : "Pay someone with it"}
+        </a>
+      </NextStep>
       {profit === null && (
         <a className="button bare" href={`#/position/${number}`}>
           Watch it

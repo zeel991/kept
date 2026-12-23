@@ -4,7 +4,7 @@
 import { NETWORK, isFree } from "./network";
 
 export const WALLETS = {
-  Freighter: "A browser extension, by Stellar's own foundation",
+  Freighter: "A browser extension, by Stellar's makers",
   Albedo: "Works in any browser, with nothing to install",
 };
 export type WalletName = keyof typeof WALLETS;

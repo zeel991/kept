@@ -94,7 +94,7 @@ export function PriceChart({
       {marks.map(({ label, isCost, price }) => (
         <span
           key={label}
-          className={isCost ? `cost ${y(points[0]) < y(price) ? "under" : "over"}` : undefined}
+          className={isCost ? `cost ${y(points[0]) < y(price) && y(price) < HEIGHT - 24 ? "under" : "over"}` : undefined}
           style={{ top: `${(y(price) / HEIGHT) * 100}%` }}
         >
           {label} {show(price, isCost)}
