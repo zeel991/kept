@@ -40,7 +40,9 @@ export function bodyFor(lines: { amount: string; paidTo: string; payment: string
     "The subject names the payment and the account, so the dollars can only go to that account.",
     "",
     `Sent with Pata: ${lines.app}`,
-  ].join("\n");
+  ]
+    .join("\n")
+    .replaceAll("…", "..."); // Plain ASCII, so that no mail program has to re-encode the body.
 }
 
 type FindKey = typeof findKey;
