@@ -68,6 +68,16 @@ async function openAccount(): Promise<Signer> {
   return key;
 }
 
+/** What every account needs from the network can come while a new one is being made. */
+const loadAhead = () =>
+  Promise.all([
+    readBalances(practice.desk),
+    readEarning(practice.desk),
+    readPrice(practice.desk),
+    readLendingTerms(),
+    readTrading(practice.desk),
+  ]);
+
 type Read = Omit<AccountState, "refresh" | "isBehind">;
 async function readAll(): Promise<Read> {
   const key = await (opening ??= openAccount());
@@ -106,7 +116,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [problem, setProblem] = useState("");
   /** Whether the last tries to read the network failed, so that what is on the screen may be old. */
   const [isBehind, setIsBehind] = useState(false);
-  const [isNew] = useState(() => !connected && !localStorage.getItem(STORED));
+  const [isNew] = useState(() => isPractice && !connected && !localStorage.getItem(STORED));
   const looks = useRef({ started: 0, shown: 0, failed: 0 });
   const refresh = useCallback(async () => {
     const count = looks.current;
@@ -127,13 +137,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hasAccount) return;
     if (isPractice) openFeePayer().catch(() => {}); // Opens again when it is needed.
+    if (isNew) loadAhead().catch(() => {});
     refresh().catch((error) => {
       opening = undefined;
       setProblem(explain(error));
     });
     const timer = setInterval(() => refresh().catch(() => {}), 30_000);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, isNew]);
 
   if (!hasAccount) return <Welcome />;
   if (state) return <Account value={{ ...state, isBehind, refresh }}>{children}</Account>;

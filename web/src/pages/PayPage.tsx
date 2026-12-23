@@ -54,7 +54,7 @@ export function PayPage({ query }: { query: URLSearchParams }) {
   const person = format.readPerson(to);
   if (!person || person.value === address || (person.kind !== "address" && !hasInbox))
     return <PersonStep start={to} from={from} />;
-  return <AmountStep key={person.value} person={person} start={query.get("amount") ?? ""} from={from} />;
+  return <AmountStep key={person.value} person={person} start={format.readDollars(query.get("amount") ?? "") ? query.get("amount")! : ""} from={from} />;
 }
 
 function PersonStep({ start, from }: { start: string; from?: Source }) {
