@@ -60,11 +60,6 @@ test("the 8 steps", async ({ page }) => {
   await shot(page, "1-gold");
   await page.getByRole("link", { name: "Up", exact: true }).tap();
   await shot(page, "1-amount");
-  const gift = page.getByRole("button", { name: /500 of test dollars/ });
-  if (await gift.isVisible()) {
-    await gift.tap();
-    await expect(page.getByRole("button", { name: "$50", exact: true })).toBeVisible();
-  }
   await page.getByRole("button", { name: "$50", exact: true }).tap();
   await shot(page, "1-ready");
   await slide(page, "Slide to open", "1-sliding");
@@ -174,6 +169,35 @@ test("the 8 steps", async ({ page }) => {
     await shot(page, `8-${hash.replaceAll("/", "-") || "home"}`);
   }
   say("crashes", errors.length);
+});
+
+test("the guide on the first screen", async ({ page }) => {
+  await page.goto("/");
+  const guide = page.locator(".guide");
+  await expect(guide).toBeVisible();
+  say("guide", await text(guide));
+  const began = Date.now();
+  await guide.getByRole("button", { name: /Put \$50 on gold/ }).tap();
+  await shot(page, "g1-open");
+  await slide(page, "Slide to open");
+  await expect(page.getByRole("heading", { name: /goes up$/ })).toBeVisible();
+  await page.getByRole("link", { name: "Done" }).tap();
+  await shot(page, "g2-home");
+  await guide.getByRole("button", { name: /Pay a shop/ }).tap();
+  await expect(page.locator(".source")).toBeVisible();
+  await shot(page, "g2-pay");
+  await page.getByRole("button", { name: "Review" }).tap();
+  await expect(page.getByRole("button", { name: "Slide to pay" })).toBeEnabled();
+  await slide(page, "Slide to pay");
+  await expect(page.getByRole("heading", { name: PAID })).toBeVisible();
+  await page.getByRole("link", { name: "Done" }).tap();
+  await shot(page, "g3-home");
+  await guide.getByRole("button", { name: /See the rest/ }).tap();
+  await expect(page.locator(".ticker strong")).toBeVisible();
+  await shot(page, "g3-trade");
+  say("guide took", Date.now() - began, "ms;", await text(page.locator(".ticker")));
+  await page.goto("/#/");
+  await expect(guide).toBeHidden();
 });
 
 test("for everyone", async ({ page }) => {
