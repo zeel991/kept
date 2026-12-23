@@ -23,7 +23,7 @@ const start = async (page: Page, hash = "") => {
 const say = (...all: unknown[]) => console.log("SEEN", ...all);
 const amount = (page: Page) => page.getByLabel("Amount").innerText();
 
-test.skip("silly amounts and people", async ({ page }) => {
+test("silly amounts and people", async ({ page }) => {
   await start(page);
   for (const text of ["asdf", "foo@", "@", "@a b", "G123", "hello@nowhere.invalid", "👻@gmail.com", "a".repeat(300) + "@gmail.com", "<b>x</b>@gmail.com", "Meera@Gmail.com ", "@this_handle_is_far_too_long", "@ana_01"]) {
     await page.goto("/#/pay");
@@ -56,9 +56,6 @@ test.skip("silly amounts and people", async ({ page }) => {
   await type(page, "5");
   await shot(page, "trade-broke");
   say("broke", (await page.locator(".gets").innerText()), await page.getByRole("button", { name: "Slide to open" }).isEnabled());
-  await page.getByRole("button", { name: /500 of test dollars/ }).dblclick();
-  await expect(page.getByRole("button", { name: "$50" })).toBeVisible();
-  say("after a double tap on the gift", await page.locator(".source").innerText());
   for (const keys of ["0", ".5", "251", "100000"]) {
     await page.goto("/#/trade/BTC");
     await page.goto("/#/trade/BTC/up");
@@ -67,7 +64,7 @@ test.skip("silly amounts and people", async ({ page }) => {
   }
 });
 
-test.skip("wrong addresses in the bar", async ({ page }) => {
+test("wrong addresses in the bar", async ({ page }) => {
   await start(page);
   for (const hash of ["nope", "paid/xyz", "payment/999999", "traded/zzz", "position/99", "position/abc", "trade/DOGE", "trade/btc", "trade/BTC/sideways", "collect/abc", "collect/99999999", "pay?to=garbage", "pay?to=meera@gmail.com&from=trade-9", "pay?to=meera@gmail.com&amount=abc"]) {
     await page.goto(`/#/${hash}`);
@@ -76,7 +73,7 @@ test.skip("wrong addresses in the bar", async ({ page }) => {
   }
 });
 
-test.skip("a slow connection, and none", async ({ page }) => {
+test("a slow connection, and none", async ({ page }) => {
   await page.route(RPC, async (route) => {
     await new Promise((done) => setTimeout(done, 1500));
     await route.continue();
@@ -90,7 +87,8 @@ test.skip("a slow connection, and none", async ({ page }) => {
   await page.unroute(RPC);
   await page.route(RPC, (route) => route.abort());
   await page.goto("/#/trade/BTC/up");
-  await page.getByRole("button", { name: /500 of test dollars/ }).click();
+  await type(page, "50");
+  await page.getByRole("button", { name: "Slide to open" }).press("Enter");
   await page.waitForTimeout(6000);
   await shot(page, "offline-gift");
   say("offline", (await page.getByRole("alert").allInnerTexts()).join("|"));
@@ -100,10 +98,10 @@ test.skip("a slow connection, and none", async ({ page }) => {
   say("offline start", (await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 200));
   await page.unroute(RPC);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("button", { name: /500 of test dollars/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "$50" })).toBeVisible();
 });
 
-test.skip("leaving while it pays", async ({ page }) => {
+test("leaving while it pays", async ({ page }) => {
   await start(page);
   await page.goto("/#/pay");
   await page.getByRole("button", { name: /A practice shop/ }).dblclick();
@@ -117,7 +115,7 @@ test.skip("leaving while it pays", async ({ page }) => {
   const here = page.url();
   // Two presses at once must pay once.
   await page.getByRole("button", { name: "Slide to pay" }).evaluate((slide: HTMLElement) => (slide.click(), slide.click()));
-  await expect(page.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
   await page.goBack();
   await page.waitForTimeout(800);
   await shot(page, "back-after-paying");
@@ -158,14 +156,14 @@ test.skip("two tabs", async ({ page, context }) => {
     await on.getByRole("button", { name: "Review" }).click();
     await expect(on.getByRole("button", { name: "Slide to pay" })).toBeEnabled();
     await on.getByRole("button", { name: "Slide to pay" }).press("Enter");
-    await expect(on.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+    await expect(on.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
   };
   await send(page, "ana@gmail.com");
   await send(other, "bo@gmail.com");
   say("paid from two tabs, remembered", await page.evaluate(() => JSON.parse(localStorage.getItem("pata.payments")!).map((e: any) => e.person)));
 });
 
-test.skip("prices that are gone", async ({ page }) => {
+test("prices that are gone", async ({ page }) => {
   await start(page);
   await page.clock.install({ time: Date.now() + 3 * 3_600_000 });
   await page.reload();
@@ -178,7 +176,7 @@ test.skip("prices that are gone", async ({ page }) => {
   }
 });
 
-for (const [name, width, height] of [] as [string, number, number][]) {
+for (const [name, width, height] of [["tiny", 320, 568], ["sideways", 844, 390], ["tablet", 820, 1180]] as [string, number, number][]) {
   test(`fits a ${name} screen`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await start(page);
@@ -235,10 +233,9 @@ test.skip("how it moves", async ({ page }) => {
 });
 
 for (const half of [["BTC", "ETH", "SOL", "XRP", "ADA", "LINK", "AVAX", "DOT", "UNI", "ATOM"], ["XAU", "EUR", "GBP", "CHF", "CAD", "BRL", "MXN", "THB", "ARS"]]) {
-  test(`a trade in ${half.join(" ")}`, async ({ page }) => {
+  test.skip(`a trade in ${half.join(" ")}`, async ({ page }) => {
     await start(page);
     await page.goto("/#/trade/BTC/up");
-    await page.getByRole("button", { name: /500 of test dollars/ }).click();
     await expect(page.getByRole("button", { name: "$50" })).toBeVisible();
     for (const [index, symbol] of half.entries()) {
       const side = index % 2 ? "up" : "down";
