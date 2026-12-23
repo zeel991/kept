@@ -13,10 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Known holes in the crates we use (cargo audit)
-        run: cargo install cargo-audit --locked && cargo audit
+        run: rustup toolchain install stable --profile minimal && cargo +stable install cargo-audit --locked && cargo +stable audit
       - name: Licences and sources of the crates we use (cargo deny)
         if: always()
-        run: cargo install cargo-deny --locked && cargo deny check advisories sources bans || true
+        run: cargo +stable install cargo-deny --locked && cargo +stable deny check advisories sources bans || true
   scout:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -24,8 +24,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: CoinFabrik's Scout for Soroban
         run: |
-          cargo install cargo-dylint dylint-link
-          cargo install cargo-scout-audit
+          rustup toolchain install stable --profile minimal
+          cargo +stable install cargo-dylint dylint-link
+          cargo +stable install cargo-scout-audit
           for contract in payment desk mail seller pool-seller; do
             echo "::group::$contract"
             (cd contracts/$contract && cargo scout-audit --output-format md --output-path ../../scout-$contract.md) || echo "scout failed on $contract"
