@@ -277,6 +277,8 @@ const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(1
 
 /** The network took the transaction and undid all of it, except for the fee. */
 export class FailedOnNetwork extends Error {}
+/** The network took nothing: this account's number was used already, by another tab or before a server knew of it. */
+class OldNumber extends FailedOnNetwork {}
 
 /** The most that a transaction offers to be taken before others when the network is busy: a thousandth of an XLM. */
 const TO_GET_IN = 10_000n;
@@ -327,7 +329,11 @@ async function payFeeFor(transaction: Transaction, fee: bigint) {
 async function deliver(transaction: Parameters<rpc.Server["sendTransaction"]>[0], onSend?: (hash: string) => void) {
   onSend?.(toHex(transaction.hash()));
   const { hash, status, errorResult } = await server.sendTransaction(transaction);
-  if (status !== "PENDING") throw new Error(`The network didn't take ${hash}: ${status} ${JSON.stringify(errorResult)}`);
+  if (status !== "PENDING") {
+    const reason = JSON.stringify(errorResult);
+    const NotTaken = reason?.includes("tx_bad_seq") ? OldNumber : Error;
+    throw new NotTaken(`The network didn't take ${hash}: ${status} ${reason}`);
+  }
   const done = await server.pollTransaction(hash, { attempts: 60 });
   if (done.status === "FAILED") {
     throw new FailedOnNetwork(`Transaction ${hash} failed on the network: ${JSON.stringify(done.resultXdr.result)}`);
@@ -365,7 +371,17 @@ export async function readReadiness(address: string): Promise<"missing" | "no do
   );
 }
 
-export const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> => inTurn(async () => finish(await start()));
+export const send = <T>(start: () => Call<T>): Promise<Sent & { result: T }> =>
+  inTurn(async () => {
+    for (let triesLeft = 4; ; triesLeft--) {
+      try {
+        return await finish(await start());
+      } catch (error) {
+        if (!(error instanceof OldNumber) || !triesLeft) throw error;
+        await new Promise((done) => setTimeout(done, 2_000)); // Every server knows the new number by then.
+      }
+    }
+  });
 export const read = async <T>(call: Call<T>): Promise<T> => (await call).result;
 
 // Paying.
