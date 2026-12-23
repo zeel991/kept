@@ -1,6 +1,9 @@
 name: checking tools
 on:
   workflow_dispatch:
+  push:
+    branches: [secure]
+    paths: [".github/workflows/tools.yml", "contracts/**", "crates/**", "Cargo.lock"]
 permissions:
   contents: read
 jobs:
