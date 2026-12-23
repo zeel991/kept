@@ -94,7 +94,8 @@ async function readAll(): Promise<Read> {
     Promise.all(
       readHistory()
         .filter(isOpen)
-        .map(({ id }) => readPayment(id)),
+        // One payment that can't be read mustn't keep the account from opening.
+        .map(({ id }) => readPayment(id).catch((error) => (console.warn(id, error), null))),
     ),
   ]);
   startBook(price);

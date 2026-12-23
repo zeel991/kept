@@ -226,10 +226,13 @@ const market = (signer?: Signer) => connect<Market>(practice.market, signer);
 const router = (signer?: Signer) => connect<Router>(practice.soroswap, signer);
 const tradingPool = (signer?: Signer) => connect<TradingPool>(aquarius, signer);
 const token = (id: string, signer?: Signer) => connect<Token>(id, signer);
-/** A payment's id is its contract and its number there, as in `C…-3`. */
+/**
+ * A payment's id is its contract and its number there, as in `C…-3`. Each contract is read with its own
+ * code's description, because a payment from before an upgrade of the desk runs older code.
+ */
 async function payment(id: string, signer?: Signer) {
   const [address, number] = id.split("-");
-  return { client: await connect<Payment>(address, signer, addresses.paymentCode), number: Number(number) };
+  return { client: await connect<Payment>(address, signer), number: Number(number) };
 }
 
 export interface Sent {
