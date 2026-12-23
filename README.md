@@ -111,7 +111,7 @@ Its pool on the test network is small and moves with every trade, so its price i
 off the live one. The app keeps the two apart: it values your XLM at Reflector's live price, and shows
 which part of your profit came from the price you got and which from XLM moving since.
 
-Your practice slider can't move Soroswap. So after you try another price, or if Soroswap's price is
+A price that you move in the demo tool can't move Soroswap. So after you try another price, or if Soroswap's price is
 over 12% off, trades go to a practice market of our own, and the app says so before you slide.
 
 **The recipient never depends on the price of XLM.** Dollars are borrowed when the payment opens. If
@@ -198,11 +198,14 @@ These are from runs of `test:network`:
 
 The emails in those runs are signed with keys that the test makes itself. We also collected a payment
 with a real email from Gmail. It isn't linked here, because it shows its sender's address. A handle on
-X hasn't been tried with a real email from X yet, only with emails that the test signs in the same form.
+X has been checked with a real account email from X on our own machine, which the mail contract read
+correctly. A whole claim to a real handle hasn't been made, because it would put that person's handle and
+address on chain.
 
 ## What could go wrong
 
-It has had no audit and has never held real money.
+It has had no audit and has never held real money. [docs/security.md](docs/security.md) lists every attack
+that we and a second reader tried, and the test for each.
 
 | What | Who could do it | What stops it, or doesn't |
 | --- | --- | --- |
@@ -210,17 +213,21 @@ It has had no audit and has never held real money.
 | Using a claim twice, or for another payment | Anyone who sees it on chain | Every claim names the number of its payment, and a payment is collected once. |
 | Signing an email as someone else | The email provider, or whoever breaks into the inbox | **Nothing does.** Trusting an inbox means trusting its provider. |
 | Using a provider's old or stolen key | Whoever has it | The payer fixes the keys when paying, so later ones don't count. One that had already leaked would. |
+| Taking a payment back early with a key of the payer's own | The payer | The contract can't read DNS, so it can't stop a payer from listing a key of their own. The collect page checks every listed key against what the provider publishes, and warns before the recipient relies on the payment. |
+| Collecting with an email tricked out of the inbox, like an automatic answer | Anyone who saw the payment on chain | Collecting also needs a secret that only the payment's link carries. |
+| Spoiling someone's payment by paying a moment earlier | Anyone | The payer signs for the desk, which passes the money on, so it doesn't matter which free contract they get. |
 | Losing a payment because the provider changed its key | Nobody, it just happens | The payer takes the money back after the time is up. |
 | Finding out who was paid | Anyone | Before a claim the chain has a hash, and guesses can be tested against it. **A claim makes the signed headers public:** sender, recipient, subject and date. |
-| Selling the XLM too cheaply | Whoever moves Soroswap's price first | At a price limit, the contract refuses more than 5% under Reflector's price. |
+| Selling the XLM too cheaply | Whoever moves Soroswap's price first | At a price limit, the contract refuses more than 2% under Reflector's price, and prices older than 15 minutes. |
 | Selling before a limit is reached | Whoever controls the price feed | Nothing but Reflector's own design. |
 | A crash too fast for the low price | The market | The contract asks for 8% more XLM than Blend needs at that price. Past that, Blend may sell all of it. |
 | Trading on a move that the feed hasn't posted yet | Anyone who watches an exchange | **Fees and the pool's size limit it. Nothing stops it.** The contract trades at Reflector's last price, which is five to ten minutes old. Someone who sees Bitcoin jump 1% gains 0.4% after both fees. All open trades together can't be larger than the pool, so one such jump costs it $4 in every $1,000. That adds up. For real money there is [`trading-next`](contracts/trading-next), where trades fill at the first price from after the order. |
-| Winning with the practice slider | Anyone, on the test network | Nothing. It's there for that, and the pool holds only test dollars. A pool with real money has no slider: the contract takes one only if it's set when it is made. |
+| Winning with the demo price tool | Anyone, on the test network | Nothing. It's there for that, and the pool holds only test dollars. A pool with real money has no slider: the contract takes one only if it's set when it is made. |
 | Winning more than the pool has | Traders who are all right at once | The pool can pay every open trade twice what was put in. It can still lose all it has, and then nobody new can trade. |
 | Leaving a trade open for good | Its owner | After a week anyone may end it. Its worth goes to the owner. If the feed has died by then, what was put in goes back. |
 | Taking what waits in a contract | Its owner | It has none, and nobody can change its code. A mistake in it can't be fixed either. |
-| Holding up an email | Whoever fills the test inbox (maildrop.cc is public) | They can delay a claim, not redirect it. You can also hand over a saved email yourself. |
+| Stopping payments | The desk's guardian | It can stop new payments and set how large they may be, and nothing else. Open payments still end as agreed. On the real network it starts at $500 a payment and $5,000 in all. |
+| Holding up an email | Whoever knows the claim mailbox (maildrop.cc is public) | Its name comes from the link's secret, so only someone with the link can fill it. They can delay a claim, not redirect it. You can also hand over a saved email yourself. |
 
 And some limits:
 
@@ -235,7 +242,8 @@ And some limits:
 - **The market for trades is an experiment.** For real money, whoever fills its pool takes the other side
   of every trade and can lose it, and most countries have rules for that. We'd settle both first.
 - The practice prices, the practice market, the practice accounts and the person who pays off your loan
-  after you move the slider are there for the test network. The rest is what would run for real.
+  after you move a price in the demo tool are there for the test network. Prices are the real ones until
+  you open that tool. The rest is what would run for real.
 
 We left two things out because they would mislead. Aquarius also trades XLM on the test network, but at a
 price about 25% too high, so comparing it with Soroswap shows nothing. XOXNO lends there too, but in test
