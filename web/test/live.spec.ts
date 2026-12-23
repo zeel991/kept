@@ -19,7 +19,7 @@ test("links, reloads and the camera", async ({ browser, baseURL }) => {
   await expect(slide).toBeEnabled();
   await slide.press("Enter");
   await expect(payer.getByRole("heading", { name: /^(Paid to|Ready for) / })).toBeVisible();
-  const link = payer.url().replace("#/paid/", "#/collect/");
+  const link = await collectLink(payer);
   const owner = await (await browser.newContext(phone)).newPage();
   await owner.goto(link);
   await expect(owner.getByText("is waiting for your email address")).toBeVisible();
@@ -49,3 +49,12 @@ test("links, reloads and the camera", async ({ browser, baseURL }) => {
   console.log("LIVE camera works");
   await camera.close();
 });
+
+/** The link that the payer shares: it ends with the payment's secret, which only the payer's browser has. */
+const collectLink = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const id = location.hash.split("/")[2];
+    const entries: { id: string; isReceived: boolean; secret?: string }[] = JSON.parse(localStorage["pata.payments"]);
+    const secret = entries.find((entry) => entry.id === id && !entry.isReceived)?.secret;
+    return `${location.href.split("#")[0]}#/collect/${id}${secret ? `/${secret}` : ""}`;
+  });

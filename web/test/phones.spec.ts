@@ -72,6 +72,11 @@ test("the 8 steps", async ({ page }) => {
   await expect(page.locator(".ticker strong")).toBeVisible();
   await shot(page, "2-trade");
   const before = await text(page.locator(".ticker"));
+  // Prices are real until someone opens the demo tool.
+  const tool = page.locator("button:visible", { hasText: "Demo tool: try another price of Gold" });
+  await tool.scrollIntoViewIfNeeded();
+  await shot(page, "2-demo-tool");
+  await tool.tap();
   const slider = page.getByRole("slider", { name: "Practice price of Gold" });
   await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
@@ -140,7 +145,7 @@ test("the 8 steps", async ({ page }) => {
   await expect(page.getByRole("heading", { name: PAID })).toBeVisible();
   await shot(page, "6-sent");
   say("6", await text(page.locator(".finished")));
-  await page.goto(page.url().replace("#/paid/", "#/collect/"));
+  await page.goto(await collectLink(page));
   await expect(page.getByText(/is waiting/)).toBeVisible();
   await shot(page, "6-collect");
   say("6 link", await text(page.locator(".screen")));
@@ -232,3 +237,12 @@ test("for everyone", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Slide to pay" })).toBeEnabled();
   await look("review sheet");
 });
+
+/** The link that the payer shares: it ends with the payment's secret, which only the payer's browser has. */
+const collectLink = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => {
+    const id = location.hash.split("/")[2];
+    const entries: { id: string; isReceived: boolean; secret?: string }[] = JSON.parse(localStorage["pata.payments"]);
+    const secret = entries.find((entry) => entry.id === id && !entry.isReceived)?.secret;
+    return `${location.href.split("#")[0]}#/collect/${id}${secret ? `/${secret}` : ""}`;
+  });
