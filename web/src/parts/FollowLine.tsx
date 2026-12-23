@@ -36,7 +36,7 @@ export const followName = ({ what, market, isUp }: Follow) => `${DONE[what]}: ${
 export function FollowLine({ follow }: { follow: Follow }) {
   const profit = profitOf(follow);
   return (
-    <a href={format.transactionUrl(follow.hash)} target="_blank" rel="noreferrer">
+    <a href={`#/${follow.what === "paid" ? "paid" : "traded"}/${follow.hash}`}>
       <Line
         icon={<MarketIcon symbol={follow.market} />}
         title={sideOf(follow.market, follow.isUp)}

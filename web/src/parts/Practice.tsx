@@ -9,7 +9,7 @@ import { percentOf } from "../lib/market";
 import { newHelper } from "../lib/practice";
 import { xlmToSell } from "../lib/terms";
 import { rememberSale } from "../lib/trades";
-import { marketOf, movePrice } from "../lib/trading";
+import { marketOf, movePrice, type Quote } from "../lib/trading";
 import { Problem } from "./bits";
 import { useTask } from "./useTask";
 
@@ -17,6 +17,10 @@ import { useTask } from "./useTask";
 export function Practice({ symbol = "XLM" }: { symbol?: string }) {
   return symbol === "XLM" ? <PracticeXlm /> : <PracticeMarket symbol={symbol} />;
 }
+
+/** Stands by a price that this person moved, so that nobody takes it for the real one. */
+export const Practiced = ({ quote: { price, real } }: { quote: Quote }) =>
+  price !== real && <p className="practiced">Your practice price. The real one is {format.quote(real)}</p>;
 
 function PracticeMarket({ symbol }: { symbol: string }) {
   const { key, board, refresh } = useAccount();

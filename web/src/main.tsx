@@ -97,7 +97,7 @@ function Page({ page, id, step, query }: Route) {
       if (id === "XLM") return step ? <SwapPage key={step} isBuy={step === "buy"} /> : <XlmPage />;
       if (!market) return <MissingPage />;
       return step === "up" || step === "down" ? (
-        <OpenPage key={step} market={market} isUp={step === "up"} />
+        <OpenPage key={step} market={market} isUp={step === "up"} start={query.get("amount") ?? ""} />
       ) : (
         <MarketPage market={market} />
       );
@@ -157,9 +157,9 @@ function App() {
         <Lines x={300} y={200} />
         <Wordmark size={54} />
         <p>
-          Trade, and pay from your position.
+          Pay straight from a trade, and keep the rest of it open.
           <br />
-          Any email, @handle on X or Stellar address will do.
+          Any shop, email address or @handle on X will do.
         </p>
         {isPractice && <Practice key={beside} symbol={beside} />}
         <small>{NOTICE}</small>

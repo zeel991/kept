@@ -41,7 +41,7 @@ export function Slide({
   return (
     <button
       ref={track}
-      className={`slide${start.current !== null ? " moving" : ""}`}
+      className={`slide${start.current !== null ? " moving" : ""}${isBusy ? " busy" : ""}`}
       disabled={isDisabled}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);

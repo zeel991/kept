@@ -6,7 +6,7 @@ import { closeTrade, marketOf, type OpenTrade } from "../lib/trading";
 import { Amount, Line, Problem, TopBar } from "../parts/bits";
 import { FollowLine, sideOf, useWorth } from "../parts/FollowLine";
 import { MarketIcon } from "../parts/MarketIcon";
-import { Practice } from "../parts/Practice";
+import { Practice, Practiced } from "../parts/Practice";
 import { PriceChart } from "../parts/PriceChart";
 import { Sheet } from "../parts/Sheet";
 import { Slide } from "../parts/Slide";
@@ -59,6 +59,7 @@ export function PositionPage({ number }: { number: number }) {
                 <Gain value={shown - dollars} />, <Gain value={shown - dollars}>{format.percent(dollars, shown)}</Gain> on
                 what you put in
               </p>
+              <Practiced quote={quote} />
             </header>
             <PriceChart
               past={quote.past}
@@ -85,12 +86,12 @@ export function PositionPage({ number }: { number: number }) {
         </div>
         {worth !== null && (
           <div className="buttons">
-            <a className="button quiet" href={`#/pay?from=trade-${number}`}>
-              Pay from it
-            </a>
-            <button className="button" onClick={() => setIsClosing(true)}>
+            <button className="button quiet" onClick={() => setIsClosing(true)}>
               Close it
             </button>
+            <a className="button" href={`#/pay?from=trade-${number}`}>
+              Pay from it
+            </a>
           </div>
         )}
         {past.some(({ what }) => what === "paid") && (

@@ -23,7 +23,7 @@ export function EarnPage() {
       setHash((await send()).hash);
       await refresh();
     });
-  const putIn = () => run("Putting them to work", () => lendDollars(key, balances.dollars));
+  const putIn = () => run("Sending them to Blend", () => lendDollars(key, balances.dollars));
   const takeOut = () => run("Taking them out", async () => (await prepareTakingOut(key, key.publicKey(), ALL)).send());
   const getDollars = () =>
     task.run("Getting test dollars", async () => {

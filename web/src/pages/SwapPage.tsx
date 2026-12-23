@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { GIFT, topUp, useAccount, usePosition } from "../account";
-import { atLeast, MOST_SWAP } from "../lib/chain";
+import { atLeast, MOST_SWAP, ONE } from "../lib/chain";
 import * as format from "../lib/format";
 import { swap, type Quote } from "../lib/market";
 import { isPractice, network } from "../lib/network";
@@ -25,7 +25,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
   const amount = format.readDollars(text);
   const { quote, refusal } = useQuote(isBuy, amount, attempt);
   const isTooMuch =
-    amount !== null && (isBuy ? amount > balances.dollars : quote !== null && quote.xlm + SPARE > balances.xlm);
+    amount !== null && (isBuy ? !isPractice && amount > balances.dollars : quote !== null && quote.xlm + SPARE > balances.xlm);
   const problem =
     amount && amount > MOST_SWAP
       ? `One trade can be up to ${format.dollars(MOST_SWAP)}`
@@ -33,14 +33,13 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
         ? "More than you have"
         : refusal;
 
-  const getDollars = () =>
-    task.run("Getting test dollars", async () => {
-      await topUp(account, balances.dollars + GIFT);
-      await refresh();
-    });
+  /** In practice, dollars are free. Whoever is short of them gets the rest on the way. */
+  const isShort = isPractice && isBuy && (amount ?? ONE) > balances.dollars;
   const trade = (quote: Quote) =>
-    task.run(isBuy ? "Buying" : "Selling", async () => {
+    task.run(isShort ? "Getting test dollars" : isBuy ? "Buying" : "Selling", async (say) => {
       try {
+        if (isShort) await topUp(account, balances.dollars + GIFT);
+        say(isBuy ? "Buying" : "Selling");
         const done = { ...(await swap(key, quote)), place: quote.venue };
         if (isBuy) rememberBuy(held, price, done);
         else rememberSale(done);
@@ -65,7 +64,7 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
       />
       <main>
         <Sum text={text} />
-        <p className="gets">
+        <p className={problem ? "gets wrong" : "gets"}>
           {problem ||
             (quote
               ? `${isBuy ? "You get about" : "You sell"} ${format.xlm(quote.xlm)}`
@@ -73,44 +72,44 @@ export function SwapPage({ isBuy }: { isBuy: boolean }) {
                 ? "Asking for a price…"
                 : "How much?")}
         </p>
-        {isPractice && isBuy && !balances.dollars ? (
-          <button className="source" disabled={task.isBusy} onClick={getDollars}>
-            <Line
-              icon={<Coin of="dollars" />}
-              title="Get $500 of test dollars"
-              detail="You have none yet. They are free here"
-            />
-          </button>
-        ) : (
-          <div className="source">
-            <Line
-              icon={<Coin of={isBuy ? "dollars" : "xlm"} />}
-              title={isBuy ? format.dollars(balances.dollars) : format.xlm(balances.xlm)}
-              detail={isBuy ? "Yours to buy with" : `Free to sell, worth ${format.worth(balances.xlm, price)}`}
-            />
-            <div className="shares">
-              {[50, 100, 250].map((dollars) => (
-                <button key={dollars} onClick={() => setText(`${dollars}`)}>
-                  ${dollars}
-                </button>
-              ))}
-            </div>
+        <div className="source">
+          <Line
+            icon={<Coin of={isBuy ? "dollars" : "xlm"} />}
+            title={isBuy ? format.dollars(balances.dollars) : format.xlm(balances.xlm)}
+            detail={
+              isShort
+                ? "You get $500 of test dollars as you slide"
+                : isBuy
+                  ? "Yours to buy with"
+                  : `Free to sell, worth ${format.worth(balances.xlm, price)}`
+            }
+          />
+          <div className="shares">
+            {[50, 100, 250].map((dollars) => (
+              <button key={dollars} onClick={() => setText(`${dollars}`)}>
+                ${dollars}
+              </button>
+            ))}
           </div>
-        )}
+        </div>
         <Keypad onChange={setText} />
         <dl>
           <dt>{quote?.venue ?? network.exchange}</dt>
-          <dd>{network.exchangeFee} fee, in the price</dd>
+          <dd>{network.exchangeFee} fee included</dd>
           <dt>Price</dt>
-          <dd>{quote ? `${format.rate(quote.rate)}, ${format.gap(quote.gap)}` : "Not asked yet"}</dd>
-          <dt>You get at least</dt>
-          <dd>
-            {quote ? (isBuy ? format.xlm(atLeast(quote.xlm)) : format.dollars(atLeast(quote.dollars))) : "Not asked yet"}
-          </dd>
-          {!isBuy && (
+          <dd>{quote ? `${format.rate(quote.rate)}, ${format.gap(quote.gap)}` : format.rate(price)}</dd>
+          {quote && (
+            <>
+              <dt>You get at least</dt>
+              <dd>{isBuy ? format.xlm(atLeast(quote.xlm)) : format.dollars(atLeast(quote.dollars))}</dd>
+            </>
+          )}
+          {!isBuy && quote && (
             <>
               <dt>Your profit on it</dt>
-              <dd>{quote ? <Gain value={profitOn(quote.xlm, quote.dollars, cost)} /> : "None yet"}</dd>
+              <dd>
+                <Gain value={profitOn(quote.xlm, quote.dollars, cost)} />
+              </dd>
             </>
           )}
         </dl>

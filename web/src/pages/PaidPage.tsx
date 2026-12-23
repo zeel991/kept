@@ -13,7 +13,7 @@ import { useShare } from "../parts/useShare";
 import { MissingPage } from "./MissingPage";
 
 export function PaidPage({ id }: { id: string }) {
-  const { payments, price } = useAccount();
+  const { payments } = useAccount();
   const entry = useHistory().find((one) => one.id === id && !one.isReceived);
   const sale = useTrades().trades.find((trade) => trade.hash === id);
   const follow = useFollows().find((one) => one.hash === id);
@@ -26,23 +26,23 @@ export function PaidPage({ id }: { id: string }) {
   return (
     <Done
       amount={amount}
-      title={`Paid to ${person.name}`}
+      title={`${view?.isWaiting ? "Sent" : "Paid"} to ${person.name}`}
       transaction={entry.events[0]}
       slip={
         <>
           {view?.isWaiting && (
             <Line
               icon={<span className="avatar plain">{person.kind === "email" ? <EnvelopeSimple /> : <XLogo />}</span>}
-              title={`Waiting for ${first}`}
-              detail={`To collect by email until ${format.date(view.terms.expires)}`}
+              title={`Waiting for ${first} to collect`}
+              detail={`Back to you if nobody does by ${format.date(view.terms.expires)}`}
             />
           )}
           {entry.keptXlm && (
             <a href={`#/payment/${id}`}>
               <Line
                 icon={<Coin of="xlm" size={44} />}
-                title={`${format.xlm(BigInt(entry.keptXlm))} kept`}
-                detail={`Still yours, worth ${format.worth(BigInt(entry.keptXlm), price)}`}
+                title={`${format.xlm(BigInt(entry.keptXlm))} set aside`}
+                detail={view?.loan ? `Still yours. You owe Blend ${format.dollars(view.loan.owed)}` : "Behind what you borrowed for this"}
                 end={<CaretRight />}
               />
             </a>
@@ -50,7 +50,7 @@ export function PaidPage({ id }: { id: string }) {
           {!entry.keptXlm && !view?.isWaiting && (
             <Line
               icon={<Coin of="dollars" size={44} />}
-              title="They have it already"
+              title={person.name === "Practice shop" ? "The shop has its dollars" : "The dollars have arrived"}
               detail={sale ? "Paid with XLM that you sold" : follow ? "Paid out of your trade" : "Paid from your dollars"}
             />
           )}
@@ -61,7 +61,7 @@ export function PaidPage({ id }: { id: string }) {
                 title={sideOf(follow.market, follow.isUp)}
                 detail={
                   <>
-                    Took {format.dollars(BigInt(follow.dollars))} that you put in, <Gain value={profitOf(follow)!} />
+                    {format.dollars(BigInt(follow.dollars))} of what you put in, <Gain value={profitOf(follow)!} />
                   </>
                 }
                 end={<CaretRight />}
