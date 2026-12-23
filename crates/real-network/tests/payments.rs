@@ -4,7 +4,7 @@
 //! These need the internet and the compiled contracts, so they only run when asked:
 //! `stellar contract build && cargo test -p real-network -- --ignored --nocapture --test-threads 1`
 
-use desk::DeskClient;
+use desk::{DeskClient, Rules};
 use payment::{Error, PaymentClient};
 use pool_seller::PoolSellerClient;
 use real_network::code;
@@ -60,7 +60,10 @@ impl Scene<'_> {
             seller: seller.clone(),
         };
         let payment = env.deployer().upload_contract_wasm(Bytes::from_slice(&env, &code("payment")));
-        let desk = env.register(code("desk").as_slice(), (setup, payment));
+        // Larger than at launch, to see how far the pool's liquidity goes.
+        let most = 100_000 * ONE;
+        let rules = Rules { guardian: Address::generate(&env), paused: false, most_each: most, most_total: most };
+        let desk = env.register(code("desk").as_slice(), (setup, payment, rules));
         println!("XLM is at ${:.5}", price as f64 / ONE as f64);
         let desk = DeskClient::new(&env, &desk);
         desk.count_free(); // The first call is charged for storing our code too.

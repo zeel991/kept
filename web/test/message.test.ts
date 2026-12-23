@@ -89,7 +89,7 @@ test("says so when a provider signs with a key that the payer didn't know of", a
   const mail = { headers: bytes(""), signature: bytes(""), modulus: bytes("new") };
   const inbox = async (owner: string, key: string): Promise<Recipient> => ({
     tag: "Email",
-    values: [{ owner: await sha256(owner), keys: [await keyId("gmail.com", bytes(key))] }],
+    values: [{ owner: await sha256(owner), keys: [await keyId("gmail.com", bytes(key))], code: new Uint8Array(32) }],
   });
   await expect(checkKey(message, mail, await inbox("ana@gmail.com", "old"))).rejects.toThrow(/key that gmail.com/);
   await checkKey(message, mail, await inbox("ana@gmail.com", "new"));

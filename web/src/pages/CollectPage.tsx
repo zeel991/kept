@@ -1,8 +1,8 @@
-import { CaretRight, Check, EnvelopeSimple, Eye } from "@phosphor-icons/react";
+import { CaretRight, Check, EnvelopeSimple, Eye, Warning } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account";
 import { claim, readPayment, type Ending, type PaymentView, type SignedMail } from "../lib/chain";
-import { canCollect, checkKey, destinationIn, readNotice, signedMail, subjectFor } from "../lib/claim";
+import { canCollect, checkKey, destinationIn, readNotice, readSecret, signedMail, strangeKeys, subjectFor } from "../lib/claim";
 import { explain } from "../lib/explain";
 import * as format from "../lib/format";
 import { addEvent, remember } from "../lib/history";
@@ -15,6 +15,7 @@ import { readMessage } from "../mail/message";
 import { followText } from "./ScanPage";
 
 const NOTHING = "There is nothing to collect here. These dollars were collected already, or went back.";
+const CUT = "This link is missing its end. Ask whoever paid you for the whole link: collecting needs the secret at its end.";
 
 /** Someone who was sent a link can also paste it here. */
 export function CollectStart() {
@@ -52,7 +53,8 @@ export function CollectStart() {
   );
 }
 
-export function CollectPage({ id }: { id: string }) {
+export function CollectPage({ id, secret: text }: { id: string; secret: string }) {
+  const secret = readSecret(text);
   const account = useAccount();
   const task = useTask();
   const [view, setView] = useState<PaymentView | null>(null);
@@ -62,12 +64,19 @@ export function CollectPage({ id }: { id: string }) {
   const [notice, setNotice] = useState<[SignedMail, Ending] | null>(null);
   const [isWaitingForMail, setIsWaitingForMail] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  // Keys that the payer listed, but the provider doesn't publish.
+  const [strange, setStrange] = useState<string[]>([]);
   useEffect(() => {
+    if (!secret) return setProblem(CUT);
     readPayment(id).then(
       (found) => (found ? setView(found) : setProblem(NOTHING)),
       (error) => setProblem(explain(error)),
     );
   }, [id]);
+  // X's keys can be checked at once. An inbox's can once its address is known, from the email.
+  useEffect(() => {
+    if (view?.terms.recipient.tag === "Handle") strangeKeys(view.terms.recipient, "x.com").then(setStrange, console.error);
+  }, [view]);
 
   const isForHandle = view?.terms.recipient.tag === "Handle";
   const isReady = !isForHandle || notice !== null;
@@ -79,8 +88,10 @@ export function CollectPage({ id }: { id: string }) {
       if (!destination) throw new Error("The subject of that email isn't the one shown here.");
       const mail = await signedMail(message);
       await checkKey(message, mail, view!.terms.recipient);
+      const domain = message.from.match(/@([^@>\s]+)>?$/)?.[1].toLowerCase() ?? "";
+      strangeKeys(view!.terms.recipient, domain).then(setStrange, console.error);
       say("The signature is real. Collecting the dollars");
-      const { hash } = await claim(id, account.key, destination, mail, notice ?? undefined);
+      const { hash } = await claim(id, secret!, account.key, destination, mail, notice ?? undefined);
       addEvent(id, "collected", hash);
       if (destination === account.address) {
         const { payer, amount } = view!.terms;
@@ -94,7 +105,7 @@ export function CollectPage({ id }: { id: string }) {
       await account.refresh();
     });
 
-  const find = ({ terms }: PaymentView) => findClaim(id, (raw) => canCollect(raw, id, terms.recipient));
+  const find = ({ terms }: PaymentView) => findClaim(id, secret!, (raw) => canCollect(raw, id, terms.recipient));
 
   // An email that was sent before this page was closed may be here by now.
   useEffect(() => {
@@ -112,7 +123,7 @@ export function CollectPage({ id }: { id: string }) {
     return () => clearInterval(timer);
   });
 
-  if (!view || !view.isWaiting || view.terms.recipient.tag === "Address") {
+  if (!secret || !view || !view.isWaiting || view.terms.recipient.tag === "Address") {
     return done ? (
       <Collected amount={view!.terms.amount} hash={done} to={to} />
     ) : (
@@ -127,7 +138,7 @@ export function CollectPage({ id }: { id: string }) {
   if (done) return <Collected amount={view.terms.amount} hash={done} to={to} />;
 
   const subject = subjectFor(id, to);
-  const address = claimAddress(id);
+  const address = claimAddress(id, secret);
   const inGmail = `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: address, su: subject, body: "" })}`;
   const elsewhere = `mailto:${address}?subject=${encodeURIComponent(subject)}`;
   const steps = isForHandle ? 2 : 1;
@@ -142,6 +153,16 @@ export function CollectPage({ id }: { id: string }) {
             {isFree && " These are practice dollars, worth nothing."}
           </p>
         </div>
+        {strange.length > 0 && (
+          <div className="warning">
+            <Warning />
+            <p>
+              <b>Collect this before you rely on it.</b> The payment also accepts email signed with keys that{" "}
+              {strange.join(" and ")} doesn't publish. Whoever paid could have listed a key of their own and collect the
+              dollars back first. Don't hand anything over until they are in your account.
+            </p>
+          </div>
+        )}
         <button className="panel" onClick={() => setIsChoosing(true)}>
           <Line
             icon={<Coin of="dollars" />}

@@ -30,8 +30,8 @@ const MOST_ROUNDS: u32 = 12;
 /// Blend's rates have 12 decimals.
 const RATE: i128 = 1_000_000_000_000;
 
-/// Reflector posts a price every five minutes.
-const OLDEST_PRICE: u64 = 30 * 60;
+/// Reflector posts a price every five minutes. Three missed posts in a row is reason to stop.
+const OLDEST_PRICE: u64 = 15 * 60;
 
 pub struct Loan {
     pub owed: i128,
@@ -52,10 +52,10 @@ impl Loan {
     }
 }
 
-/// Moves the payer's XLM to Blend, borrows the dollars and sends them to `to`.
+/// Moves the payer's XLM, which the desk sent here, to Blend, borrows the dollars and sends them to
+/// `to`.
 pub fn open(env: &Env, setup: &Setup, terms: &Terms, xlm: i128, to: &Address) {
     let this = env.current_contract_address();
-    TokenClient::new(env, &setup.xlm).transfer(&terms.payer, &this, &xlm);
     let_pool_take(env, setup, &setup.xlm, xlm);
     let requests = vec![
         env,

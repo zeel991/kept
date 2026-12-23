@@ -1,8 +1,8 @@
 //! Decides whether an email may collect a payment.
 
 use crate::Error;
-use shared::{Ending, Inbox, MailClient, Recipient, SignedMail};
-use soroban_sdk::{Address, Bytes, Env};
+use shared::{Ending, MailClient, Recipient, SignedMail};
+use soroban_sdk::{Address, Bytes, BytesN, Env};
 
 #[allow(clippy::too_many_arguments)]
 pub fn check(
@@ -14,11 +14,20 @@ pub fn check(
     to: &Address,
     mail: SignedMail,
     notice: Option<(SignedMail, Ending)>,
+    secret: &BytesN<32>,
 ) -> Result<(), Error> {
     let reader = MailClient::new(env, reader);
-    let inbox = match recipient {
+    let code = match recipient {
         Recipient::Address(_) => return Err(Error::NothingWaiting),
-        Recipient::Email(inbox) => inbox.clone(),
+        Recipient::Email(inbox) => &inbox.code,
+        Recipient::Handle(handle) => &handle.code,
+    };
+    if BytesN::from(env.crypto().sha256(&secret.clone().into())) != *code {
+        return Err(Error::Secret);
+    }
+    let (owner, keys) = match recipient {
+        Recipient::Address(_) => return Err(Error::NothingWaiting),
+        Recipient::Email(inbox) => (inbox.owner.clone(), inbox.keys.clone()),
         Recipient::Handle(handle) => {
             let (mail, ending) = notice.ok_or(Error::NoticeNeeded)?;
             let notice = reader.read_x(&mail, &ending);
@@ -28,11 +37,11 @@ pub fn check(
             if !is_valid {
                 return Err(Error::Notice);
             }
-            Inbox { owner: notice.to, keys: handle.mail_keys.clone() }
+            (notice.to, handle.mail_keys.clone())
         }
     };
     let letter = reader.read(&mail);
-    if letter.from != inbox.owner || !inbox.keys.contains(&letter.key) {
+    if letter.from != owner || !keys.contains(&letter.key) {
         return Err(Error::Sender);
     }
     if letter.subject != subject(env, number, to) {

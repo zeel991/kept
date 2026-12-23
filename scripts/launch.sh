@@ -3,10 +3,13 @@
 #
 #   scripts/launch.sh rehearsal          the same steps on the test network, with throwaway keys
 #   scripts/launch.sh mainnet --dry-run  what storing the code would cost. Signs and sends nothing
-#   ACCOUNT=<name> scripts/launch.sh mainnet
+#   ACCOUNT=<name> GUARDIAN=<address> scripts/launch.sh mainnet
 #
 # ACCOUNT is a key that you have added to the Stellar CLI yourself (`stellar keys add`, or a Ledger).
-# It only pays. No contract has an owner, so nothing needs the key afterwards.
+# It only pays, and nothing needs it afterwards. GUARDIAN can stop new payments and set how large
+# they may be, and nothing else: it can't touch open payments or money. Keep its key apart from
+# ACCOUNT, on a Ledger or behind several signers. At launch a payment may carry $500, and all of
+# them together $5,000.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -55,10 +58,23 @@ deploy() {
 MAIL=$(deploy mail)
 SELLER=$(deploy pool_seller -- --pool "$(known exchange)" --xlm "$(known xlm)" --dollars "$(known dollars)")
 PAYMENT_CODE=$(stellar contract upload --source-account "$(payer payment)" --wasm "$(wasm payment)")
-DESK=$(deploy desk -- --payment "$PAYMENT_CODE" --setup "$(jq -c --arg mail "$MAIL" --arg seller "$SELLER" \
+if [ "$WHERE" = mainnet ]; then
+  : "${GUARDIAN:?The address that can stop new payments}"
+else
+  GUARDIAN=$(stellar keys generate guardian --fund --overwrite >&2; stellar keys address guardian)
+fi
+RULES=$(jq -nc --arg guardian "$GUARDIAN" '{$guardian, paused: false, most_each: "5000000000", most_total: "50000000000"}')
+DESK=$(deploy desk -- --payment "$PAYMENT_CODE" --rules "$RULES" --setup "$(jq -c --arg mail "$MAIL" --arg seller "$SELLER" \
   '{pool, dollars, xlm, feed: .reflector, price_of: {Asset: {Other: "XLM"}}, $mail, $seller}' "$FILE")")
 
-jq --arg desk "$DESK" --arg mail "$MAIL" --arg seller "$SELLER" --arg paymentCode "$PAYMENT_CODE" \
-  '. + {$desk, $mail, $seller, $paymentCode}' "$FILE" | tee "$FILE.new"
+jq --arg desk "$DESK" --arg mail "$MAIL" --arg seller "$SELLER" --arg paymentCode "$PAYMENT_CODE" --arg guardian "$GUARDIAN" \
+  '. + {$desk, $mail, $seller, $paymentCode, $guardian}' "$FILE" | tee "$FILE.new"
 mv "$FILE.new" "$FILE"
+if [ "$WHERE" = rehearsal ]; then
+  # The guardian stops new payments and lets them start again, as it would on the real network.
+  stellar contract invoke --id "$DESK" --source-account guardian -- pause --paused true >&2
+  jq -e '.paused == true' <<<"$(stellar contract invoke --id "$DESK" --source-account guardian --send=no -- rules)" >/dev/null
+  stellar contract invoke --id "$DESK" --source-account guardian -- pause --paused false >&2
+  echo "The guardian stopped new payments, and let them start again." >&2
+fi
 echo "Written to $FILE. Build the app with VITE_NETWORK=$([ "$WHERE" = mainnet ] && echo real || echo rehearsal)." >&2

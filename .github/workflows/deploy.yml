@@ -1,6 +1,10 @@
 name: deploy to testnet
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Leave empty for everything, or "desk" for the desk and the payment code alone
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -22,4 +26,5 @@ jobs:
         run: stellar contract build && ls -l target/wasm32v1-none/release/*.wasm
       - run: cargo test --workspace
       - name: Deploy
-        run: bash scripts/deploy.sh
+        env: { ONLY: "${{ inputs.only }}" }
+        run: bash scripts/deploy.sh $ONLY

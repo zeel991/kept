@@ -73,19 +73,61 @@ export async function readNotice(raw: Uint8Array, find: FindKey = findKey): Prom
 /** This provider can't prove who wrote an email, so nobody could collect there. */
 export class UnsignedError extends Error {}
 
-export async function toEmail(address: string): Promise<Recipient> {
+/**
+ * A secret for one payment, which only its link carries. The contract keeps its hash, and collecting
+ * needs the secret itself. So an email that someone tricked out of the inbox, like an automatic answer
+ * that repeats the subject, collects nothing without the link.
+ */
+export const newSecret = () => crypto.getRandomValues(new Uint8Array(32));
+export const secretText = (secret: Uint8Array) =>
+  btoa(String.fromCharCode(...secret)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export function readSecret(text: string): Uint8Array | null {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
+  return Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
+}
+
+export async function toEmail(address: string, secret: Uint8Array): Promise<Recipient> {
   const inbox = normalize(address)!;
   const domain = inbox.split("@")[1];
   const keys = (await findKeys(domain)).map((key) => key.id);
   if (!keys.length) throw new UnsignedError(`${domain} doesn't sign its email in a way that Pata can check, so nobody could collect this.`);
-  return { tag: "Email", values: [{ owner: await sha256(inbox), keys }] };
+  return { tag: "Email", values: [{ owner: await sha256(inbox), keys, code: await sha256(secret) }] };
 }
 
-export async function toHandle(handle: string): Promise<Recipient> {
+export async function toHandle(handle: string, secret: Uint8Array): Promise<Recipient> {
   const [x, ...providers] = await Promise.all(["x.com", ...PROVIDERS].map(findKeys));
   const mail = new Map(providers.flat().map((key) => [key.modulus.join() + key.id.join(), key.id]));
   return {
     tag: "Handle",
-    values: [{ name: await sha256(handle), x_keys: x.map((key) => key.id), mail_keys: [...mail.values()] }],
+    values: [
+      {
+        name: await sha256(handle),
+        x_keys: x.map((key) => key.id),
+        mail_keys: [...mail.values()],
+        code: await sha256(secret),
+      },
+    ],
   };
+}
+
+/**
+ * Keys that a payment accepts but the provider doesn't publish. The payer chose the keys, so a payer
+ * could list one of their own, write the claim themselves, and take the dollars back before the
+ * recipient collects. The recipient checks here, before relying on the payment.
+ */
+export async function strangeKeys(recipient: Recipient, domain: string): Promise<string[]> {
+  if (recipient.tag === "Address") return [];
+  const [to] = recipient.values;
+  const known = async (where: string) => new Set((await findKeys(where)).map((key) => key.id.join()));
+  const problems: string[] = [];
+  if ("x_keys" in to) {
+    const x = await known("x.com");
+    if (to.x_keys.some((key) => !x.has(key.join()))) problems.push("x.com");
+  }
+  // For a handle, the owner can answer from any of the usual providers.
+  const where = "keys" in to ? [domain] : PROVIDERS;
+  const own = new Set((await Promise.all(where.map(known))).flatMap((set) => [...set]));
+  const listed = "keys" in to ? to.keys : to.mail_keys;
+  if (listed.some((key) => !own.has(key.join()))) problems.push("keys" in to ? domain : "email providers");
+  return problems;
 }

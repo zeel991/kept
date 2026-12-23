@@ -20,6 +20,8 @@ export interface Entry {
   /** In units of a ten-millionth of a dollar or an XLM, as text. */
   amount: string;
   keptXlm: string | null;
+  /** For a payment that waits: the secret in its link, which collecting needs. */
+  secret?: string;
   events: Event[];
 }
 

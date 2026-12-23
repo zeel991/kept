@@ -87,7 +87,7 @@ function Page({ page, id, step, query }: Route) {
     case "payment":
       return <PaymentPage id={id} />;
     case "collect":
-      return id ? <CollectPage key={id} id={id} /> : <CollectStart />;
+      return id ? <CollectPage key={id} id={id} secret={step} /> : <CollectStart />;
     case "receive":
       return <ReceivePage />;
     case "scan":

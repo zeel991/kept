@@ -91,7 +91,8 @@ test("wrong links and amounts lead nowhere, and say so", async ({ page }) => {
   await says("traded/xyz", "This trade isn't in this browser.");
   await says("position/99", "You have no trade with this number.");
   await says("trade/DOGE", "There is nothing at this address.");
-  await says("collect/abc", /nothing to collect here/);
+  await says("collect/abc", /missing its end/);
+  await says(`collect/abc/${"a".repeat(43)}`, /nothing to collect here/);
   await says("pay?to=garbage", /Type a whole email address/);
   for (const [keys, shown, isRight] of [
     ["0.00", "$0.00", false],

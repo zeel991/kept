@@ -2,7 +2,10 @@ extern crate std;
 
 use crate::{Error, LoanStatus, Payment, PaymentClient};
 use shared::{Asset, Ending, Handle, Inbox, Keep, Limits, PriceOf, Recipient, Setup, SignedMail, Terms, ONE};
-use soroban_sdk::{vec, Address, BytesN, Env};
+use soroban_sdk::{
+    testutils::{storage::Instance as _, Ledger as _},
+    vec, Address, BytesN, Env,
+};
 use std::{cell::Cell, format, string::String, sync::LazyLock};
 use testkit::{ending, fingerprint, Market, Provider, NOW};
 
@@ -58,7 +61,9 @@ impl Scene<'_> {
         };
         let (payer, shop, helper) = (market.person(1_000, 100), market.person(0, 0), market.person(0, 1_000));
         // This desk only answers for the setup. The desk's own tests open payments through it.
-        let desk = env.register(desk::Desk, (&setup, BytesN::from_array(&env, &[0; 32])));
+        let rules =
+            desk::Rules { guardian: market.person(0, 0), paused: false, most_each: ONE * ONE, most_total: ONE * ONE };
+        let desk = env.register(desk::Desk, (&setup, BytesN::from_array(&env, &[0; 32]), rules));
         Self { market, setup, desk, payer, shop, helper, opened: Cell::new(0) }
     }
 
@@ -80,6 +85,11 @@ impl Scene<'_> {
         let contract = PaymentClient::new(self.env(), address);
         // On the network, the payer signs for the desk's call and what follows from it. Here there
         // is no such call, so the token transfers inside have nothing to follow from.
+        // The desk sends the payer's money ahead.
+        match &keep {
+            Some(keep) => self.market.xlm.transfer(&self.payer, address, &keep.xlm),
+            None => self.market.dollars.transfer(&self.payer, address, &(40 * ONE)),
+        }
         self.env().mock_all_auths_allowing_non_root_auth();
         let number = contract.open(&self.setup, &self.terms(recipient), &keep);
         self.env().mock_all_auths();
@@ -113,13 +123,23 @@ impl Scene<'_> {
             name: fingerprint(env, "ana_01"),
             x_keys: vec![env, X.key_id(env)],
             mail_keys: vec![env, GMAIL.key_id(env)],
+            code: self.code(),
         };
         self.pay(Recipient::Handle(handle), None)
     }
 
     fn ana(&self) -> Inbox {
         let env = self.env();
-        Inbox { owner: fingerprint(env, "ana@gmail.com"), keys: vec![env, GMAIL.key_id(env)] }
+        Inbox { owner: fingerprint(env, "ana@gmail.com"), keys: vec![env, GMAIL.key_id(env)], code: self.code() }
+    }
+
+    /// The secret in the payment's link.
+    fn secret(&self) -> BytesN<32> {
+        BytesN::from_array(self.env(), &[7; 32])
+    }
+
+    fn code(&self) -> BytesN<32> {
+        self.env().crypto().sha256(&self.secret().into()).into()
     }
 
     /// The email that collects `payment`, from `from`.
@@ -220,7 +240,9 @@ fn the_payer_can_pay_off_the_loan_by_selling_on_the_exchange() {
     let back = scene.xlm(&scene.payer) - before;
     // $40 cost 160 XLM, plus 0.3% and what the trade moved.
     assert!(back > 138 * ONE && back < 140 * ONE, "{back}");
-    assert_eq!(scene.dollars(&scene.payer), 100 * ONE);
+    // Blend gives back the few stroops that a sale brings over the loan. They go to the payer, not
+    // to whoever pays from this contract next.
+    assert!(near(scene.dollars(&scene.payer), 100 * ONE, 100) && scene.dollars(&payment.address) == 0);
     assert_eq!((payment.loan(), scene.free()), (None, 1));
     assert!(!scene.market.has_position(&payment.address) && scene.xlm(&payment.address) == 0);
 }
@@ -354,9 +376,12 @@ fn one_email_collects_the_dollars_once() {
     let payment = scene.pay_ana(None);
     assert_eq!(scene.dollars(&payment.address), 40 * ONE);
     let mail = scene.letter("Ana <A.na+pay@gmail.com>", &payment, &scene.shop);
-    payment.contract.claim(&payment.number, &scene.shop, &mail, &None);
+    payment.contract.claim(&payment.number, &scene.shop, &mail, &None, &scene.secret());
     assert_eq!(scene.dollars(&scene.shop), 40 * ONE);
-    refused!(payment.contract.try_claim(&payment.number, &scene.shop, &mail, &None), Error::NothingWaiting);
+    refused!(
+        payment.contract.try_claim(&payment.number, &scene.shop, &mail, &None, &scene.secret()),
+        Error::NothingWaiting
+    );
     scene.market.wait_days(8);
     refused!(payment.contract.try_take_back(&payment.number, &scene.payer, &(100 * ONE)), Error::NothingWaiting);
 }
@@ -367,27 +392,27 @@ fn an_email_does_only_what_it_says() {
     let (env, payment, other) = (scene.env(), scene.pay_ana(None), scene.pay_ana(None));
     let thief = scene.market.person(0, 0);
     let good = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    refused!(payment.contract.try_claim(&payment.number, &thief, &good, &None), Error::Subject);
-    refused!(other.contract.try_claim(&other.number, &scene.shop, &good, &None), Error::Subject);
+    refused!(payment.contract.try_claim(&payment.number, &thief, &good, &None, &scene.secret()), Error::Subject);
+    refused!(other.contract.try_claim(&other.number, &scene.shop, &good, &None, &scene.secret()), Error::Subject);
     let from_eve = scene.letter("eve@gmail.com", &payment, &thief);
-    refused!(payment.contract.try_claim(&payment.number, &thief, &from_eve, &None), Error::Sender);
+    refused!(payment.contract.try_claim(&payment.number, &thief, &from_eve, &None, &scene.secret()), Error::Sender);
 
     // A provider that isn't Gmail, but says that it is.
     let fake = Provider::new("gmail.com", 3);
     let subject = format!("subject:Claim {} to {}", id(&payment), text(&thief));
     let forged = fake.sign(env, &[&subject, "from:ana@gmail.com"], b"", NOW);
-    refused!(payment.contract.try_claim(&payment.number, &thief, &forged, &None), Error::Sender);
+    refused!(payment.contract.try_claim(&payment.number, &thief, &forged, &None, &scene.secret()), Error::Sender);
     let swapped = SignedMail { modulus: good.modulus.clone(), ..forged };
-    assert!(payment.contract.try_claim(&payment.number, &thief, &swapped, &None).is_err());
+    assert!(payment.contract.try_claim(&payment.number, &thief, &swapped, &None, &scene.secret()).is_err());
     let edited = SignedMail { headers: from_eve.headers.clone(), ..good.clone() };
-    assert!(payment.contract.try_claim(&payment.number, &thief, &edited, &None).is_err());
+    assert!(payment.contract.try_claim(&payment.number, &thief, &edited, &None, &scene.secret()).is_err());
 
     for bad in ["Re: Claim", "claim", "Claim  "] {
         let subject = format!("subject:{bad} {} to {}", id(&payment), text(&thief));
         let mail = GMAIL.sign(env, &[&subject, "from:ana@gmail.com"], b"", NOW);
-        refused!(payment.contract.try_claim(&payment.number, &thief, &mail, &None), Error::Subject);
+        refused!(payment.contract.try_claim(&payment.number, &thief, &mail, &None, &scene.secret()), Error::Subject);
     }
-    payment.contract.claim(&payment.number, &scene.shop, &good, &None);
+    payment.contract.claim(&payment.number, &scene.shop, &good, &None, &scene.secret());
     assert_eq!((scene.dollars(&scene.shop), scene.dollars(&other.address)), (40 * ONE, 40 * ONE));
 }
 
@@ -400,7 +425,7 @@ fn borrowed_dollars_wait_even_if_xlm_crashes() {
     payment.contract.settle(&payment.number, &scene.helper, &(100 * ONE));
     assert!(payment.is_waiting() && payment.loan().is_none());
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    payment.contract.claim(&payment.number, &scene.shop, &mail, &None);
+    payment.contract.claim(&payment.number, &scene.shop, &mail, &None, &scene.secret());
     assert_eq!(scene.dollars(&scene.shop), 40 * ONE);
     scene.assert_empty(&payment.address);
 }
@@ -410,7 +435,7 @@ fn the_loan_goes_on_after_the_dollars_are_collected() {
     let scene = Scene::new();
     let payment = scene.pay_ana(Some(KEEP));
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    payment.contract.claim(&payment.number, &scene.shop, &mail, &None);
+    payment.contract.claim(&payment.number, &scene.shop, &mail, &None, &scene.secret());
     assert!(payment.loan().is_some());
     payment.contract.close(&payment.number, &(100 * ONE));
     assert!(scene.xlm(&scene.payer) >= 1_000 * ONE - 2);
@@ -429,7 +454,10 @@ fn unclaimed_dollars_go_back_after_the_expiry() {
     assert_eq!(scene.dollars(&scene.payer), 100 * ONE);
     scene.assert_empty(&payment.address);
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    refused!(payment.contract.try_claim(&payment.number, &scene.shop, &mail, &None), Error::NothingWaiting);
+    refused!(
+        payment.contract.try_claim(&payment.number, &scene.shop, &mail, &None, &scene.secret()),
+        Error::NothingWaiting
+    );
 }
 
 #[test]
@@ -465,7 +493,7 @@ fn a_late_email_still_collects_what_nobody_took_back() {
     let payment = scene.pay_ana(None);
     scene.market.wait_days(30);
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    payment.contract.claim(&payment.number, &scene.shop, &mail, &None);
+    payment.contract.claim(&payment.number, &scene.shop, &mail, &None, &scene.secret());
     assert_eq!(scene.dollars(&scene.shop), 40 * ONE);
 }
 
@@ -485,9 +513,12 @@ fn the_owner_of_a_handle_collects_with_two_emails() {
     let scene = Scene::new();
     let (env, payment) = (scene.env(), scene.pay_handle());
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    refused!(payment.contract.try_claim(&payment.number, &scene.shop, &mail, &None), Error::NoticeNeeded);
+    refused!(
+        payment.contract.try_claim(&payment.number, &scene.shop, &mail, &None, &scene.secret()),
+        Error::NoticeNeeded
+    );
     let from_x = notice(env, &X, "X <verify@x.com>", "Ana_01", "ana@gmail.com", NOW + 60);
-    payment.contract.claim(&payment.number, &scene.shop, &mail, &Some(from_x));
+    payment.contract.claim(&payment.number, &scene.shop, &mail, &Some(from_x), &scene.secret());
     assert_eq!(scene.dollars(&scene.shop), 40 * ONE);
 }
 
@@ -497,7 +528,8 @@ fn a_handle_needs_the_right_email_from_x() {
     let (env, payment) = (scene.env(), scene.pay_handle());
     let x = "X <verify@x.com>";
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    let try_with = |notice| payment.contract.try_claim(&payment.number, &scene.shop, &mail, &Some(notice));
+    let try_with =
+        |notice| payment.contract.try_claim(&payment.number, &scene.shop, &mail, &Some(notice), &scene.secret());
     refused!(try_with(notice(env, &X, x, "eve", "ana@gmail.com", NOW)), Error::Notice);
     refused!(try_with(notice(env, &X, x, "ana_01", "eve@gmail.com", NOW)), Error::Sender);
     refused!(try_with(notice(env, &X, x, "ana_01", "ana@gmail.com", NOW - 1)), Error::Notice);
@@ -528,9 +560,15 @@ fn a_contract_is_free_again_once_its_payment_is_over() {
     assert_eq!(second.number, 2);
     second.contract.close(&2, &(50 * ONE));
     refused!(first.contract.try_open(&scene.setup, &scene.terms(shop()), &None), Error::InUse);
-    second.contract.claim(&2, &scene.shop, &scene.letter("ana@gmail.com", &second, &scene.shop), &None);
+    second.contract.claim(
+        &2,
+        &scene.shop,
+        &scene.letter("ana@gmail.com", &second, &scene.shop),
+        &None,
+        &scene.secret(),
+    );
     let third = scene.pay_in(&first.address, Recipient::Email(scene.ana()), Some(KEEP));
-    third.contract.claim(&3, &scene.shop, &scene.letter("ana@gmail.com", &third, &scene.shop), &None);
+    third.contract.claim(&3, &scene.shop, &scene.letter("ana@gmail.com", &third, &scene.shop), &None, &scene.secret());
     refused!(first.contract.try_open(&scene.setup, &scene.terms(shop()), &None), Error::InUse);
     scene.market.set_price(LIMITS.low);
     third.contract.settle(&3, &scene.helper, &(100 * ONE));
@@ -543,10 +581,10 @@ fn nothing_from_an_earlier_payment_works_on_the_next() {
     let scene = Scene::new();
     let first = scene.pay_ana(None);
     let old = scene.letter("ana@gmail.com", &first, &scene.shop);
-    first.contract.claim(&1, &scene.shop, &old, &None);
+    first.contract.claim(&1, &scene.shop, &old, &None, &scene.secret());
     let next = scene.pay_in(&first.address, Recipient::Email(scene.ana()), Some(KEEP));
-    refused!(next.contract.try_claim(&2, &scene.shop, &old, &None), Error::Subject);
-    refused!(next.contract.try_claim(&1, &scene.shop, &old, &None), Error::Over);
+    refused!(next.contract.try_claim(&2, &scene.shop, &old, &None, &scene.secret()), Error::Subject);
+    refused!(next.contract.try_claim(&1, &scene.shop, &old, &None, &scene.secret()), Error::Over);
     refused!(next.contract.try_close(&1, &(100 * ONE)), Error::Over);
     refused!(next.contract.try_set_limits(&1, &LIMITS), Error::Over);
     refused!(next.contract.try_settle(&1, &scene.helper, &(100 * ONE)), Error::Over);
@@ -563,13 +601,13 @@ fn the_number_is_written_out_in_the_subject() {
     for number in 1..=10 {
         assert_eq!(payment.number, number);
         let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-        payment.contract.claim(&number, &scene.shop, &mail, &None);
+        payment.contract.claim(&number, &scene.shop, &mail, &None, &scene.secret());
         payment = scene.pay_in(&payment.address, Recipient::Email(scene.ana()), None);
         scene.market.dollars.transfer(&scene.shop, &scene.payer, &(40 * ONE));
     }
     assert!(id(&payment).ends_with("-11"));
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    payment.contract.claim(&11, &scene.shop, &mail, &None);
+    payment.contract.claim(&11, &scene.shop, &mail, &None, &scene.secret());
 }
 
 #[test]
@@ -578,7 +616,87 @@ fn only_the_desk_opens_payments() {
     let scene = Scene::new();
     let payment = scene.pay_ana(None);
     let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
-    payment.contract.claim(&1, &scene.shop, &mail, &None);
+    payment.contract.claim(&1, &scene.shop, &mail, &None, &scene.secret());
     scene.env().set_auths(&[]);
     payment.contract.open(&scene.setup, &scene.terms(Recipient::Email(scene.ana())), &None);
+}
+
+// Attacks found in the security review. Each was tried against these contracts.
+
+#[test]
+fn an_email_without_the_secret_in_the_link_collects_nothing() {
+    // Someone who saw the payment on chain gets Ana's inbox to send them the claim email, say as an
+    // automatic answer that keeps the subject. They still don't have the link.
+    let scene = Scene::new();
+    let payment = scene.pay_ana(None);
+    let thief = scene.market.person(0, 0);
+    let echoed = scene.letter("ana@gmail.com", &payment, &thief);
+    let guess = BytesN::from_array(scene.env(), &[8; 32]);
+    refused!(payment.contract.try_claim(&payment.number, &thief, &echoed, &None, &guess), Error::Secret);
+    // The hash on chain isn't the secret either.
+    let hash = scene.code();
+    refused!(payment.contract.try_claim(&payment.number, &thief, &echoed, &None, &hash), Error::Secret);
+    assert!(payment.is_waiting());
+}
+
+#[test]
+fn a_handle_needs_the_secret_in_the_link_too() {
+    let scene = Scene::new();
+    let (env, payment) = (scene.env(), scene.pay_handle());
+    let mail = scene.letter("ana@gmail.com", &payment, &scene.shop);
+    let from_x = notice(env, &X, "X <verify@x.com>", "ana_01", "ana@gmail.com", NOW + 60);
+    let guess = BytesN::from_array(env, &[8; 32]);
+    let notice = Some(from_x);
+    refused!(payment.contract.try_claim(&payment.number, &scene.shop, &mail, &notice, &guess), Error::Secret);
+    payment.contract.claim(&payment.number, &scene.shop, &mail, &notice, &scene.secret());
+}
+
+#[test]
+fn whoever_sells_at_a_limit_cant_move_the_exchange_more_than_two_percent_first() {
+    let scene = Scene::new();
+    let payment = scene.pay_shop();
+    scene.market.set_price(LIMITS.low);
+    // They push the exchange 3% under the feed, sell the payer's XLM there, and buy it back cheap.
+    scene.market.trade_down_to(LIMITS.low * 97 / 100);
+    scene.env().set_auths(&[]);
+    refused!(payment.contract.try_sell(&payment.number, &i128::MAX), Error::MoreXlm);
+    scene.env().mock_all_auths();
+    // A helper who brings the dollars still settles at the feed's price.
+    payment.contract.settle(&payment.number, &scene.helper, &(50 * ONE));
+    assert!(payment.loan().is_none());
+}
+
+#[test]
+fn a_price_older_than_fifteen_minutes_sells_nothing() {
+    let scene = Scene::new();
+    let payment = scene.pay_shop();
+    scene.market.set_price(LIMITS.low);
+    let ledger = scene.env().ledger();
+    ledger.set_timestamp(ledger.timestamp() + 16 * 60);
+    refused!(payment.contract.try_settle(&payment.number, &scene.helper, &(100 * ONE)), Error::NoPrice);
+    refused!(payment.contract.try_sell(&payment.number, &i128::MAX), Error::NoPrice);
+    scene.market.set_price(LIMITS.low);
+    payment.contract.settle(&payment.number, &scene.helper, &(100 * ONE));
+}
+
+#[test]
+fn release_only_frees_a_contract_whose_loan_blend_ended() {
+    let scene = Scene::new();
+    let with_loan = scene.pay_shop();
+    refused!(with_loan.contract.try_release(&with_loan.number), Error::LoanOpen);
+    let without = scene.pay_ana(None);
+    refused!(without.contract.try_release(&without.number), Error::NoLoan);
+    assert_eq!(scene.free(), 0);
+}
+
+#[test]
+fn a_payment_renews_its_storage_when_it_is_used() {
+    let scene = Scene::new();
+    let payment = scene.pay_ana(Some(KEEP));
+    let ttl = || scene.env().as_contract(&payment.address, || scene.env().storage().instance().get_ttl());
+    assert!(ttl() >= crate::RENEW_BELOW);
+    scene.market.wait_days(20);
+    scene.market.set_price(PRICE);
+    payment.contract.set_limits(&payment.number, &LIMITS);
+    assert!(ttl() >= crate::RENEW_BELOW);
 }
