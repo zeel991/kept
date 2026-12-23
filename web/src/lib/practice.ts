@@ -29,17 +29,19 @@ export async function openPracticeAccount(): Promise<Keypair> {
 /** Also ends what a page began that was closed too soon. */
 export function makeReady(account: Keypair) {
   if (!localStorage.getItem(UNREADY)) return;
-  inTurn(async () => {
-    for (let triesLeft = 3; ; triesLeft--) {
+  const accept = async () => {
+    for (let triesLeft = 3; localStorage.getItem(UNREADY); triesLeft--) {
       try {
         await acceptDollars(account);
-        return localStorage.removeItem(UNREADY);
+        localStorage.removeItem(UNREADY);
       } catch (error) {
         if (!triesLeft) throw error;
         await new Promise((done) => setTimeout(done, 1_500));
       }
     }
-  }).catch((error) => console.warn(error));
+  };
+  // One tab at a time. The next one then finds that it is done.
+  inTurn(() => (navigator.locks ? navigator.locks.request(UNREADY, accept) : accept())).catch((error) => console.warn(error));
 }
 
 /** Gives `to` test dollars. If the practice contract has run out, a throwaway account borrows them. */
