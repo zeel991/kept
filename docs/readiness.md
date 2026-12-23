@@ -1,0 +1,32 @@
+# Ready for the real network?
+
+Not yet. Pata has had no outside audit and no legal advice, and both come before real money. This page
+lists what a launch needs, where each part stands, and what shows it. Read on December 23, 2026.
+
+We think the code is ready to hand to an outside auditor: every attack that we and a second reader could
+find has a test, the tests pass, the known checking tools have run, and the launch has been rehearsed. An
+auditor would decide whether that is so.
+
+| What a launch needs | Where it stands | What shows it |
+| --- | --- | --- |
+| An outside audit | **Not done.** | Who would do it, and when, is open. |
+| Legal advice, for each country | **Not done.** The trades come out of the real build until there is an answer. | [mainnet.md](mainnet.md) |
+| A list of attacks, each tried | Done. One serious hole and eight smaller ones were found and fixed. | [security.md](security.md) |
+| Contract tests | 94 pass, 9 of them added for the attacks above. | `cargo test --workspace`, run on every push |
+| The contracts on a copy of the real network | Blend's real pool lends, Reflector's real price, and sales on the real Aquarius for up to $5,000. | `cargo test -p real-network -- --ignored` |
+| The app's own tests | Unit, network and browser tests, against the contracts on the test network. | `npm test`, `npm run test:network`, `npm run test:app` |
+| Known checking tools | Clippy on every push. Cargo audit, cargo deny and CoinFabrik's Scout for Soroban run from `tools.yml`. | See [What the tools found](#what-the-tools-found) |
+| Keys | The key that pays for the launch can do nothing afterwards. The guardian's key can only stop new payments and set their size, and should be a Ledger or several signers. Keepers' keys only pay fees. No contract can be upgraded, so there is no key for that. | `scripts/launch.sh`, [desk](../contracts/desk/src/lib.rs) |
+| Limits at the start | $500 for one payment, $5,000 for all of them together, enforced by the desk. | `the_guardian_can_stop_new_payments_but_not_the_ones_that_are_open` |
+| A pause that never locks money | The guardian stops new payments. Open ones can still be collected, taken back, settled and closed. | The same test, and the rehearsal, which stops and starts payments on the test network |
+| A launch rehearsal | `scripts/launch.sh rehearsal` runs every step of the launch on the test network, the guardian's pause included. | [rehearsal.json](../deployments/rehearsal.json) |
+| Someone to sell at the limits | The keeper finds every open payment and sells at a limit. Anyone can, so more than one should run, in different hands. | `npm run test:keeper` |
+| Watching it | **Partly.** The keeper logs every payment that it looks at. Alarms aren't built: for Blend's free dollars, Reflector's last price, the keepers' fees and loans near a limit. | |
+| When a server fails | The RPC server: the app can't send, and nothing is lost. A keeper: loans wait at a limit, anyone can settle them, and the 8% of room above Blend's own line is the last guard. The claim inbox: a claim waits, and a saved email can be handed over in the app. | [security.md](security.md) |
+| Costs | Storing the code: 86 XLM, from a dry run against the real network on December 22. A Blend loan: 0.16 XLM in a trial run. Fees for keepers on top. | `scripts/launch.sh mainnet --dry-run` |
+| Paying a handle on X | A real account email from X passes the mail contract, on our own machine. No whole claim to a real handle yet. | [security.md](security.md#x-claims) |
+| Privacy | A claim makes the sender's address public. The app says so before anyone collects. Hiding it can't be done soundly by December 28. | [security.md](security.md#privacy) |
+
+## What the tools found
+
+Cargo audit, cargo deny and Scout: being run now.

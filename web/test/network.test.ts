@@ -216,7 +216,8 @@ test("pays off a loan by selling on Soroswap, with nobody's dollars", async () =
   await note("sold on Soroswap to pay it off", await chain.sellToClose(id, payer, quote));
   expect((await chain.readPayment(id))!.loan).toBeNull();
   const after = await chain.readBalances(payer.publicKey());
-  expect(after.dollars).toBe(before.dollars);
+  // Nobody's dollars: the payer only gets back the few stroops that the sale brought over the loan.
+  expect(after.dollars - before.dollars >= 0n && after.dollars - before.dollars <= 100n).toBe(true);
   const sold = xlm - (after.xlm - before.xlm);
   console.log(`kept ${Number(xlm) / 1e7} XLM, sold ${Number(sold) / 1e7} for $${Number(owed) / 1e7}`);
   expect(sold > (quote * 98n) / 100n && sold < (quote * 102n) / 100n).toBe(true);
