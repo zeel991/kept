@@ -313,7 +313,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
-      - run: npx playwright install --with-deps webkit > /dev/null
+      - run: for i in 1 2 3 4; do timeout 110 npx playwright install --with-deps webkit > /dev/null && break; done
       - run: npx playwright test --config playwright.phones.ts
       - name: Keep the pictures on their own branch
         if: always()

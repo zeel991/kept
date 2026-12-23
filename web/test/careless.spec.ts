@@ -34,8 +34,8 @@ test("silly amounts and people", async ({ page }) => {
   }
   await page.goto("/#/pay?to=hello@nowhere.invalid");
   await type(page, "5");
-  await page.getByRole("button", { name: "Review" }).click();
-  await page.waitForTimeout(9000);
+  await expect(page.getByRole("alert")).toContainText("sign");
+  await expect(page.getByRole("button", { name: "Review" })).toBeDisabled();
   await shot(page, "provider");
   say("provider", (await page.getByRole("alert").allInnerTexts()).join("|"));
   const own = await page.evaluate(() => localStorage.getItem("pata.account"));
@@ -76,7 +76,7 @@ test("wrong addresses in the bar", async ({ page }) => {
 test("a slow connection, and none", async ({ page }) => {
   await page.route(RPC, async (route) => {
     await new Promise((done) => setTimeout(done, 1500));
-    await route.continue();
+    await route.continue().catch(() => {});
   });
   const from = Date.now();
   await page.goto("/");
