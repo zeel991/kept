@@ -181,15 +181,15 @@ test("the guide on the first screen", async ({ page }) => {
   await shot(page, "g1-open");
   await slide(page, "Slide to open");
   await expect(page.getByRole("heading", { name: /goes up$/ })).toBeVisible();
-  await page.getByRole("link", { name: "Done" }).tap();
-  await shot(page, "g2-home");
-  await guide.getByRole("button", { name: /Pay a shop/ }).tap();
+  await shot(page, "g1-opened");
+  await page.getByRole("button", { name: /^Next: pay a shop/ }).tap();
   await expect(page.locator(".source")).toBeVisible();
   await shot(page, "g2-pay");
   await page.getByRole("button", { name: "Review" }).tap();
   await expect(page.getByRole("button", { name: "Slide to pay" })).toBeEnabled();
   await slide(page, "Slide to pay");
   await expect(page.getByRole("heading", { name: PAID })).toBeVisible();
+  await shot(page, "g2-paid");
   await page.getByRole("link", { name: "Done" }).tap();
   await shot(page, "g3-home");
   await guide.getByRole("button", { name: /See the rest/ }).tap();
