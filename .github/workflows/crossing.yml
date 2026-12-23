@@ -3,15 +3,17 @@ name: pay another chain
 # person, so it goes in three runs:
 #   step "keys": makes a throwaway Stellar account and Arc key, kept for a day, and prints where
 #                Circle's faucet should send test USDC.
+#   step "home": moves most of the Arc key's faucet USDC to the Stellar account through CCTP, for when
+#                the faucet's Stellar send doesn't arrive, then fills the float as "fill" does.
 #   step "fill": moves the Stellar account's USDC into the contract that pays other chains.
 #   step "arc":  pays a new Arc address $1, waits for Circle's signature and mints it on Arc,
 #                with the Arc key paying for gas.
-# "fill" and "arc" take the id of the "keys" run.
+# "home", "fill" and "arc" take the id of the "keys" run.
 on:
   workflow_dispatch:
     inputs:
       step:
-        description: keys, fill or arc
+        description: keys, home, fill or arc
         default: keys
       keys:
         description: The id of the run that made the keys
@@ -59,8 +61,13 @@ jobs:
         if: inputs.step != 'keys'
         with: { name: keys, path: keys, run-id: "${{ inputs.keys }}", github-token: "${{ github.token }}" }
 
+      - name: Bring USDC home from Arc
+        if: inputs.step == 'home'
+        working-directory: web
+        run: node test/bring-home.mjs "$(cat ../keys/arc)" "$(cat ../keys/stellar)" 15
+
       - name: Fill the float
-        if: inputs.step == 'fill'
+        if: inputs.step == 'fill' || inputs.step == 'home'
         run: |
           CROSSING=$(jq -er .crossing deployments/testnet.json)
           SECRET=$(cat keys/stellar) FILLER=$(cat keys/stellar.address)
