@@ -253,3 +253,29 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: node why.mjs ${{ inputs.only }}
+  voice:
+    if: inputs.step == 'voice'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: ${{ fromJSON(inputs.only) }}
+    defaults:
+      run:
+        working-directory: voice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: sudo apt-get install -y -q sox libsndfile1 > /dev/null || true
+      - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q qwen-tts soundfile
+      - run: python say.py ${{ matrix.voice }} ${{ inputs.contracts }} ${{ inputs.days == '14' && ' ' || inputs.days }}
+      - if: always()
+        run: python -m venv /tmp/h && /tmp/h/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu && /tmp/h/bin/pip install -q faster-whisper librosa soundfile "torchmetrics[audio]" onnxruntime requests && /tmp/h/bin/python hear.py ${{ matrix.voice }}
+      - if: always()
+        run: |
+          cd out && echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git init -q -b voice-${{ matrix.voice }} && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Recordings of the narration"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" voice-${{ matrix.voice }}
