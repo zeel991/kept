@@ -21,7 +21,7 @@ async function review(page: Page, to: string, keys: string) {
   await page.getByRole("button", { name: "Review" }).click();
   await expect(slide(page)).toBeEnabled();
 }
-const isPaid = (page: Page) => expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
+const isPaid = (page: Page) => expect(page.getByRole("heading", { name: /^(Paid to|Ready for) / })).toBeVisible();
 const start = async (page: Page) => {
   await page.goto("/");
   await expect(page.locator(".most")).toBeVisible();

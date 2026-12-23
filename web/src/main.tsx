@@ -157,11 +157,9 @@ function App() {
         <Lines x={300} y={200} />
         <Wordmark size={54} />
         <p>
-          Pay straight from a trade,
+          Pay a shop straight from a trade,
           <br />
           and keep the rest of it open.
-          <br />
-          Any shop, email address or @handle on X will do.
         </p>
         {isPractice && <Practice key={beside} symbol={beside} />}
         <small>{NOTICE}</small>

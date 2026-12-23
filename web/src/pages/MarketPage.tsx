@@ -102,7 +102,7 @@ export function MarketPage({ market }: { market: Market }) {
         <p className="small">
           Here you follow the price. You don't own the real thing. Nothing is borrowed, so the most you can lose is what you
           put in, and the most you can win is as much again. Getting in costs {fee}%, and so does getting out. A trade can stay
-          open for a week. After that anyone may close it, and you get what it is worth. The prices come from Reflector
+          open for a week. After that it can be closed for you, and you get what it is worth. The prices come from Reflector
           every five minutes, and the contract reads them itself.
         </p>
       </main>

@@ -222,7 +222,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
       icon: xlm,
       title: "Keep my XLM",
       detail: kept ? `Borrow, with ${format.xlm(kept)} set aside` : have,
-      about: `Borrow the dollars from Blend against it, at ${(lending.interest * 100).toFixed(0)}% a year today`,
+      about: `Borrow the dollars from Blend against it, at ${(lending.interest * 100).toFixed(0)}% a year${isPractice ? " on the test network" : ""}`,
     },
     sell: {
       icon: xlm,
@@ -277,6 +277,9 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
         <button className="source" onClick={() => setOpen("source")}>
           <Line icon={shown.icon} title={shown.title} detail={problem ? <span className="wrong">{problem}</span> : shown.detail} end={<CaretUpDown />} />
         </button>
+        {from?.startsWith("trade-") && person.kind !== "address" && (
+          <p className="small">A trade can only pay a shop or another Stellar address, so this comes from elsewhere.</p>
+        )}
         <Problem text={unsigned} />
         <Keypad onChange={setText} isOff={open !== ""} />
         <button
