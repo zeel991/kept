@@ -40,7 +40,9 @@ test("the keeper sells at a limit, and the rest comes back", async () => {
   const [payer, shop] = await Promise.all([newAccount(), newAccount()]);
   const [price, { lends }] = await Promise.all([readPrice(""), readLendingTerms()]);
   await setPoolPrice(price);
-  const amount = 20n * ONE;
+  // The test network's pool on Aquarius is so small that selling $20 there moves it more than the 2% that
+  // the contract allows anyone but the payer. On the real network, $5,000 moves it by about 0.4%.
+  const amount = 2n * ONE;
   const limits = { low: price - price / 5_000n, high: price + price / 5_000n };
   const xlm = xlmToKeep(amount, limits.low, lends);
   const order = {
@@ -69,6 +71,6 @@ test("the keeper sells at a limit, and the rest comes back", async () => {
   expect((await readPayment(id!))?.loan ?? null).toBeNull();
   const back = (await readBalances(payer.publicKey())).xlm - before;
   console.log(`${Number(xlm - back) / 1e7} of ${Number(xlm) / 1e7} XLM sold`);
-  // The contract refuses a price that is over 5% worse than the live one. This leaves 1% for a move since.
-  expect(xlm - back).toBeLessThan((amount * ONE * 106n) / (price * 100n));
+  // The contract refuses a price that is over 2% worse than the live one. This leaves 1% for a move since.
+  expect(xlm - back).toBeLessThan((amount * ONE * 103n) / (price * 100n));
 });
