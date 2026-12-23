@@ -1,5 +1,6 @@
 // Only for the test network: moves a price for this person alone.
 
+import { CaretDown, SlidersHorizontal } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useAccount } from "../account";
 import { setPrice, settle, withRoom } from "../lib/chain";
@@ -19,8 +20,24 @@ export function Practice({ symbol = "XLM" }: { symbol?: string }) {
 }
 
 /** Stands by a price that this person moved, so that nobody takes it for the real one. */
-export const Practiced = ({ quote: { price, real } }: { quote: Quote }) =>
-  price !== real && <p className="practiced">Your practice price. The real one is {format.quote(real)}</p>;
+export function Practiced({ symbol, quote: { price, real } }: { symbol: string; quote: Quote }) {
+  const { key, refresh } = useAccount();
+  const task = useTask();
+  if (price === real) return null;
+  const back = () =>
+    task.run("Going back", async () => {
+      await movePrice(key, symbol, 100);
+      await refresh();
+    });
+  return (
+    <p className="practiced">
+      Your demo price. The real one is {format.quote(real)}.{" "}
+      <button className="link" onClick={back} disabled={task.isBusy}>
+        {task.isBusy ? "Going back…" : "Use the real price"}
+      </button>
+    </p>
+  );
+}
 
 function PracticeMarket({ symbol }: { symbol: string }) {
   const { key, board, refresh } = useAccount();
@@ -97,6 +114,8 @@ function PriceSlider({
   const task = useTask();
   const [dragged, setDragged] = useState<number | null>(null);
   const current = percentOf(price, realPrice);
+  // Prices are real until someone opens this on purpose.
+  const [isOpen, setIsOpen] = useState(current !== 100);
   const percent = dragged ?? current;
   const at = (realPrice * BigInt(percent)) / 100n;
 
@@ -111,9 +130,23 @@ function PriceSlider({
       }
     });
   };
+  if (!isOpen && current === 100) {
+    return (
+      <section className="practice closed" aria-label="Practice price">
+        <button className="tool" onClick={() => setIsOpen(true)}>
+          <SlidersHorizontal />
+          <span>
+            <b>Demo tool: try another price of {name}</b>
+            <small>Every price here is the real one. A price you move is only yours, and the app marks it.</small>
+          </span>
+          <CaretDown />
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="practice" aria-label="Practice price">
-      <h2>Try another price of {name}</h2>
+      <h2>Demo tool: try another price of {name}</h2>
       <p>{about}</p>
       <output>{show(at)}</output>
       <input

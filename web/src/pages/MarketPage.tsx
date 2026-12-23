@@ -52,7 +52,7 @@ export function MarketPage({ market }: { market: Market }) {
               </>
             )}
           </p>
-          <Practiced quote={quote} />
+          <Practiced symbol={symbol} quote={quote} />
         </header>
         <PriceChart
           past={past}

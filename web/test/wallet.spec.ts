@@ -40,7 +40,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await freighter.click();
     await expect(page.locator(".most")).toBeVisible();
     await picture("home");
-    for (const name of ["Try another price", "A practice shop"]) await expect(page.getByText(name)).toBeHidden();
+    for (const name of ["Demo tool", "A practice shop"]) await expect(page.getByText(name)).toBeHidden();
 
     // Selling XLM is where the first dollars come from.
     await page.goto("/#/trade/XLM/sell");

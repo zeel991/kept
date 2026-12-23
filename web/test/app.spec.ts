@@ -66,6 +66,9 @@ for (const [size, viewport] of Object.entries(sizes)) {
     };
     const slider = page.getByRole("slider", { name: "Practice price of XLM" });
     const move = async (percent: number) => {
+      // Prices are real unless someone opens the demo tool.
+      const tool = page.locator("button:visible", { hasText: "Demo tool: try another price of XLM" });
+      if (await tool.count()) await tool.click();
       await slider.fill(String(percent + 1));
       await slider.press("ArrowLeft");
       await expect(page.getByText(/Moving XLM/)).toBeHidden();
@@ -131,6 +134,8 @@ for (const [size, viewport] of Object.entries(sizes)) {
     };
     const moveMarket = async (name: string, percent: number) => {
       const slider = page.getByRole("slider", { name: `Practice price of ${name}` });
+      const tool = page.locator("button:visible", { hasText: `Demo tool: try another price of ${name}` });
+      if (await tool.count()) await tool.click();
       await slider.fill(String(percent + 1));
       await slider.press("ArrowLeft");
       await expect(page.getByText(`Moving ${name} `)).toBeHidden();

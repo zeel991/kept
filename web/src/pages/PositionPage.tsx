@@ -60,7 +60,7 @@ export function PositionPage({ number }: { number: number }) {
                 <Gain value={shown - dollars} />, <Gain value={shown - dollars}>{format.percent(dollars, shown)}</Gain> on
                 what you put in
               </p>
-              <Practiced quote={quote} />
+              <Practiced symbol={symbol} quote={quote} />
             </header>
             <PriceChart
               past={quote.past}
