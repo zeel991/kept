@@ -9,7 +9,7 @@ import { EntryLine } from "../parts/EntryLine";
 import { FollowLine, followName } from "../parts/FollowLine";
 import { TradeLine, tradeName } from "../parts/TradeLine";
 
-const FILTERS = ["All", "Sent", "Received", "Trades", "Waiting", "Kept"] as const;
+const FILTERS = ["All", "Sent", "Received", "Trades", "Waiting", "Loans"] as const;
 
 export function HistoryPage() {
   const { payments } = useAccount();
@@ -25,7 +25,7 @@ export function HistoryPage() {
       filter === "All" ||
       (filter === "Sent"
         ? !entry.isReceived
-        : filter === "Kept"
+        : filter === "Loans"
           ? Boolean(payments[entry.id]?.loan)
           : state === filter.toLowerCase());
     const words = `${entry.person} ${format.readPerson(entry.person)?.name} ${entry.note} ${format.dollars(BigInt(entry.amount))}`;

@@ -61,7 +61,7 @@ export function TradePage() {
       )}
       <section>
         {shown.map(({ symbol, name }) => {
-          const { price, past } = board[symbol];
+          const { price, real, past } = board[symbol];
           return (
             <a key={symbol} href={`#/trade/${symbol}`}>
               <Line
@@ -73,7 +73,13 @@ export function TradePage() {
                     <Spark points={past} />
                     <Amount
                       value={format.quote(price)}
-                      detail={past.length > 0 && <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain>}
+                      detail={
+                        price !== real ? (
+                          <span className="practiced">practice</span>
+                        ) : (
+                          past.length > 0 && <Gain value={price - past[0]}>{format.percent(past[0], price)}</Gain>
+                        )
+                      }
                     />
                   </>
                 }
@@ -92,7 +98,7 @@ export function TradePage() {
       <p className="small">
         You own the XLM that you buy, on {network.exchange}.
         {MARKETS.length > 0 &&
-          " Everything else follows a price: you put test dollars in, and they grow or shrink with it. That market is our own, and a pool that we filled pays the winners."}
+          " Everything else follows a price: you put test dollars in, and they grow or shrink with it. That market is our own. What you win comes out of a pool of test dollars that we filled."}
       </p>
     </main>
   );

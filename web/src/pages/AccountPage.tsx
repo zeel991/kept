@@ -9,7 +9,7 @@ import { ConnectWallet } from "../parts/ConnectWallet";
 const CONTRACTS = [
   ["Opens payments", addresses.desk],
   [`Sells XLM (${network.exchange})`, addresses.seller],
-  ["Reads signed emails", addresses.mail],
+  ["Checks signed emails", addresses.mail],
   ...(isPractice
     ? [
         ["Our own markets", practice.trading],
@@ -70,11 +70,16 @@ export function AccountPage() {
             end={<ArrowUpRight />}
           />
         </a>
-        {CONTRACTS.map(([what, id]) => (
-          <a key={id} href={format.contractUrl(id)} target="_blank" rel="noreferrer">
-            <Line icon={null} title={what} detail={format.short(id)} end={<ArrowUpRight />} />
-          </a>
-        ))}
+        <details>
+          <summary>The contracts behind Pata</summary>
+          <div>
+            {CONTRACTS.map(([what, id]) => (
+              <a key={id} href={format.contractUrl(id)} target="_blank" rel="noreferrer">
+                <Line icon={null} title={what} detail={format.short(id)} end={<ArrowUpRight />} />
+              </a>
+            ))}
+          </div>
+        </details>
       </section>
       <p className="small">
         {connected

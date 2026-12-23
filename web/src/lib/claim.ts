@@ -70,11 +70,14 @@ export async function readNotice(raw: Uint8Array, find: FindKey = findKey): Prom
   return [await signedMail(message, find), ending];
 }
 
+/** This provider can't prove who wrote an email, so nobody could collect there. */
+export class UnsignedError extends Error {}
+
 export async function toEmail(address: string): Promise<Recipient> {
   const inbox = normalize(address)!;
   const domain = inbox.split("@")[1];
   const keys = (await findKeys(domain)).map((key) => key.id);
-  if (!keys.length) throw new Error(`${domain} doesn't sign its email in a way that this app can check.`);
+  if (!keys.length) throw new UnsignedError(`${domain} doesn't sign its email in a way that Pata can check, so nobody could collect this.`);
   return { tag: "Email", values: [{ owner: await sha256(inbox), keys }] };
 }
 

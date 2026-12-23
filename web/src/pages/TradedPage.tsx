@@ -77,7 +77,7 @@ function FollowedPage({ follow }: { follow: Follow }) {
           <Line
             icon={<MarketIcon symbol={market} />}
             title={sideOf(market, isUp)}
-            detail={`Open for up to a week. The ${fee}% fee is in`}
+            detail={`For up to a week. ${fee}% fee included`}
           />
         ) : (
           <>
@@ -99,9 +99,14 @@ function FollowedPage({ follow }: { follow: Follow }) {
         )
       }
     >
-      <a className="button light" href={profit === null ? `#/position/${number}` : "#/pay?from=dollars"}>
-        {profit === null ? "Watch it" : "Pay someone with it"}
+      <a className="button light" href={profit === null ? `#/pay?from=trade-${number}` : "#/pay?from=dollars"}>
+        {profit === null ? "Pay from this trade" : "Pay someone with it"}
       </a>
+      {profit === null && (
+        <a className="button bare" href={`#/position/${number}`}>
+          Watch it
+        </a>
+      )}
       <a className="button bare" href="#/trade">
         Done
       </a>

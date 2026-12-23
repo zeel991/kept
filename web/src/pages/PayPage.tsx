@@ -4,6 +4,7 @@ import { topUp, useAccount, usePosition } from "../account";
 import {
   atMost,
   MOST_SWAP,
+  ONE,
   preparePayment,
   prepareTakingOut,
   prepareTransfer,
@@ -11,7 +12,7 @@ import {
   type Prepared,
   type Recipient,
 } from "../lib/chain";
-import { toEmail, toHandle } from "../lib/claim";
+import { toEmail, toHandle, UnsignedError } from "../lib/claim";
 import * as format from "../lib/format";
 import { paySelling, type Quote } from "../lib/market";
 import { hasInbox } from "../lib/inbox";
@@ -31,7 +32,10 @@ import { Slide } from "../parts/Slide";
 import { Gain } from "../parts/TradeLine";
 import { useQuote } from "../parts/useQuote";
 import { useTask } from "../parts/useTask";
-import { payLink, recentPeople } from "./HomePage";
+import { recentPeople } from "./HomePage";
+
+export const payLink = (person: format.Person, from?: string) =>
+  `#/pay?to=${encodeURIComponent(person.kind === "handle" ? person.name : person.value)}${from ? `&from=${from}` : ""}`;
 
 /** The prices that sell, until the payer picks others: percentages of today's price. */
 export const STANDARD = { low: 75n, high: 130n };
@@ -46,14 +50,14 @@ export function PayPage({ query }: { query: URLSearchParams }) {
   const { address } = useAccount();
   const to = query.get("to") ?? "";
   const wanted = query.get("from") ?? "";
-  const from = (/^(dollars|trade-\d+)$/.test(wanted) ? wanted : "keep") as Source;
+  const from = /^(dollars|trade-\d+)$/.test(wanted) ? (wanted as Source) : undefined;
   const person = format.readPerson(to);
   if (!person || person.value === address || (person.kind !== "address" && !hasInbox))
     return <PersonStep start={to} from={from} />;
   return <AmountStep key={person.value} person={person} start={query.get("amount") ?? ""} from={from} />;
 }
 
-function PersonStep({ start, from }: { start: string; from: Source }) {
+function PersonStep({ start, from }: { start: string; from?: Source }) {
   const { address } = useAccount();
   const [text, setText] = useState(start);
   const person = format.readPerson(text);
@@ -119,22 +123,30 @@ function PersonStep({ start, from }: { start: string; from: Source }) {
 }
 
 /** Someone to pay for whoever only wants to try the app. It opens once, and is the same shop after that. */
-export function PracticeShop({ from }: { from?: Source }) {
+export function usePracticeShop() {
   const task = useTask();
-  const visit = (address: string) => (location.hash = payLink(format.readPerson(address)!, from));
-  const open = () => {
+  const visit = (linkTo: (address: string) => string) => {
     const [shop] = format.practiceShops();
-    if (shop) return visit(shop);
+    if (shop) return void (location.hash = linkTo(shop));
     task.run("Opening a shop on the test network", async () => {
       const here = location.hash;
       const address = (await newAccount()).publicKey();
       format.addPracticeShop(address);
-      if (location.hash === here) visit(address);
+      if (location.hash === here) location.hash = linkTo(address);
     });
   };
+  return { ...task, visit };
+}
+
+export function PracticeShop({ from }: { from?: Source }) {
+  const task = usePracticeShop();
   return (
     <>
-      <button className="wide" disabled={task.isBusy} onClick={open}>
+      <button
+        className="wide"
+        disabled={task.isBusy}
+        onClick={() => task.visit((address) => payLink(format.readPerson(address)!, from))}
+      >
         <Line
           icon={
             <span className="avatar plain">
@@ -151,16 +163,19 @@ export function PracticeShop({ from }: { from?: Source }) {
 }
 
 const EXPLAINED = {
-  email: "Only the owner of this inbox can collect it",
-  handle: "Only whoever has this handle on X can collect it",
+  email: "They collect it by sending one email",
+  handle: "They collect it with an email from X",
   address: "Gets the dollars at once",
 };
 
-function AmountStep({ person, start, from }: { person: format.Person; start: string; from: Source }) {
+function AmountStep({ person, start, from }: { person: format.Person; start: string; from?: Source }) {
   const { balances, price, lending, earning, board, openTrades } = useAccount();
   const [text, setText] = useState(start);
   const [note, setNote] = useState("");
-  const [source, setSource] = useState<Source>(person.kind !== "address" && isAtOnce(from) ? "keep" : from);
+  const [source, setSource] = useState<Source>(() => {
+    const own: Source = balances.dollars >= ONE ? "dollars" : "keep";
+    return !from || (person.kind !== "address" && isAtOnce(from)) ? own : from;
+  });
   const [open, setOpen] = useState<"" | "source" | "review">("");
   const [limits, setLimits] = useState<Limits>({ low: (price * STANDARD.low) / 100n, high: (price * STANDARD.high) / 100n });
 
@@ -188,6 +203,17 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
                 ? `You have ${format.dollars(balances.dollars)}`
                 : refusal;
 
+  // Not every provider signs its email. It is better to know that before typing an amount.
+  const [unsigned, setUnsigned] = useState("");
+  useEffect(() => {
+    if (person.kind !== "email") return;
+    let isStale = false;
+    toEmail(person.value).catch((error: Error) => {
+      if (!isStale && error instanceof UnsignedError) setUnsigned(error.message);
+    });
+    return () => void (isStale = true);
+  }, [person.value]);
+
   const have = `You have ${format.xlm(balances.xlm)}`;
   const xlm = <Coin of="xlm" />;
   const cash = <Coin of="dollars" />;
@@ -195,8 +221,8 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
     keep: {
       icon: xlm,
       title: "Keep my XLM",
-      detail: kept ? `${format.xlm(kept)} set aside` : have,
-      about: `Blend lends the dollars against it, at ${(lending.interest * 100).toFixed(0)}% a year today`,
+      detail: kept ? `Borrow, with ${format.xlm(kept)} set aside` : have,
+      about: `Borrow the dollars from Blend against it, at ${(lending.interest * 100).toFixed(0)}% a year today`,
     },
     sell: {
       icon: xlm,
@@ -215,9 +241,9 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
     },
     earning: {
       icon: cash,
-      title: "Dollars that earn",
+      title: "Dollars in Earn",
       detail: `${format.dollars(earning)} at Blend`,
-      about: "They go straight from Blend to the shop, and the rest keeps earning",
+      about: "They go straight from Blend to the shop, and the rest keeps earning interest",
     },
   };
   for (const { trade, worth } of trades) {
@@ -249,12 +275,13 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
           maxLength={60}
         />
         <button className="source" onClick={() => setOpen("source")}>
-          <Line icon={shown.icon} title={shown.title} detail={problem || shown.detail} end={<CaretUpDown />} />
+          <Line icon={shown.icon} title={shown.title} detail={problem ? <span className="wrong">{problem}</span> : shown.detail} end={<CaretUpDown />} />
         </button>
+        <Problem text={unsigned} />
         <Keypad onChange={setText} isOff={open !== ""} />
         <button
           className="button"
-          disabled={!amount || problem !== "" || (source === "sell" && !quote)}
+          disabled={!amount || problem !== "" || unsigned !== "" || (source === "sell" && !quote)}
           onClick={() => setOpen("review")}
         >
           Review
@@ -309,7 +336,7 @@ function Review({
   note,
   kept,
   quote,
-  picked,
+  picked: open,
   isEarning,
   limits,
   onLimits,
@@ -332,11 +359,14 @@ function Review({
   const account = useAccount();
   const { price, lending } = account;
   const { cost } = usePosition();
+  // The trade shrinks as soon as it has paid. This keeps showing what was agreed until the receipt opens.
+  const [sent, setSent] = useState<typeof open>(null);
+  const picked = sent ?? open;
   const asked = picked ? "trading" : quote ? "market" : "payment";
   const trial = useTask(asked);
   const paying = useTask(asked);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
-  const [wait, setWait] = useState<Wait>("30 days");
+  const [wait, setWait] = useState<Wait>("7 days");
   const [isEditing, setIsEditing] = useState(false);
   const isWaiting = person.kind !== "address";
   const first = person.kind === "email" ? person.name.split(" ")[0] : person.name;
@@ -382,6 +412,7 @@ function Review({
 
   const submit = () =>
     paying.run("Paying", async () => {
+      setSent(open);
       const draft: Draft = {
         payment: {
           isReceived: false,
@@ -394,7 +425,10 @@ function Review({
         follow: picked ? { market: picked.trade.market, isUp: picked.trade.is_up, number: picked.trade.number } : undefined,
         sale: quote?.venue,
       };
-      const { hash, id, sold } = await prepared!.send((hash) => expectPayment(draft, hash));
+      const { hash, id, sold } = await prepared!.send((hash) => expectPayment(draft, hash)).catch((error) => {
+        setSent(null);
+        throw error;
+      });
       recordPayment(draft, hash, { id, sold });
       await account.refresh().catch(() => {});
       location.hash = `#/paid/${id ?? hash}`;
@@ -414,7 +448,7 @@ function Review({
         <div className="panel">
           <Line
             icon={<Coin of="xlm" size={34} />}
-            title={`${format.xlm(kept)} kept, not sold`}
+            title={`${format.xlm(kept)} set aside, not sold`}
             detail={`Worth ${format.worth(kept, price)} today`}
             end={
               <button
@@ -430,12 +464,15 @@ function Review({
           {isEditing ? (
             <PriceSliders limits={limits} price={price} onChange={onLimits} />
           ) : (
-            <PriceRange limits={limits} price={price} labels={["Falls to", "Rises to"]} />
+            <PriceRange limits={limits} price={price} />
           )}
           <div className="outcomes">
             <span>{back(limits.low)}</span>
             <span>{back(limits.high)}</span>
           </div>
+          {!isEditing && (
+            <p className="small">At either price, just enough is sold to pay off what you borrow. The rest comes back.</p>
+          )}
         </div>
       )}
       {quote && (
@@ -444,7 +481,7 @@ function Review({
             icon={<Coin of="xlm" size={34} />}
             title={`${format.xlm(quote.xlm)} sold`}
             detail={`${quote.venue} pays ${format.rate(quote.rate)}`}
-            end={<Amount value={<Gain value={profitOn(quote.xlm, amount, cost)} />} detail="taken" />}
+            end={<Amount value={<Gain value={profitOn(quote.xlm, amount, cost)} />} detail={profitOn(quote.xlm, amount, cost) < 0n ? "loss" : "profit"} />}
           />
         </div>
       )}
@@ -454,7 +491,7 @@ function Review({
             icon={<MarketIcon symbol={picked.trade.market} size={34} />}
             title={`${format.dollars(part)} of what you put in`}
             detail={sideOf(picked.trade.market, picked.trade.is_up)}
-            end={<Amount value={<Gain value={amount - part} />} detail="taken" />}
+            end={<Amount value={<Gain value={amount - part} />} detail={amount < part ? "loss" : "profit"} />}
           />
         </div>
       )}
@@ -467,8 +504,13 @@ function Review({
         )}
         {kept !== null && (
           <>
+            <dt>You borrow</dt>
+            <dd>{format.dollars(amount)} from Blend</dd>
             <dt>Interest</dt>
-            <dd>About {format.dollars(BigInt(Math.round((Number(amount) * lending.interest) / 12)))} a month</dd>
+            <dd>
+              {(lending.interest * 100).toFixed(0)}% a year, about{" "}
+              {format.dollars(BigInt(Math.round((Number(amount) * lending.interest) / 12)))} a month
+            </dd>
           </>
         )}
         {quote && (
@@ -481,7 +523,7 @@ function Review({
         )}
         <dt>Network fee</dt>
         <dd>
-          {isPractice ? "Paid for you on testnet" : prepared ? `At most ${format.xlm(prepared.fee, 2)}` : "Not known yet"}
+          {isPractice ? "Paid for you, on the test network" : prepared ? `At most ${format.xlm(prepared.fee, 2)}` : "Working it out…"}
         </dd>
         {isWaiting && (
           <>

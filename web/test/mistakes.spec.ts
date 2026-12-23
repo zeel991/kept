@@ -21,10 +21,10 @@ async function review(page: Page, to: string, keys: string) {
   await page.getByRole("button", { name: "Review" }).click();
   await expect(slide(page)).toBeEnabled();
 }
-const isPaid = (page: Page) => expect(page.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+const isPaid = (page: Page) => expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
 const start = async (page: Page) => {
   await page.goto("/");
-  await expect(page.getByText("You can pay up to")).toBeVisible();
+  await expect(page.locator(".most")).toBeVisible();
 };
 
 test("two tabs keep one history, and two taps pay once", async ({ page, context }) => {
@@ -61,14 +61,21 @@ test("without a connection it says so, and goes on afterwards", async ({ page })
   await page.goto("/#/trade/BTC/up");
   await expect(page.getByText(/now$/)).toBeVisible();
   await page.route(NETWORK, (route) => route.abort());
-  await page.getByRole("button", { name: /500 of test dollars/ }).click();
+  await type(page, "50");
+  const open = page.getByRole("button", { name: "Slide to open" });
+  await open.press("Enter");
   await expect(page.getByRole("alert")).toContainText("didn't answer");
   await page.reload();
   await expect(page.getByRole("alert")).toContainText("didn't answer");
   await page.unroute(NETWORK);
   await page.getByRole("button", { name: "Try again" }).click();
-  await page.getByRole("button", { name: /500 of test dollars/ }).dblclick();
-  await expect(page.getByText("$500.00", { exact: true })).toBeVisible();
+  await type(page, "50");
+  await open.evaluate((button: HTMLElement) => (button.click(), button.click()));
+  await expect(page.getByRole("heading", { name: "Bitcoin goes up" })).toBeVisible();
+  await page.goto("/#/trade");
+  await expect(page.getByText("Bitcoin, up")).toHaveCount(1);
+  await page.goto("/#/trade/BTC/up");
+  await expect(page.getByText("$450.00", { exact: true })).toBeVisible();
 });
 
 test("wrong links and amounts lead nowhere, and say so", async ({ page }) => {
@@ -105,7 +112,7 @@ test("someone who connects a wallet pays from it, and finds the practice account
   await isPaid(page);
   await page.goto("/#/account");
   await page.getByRole("button", { name: /Freighter/ }).click();
-  await expect(page.getByText("You can pay up to")).toBeVisible();
+  await expect(page.locator(".most")).toBeVisible();
   await expect(page.getByText("$7.00")).toBeHidden(); // Another account, another history.
 
   // Keeping XLM, then dollars that the app gets for free. The wallet signs each once, and pays no fee.

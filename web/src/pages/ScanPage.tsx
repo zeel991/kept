@@ -3,7 +3,7 @@ import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
 import { readPerson } from "../lib/format";
 import { TopBar } from "../parts/bits";
-import { payLink } from "./HomePage";
+import { payLink } from "./PayPage";
 
 /** Where a code or a pasted link leads in this app, or `null` if it's for something else. */
 export function followText(text: string): string | null {

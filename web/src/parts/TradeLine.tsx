@@ -12,7 +12,7 @@ export const tradeName = ({ isBuy, xlm }: Trade) => `${isBuy ? "Bought" : "Sold"
 
 /** One trade in a list. */
 export const TradeLine = ({ trade }: { trade: Trade }) => (
-  <a href={format.transactionUrl(trade.hash)} target="_blank" rel="noreferrer">
+  <a href={`#/traded/${trade.hash}`}>
     <Line
       icon={<Coin of="xlm" size={44} />}
       title={tradeName(trade)}

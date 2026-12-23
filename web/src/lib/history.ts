@@ -58,9 +58,9 @@ export function stateOf(entry: Entry, view: PaymentView | undefined): State {
 export const STATE_NAMES: Record<State, string> = {
   received: "Received",
   waiting: "Waiting",
-  kept: "XLM kept",
+  kept: "Loan open",
   returned: "Returned",
-  settled: "Settled",
+  settled: "Loan paid off",
   paid: "Paid",
 };
 
@@ -69,7 +69,7 @@ export const EVENT_NAMES: Record<What, string> = {
   received: "Received",
   collected: "Collected",
   cleared: "Paid off",
-  sold: "Settled with XLM",
+  sold: "Paid off by selling XLM",
   changed: "Prices changed",
   returned: "Came back to you",
 };

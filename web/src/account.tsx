@@ -143,7 +143,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           </button>
         </>
       ) : (
-        <p role="status">{connected ? "Opening your account" : "Opening your practice account, with 10,000 test XLM"}</p>
+        <p role="status">{connected ? "Opening your account" : localStorage.getItem(STORED)
+              ? "Opening your account"
+              : "Making you a practice account, with 10,000 test XLM"}</p>
       )}
     </main>
   );
@@ -153,7 +155,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 const Welcome = () => (
   <main className="opening">
     <Wordmark size={64} />
-    <p>Trade, and pay from your position. Your XLM and your dollars stay in your own wallet.</p>
+    <p>Pay straight from a trade, and keep the rest of it open. Your XLM and your dollars stay in your own wallet.</p>
     <ConnectWallet />
     <small>{NOTICE}</small>
   </main>

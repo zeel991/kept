@@ -9,9 +9,9 @@ export function EntryLine({ entry, view }: { entry: Entry; view?: PaymentView })
   const state = stateOf(entry, view);
   const { time } = entry.events[0];
   const link =
-    entry.isReceived || entry.isTransfer
+    entry.isReceived
       ? { href: format.transactionUrl(entry.events[0].hash), target: "_blank", rel: "noreferrer" }
-      : { href: `#/payment/${entry.id}` };
+      : { href: entry.isTransfer ? `#/paid/${entry.id}` : `#/payment/${entry.id}` };
   return (
     <a {...link}>
       <Line

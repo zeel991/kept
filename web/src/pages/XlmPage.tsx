@@ -46,7 +46,7 @@ export function XlmPage() {
         <PriceChart
           past={past}
           price={price}
-          marks={[{ price: cost, label: "You paid", isCost: true }]}
+          marks={[{ price: cost, label: trades.length ? "You paid" : "You started at", isCost: true }]}
           picked={picked}
           onPick={setPicked}
         />
@@ -58,7 +58,7 @@ export function XlmPage() {
             end={<Amount value={<Gain value={profit} />} detail={format.percent(cost, price)} />}
           />
           <dl>
-            <dt>You paid, on average</dt>
+            <dt>{trades.length ? "You paid, on average" : "Price when you started"}</dt>
             <dd>{format.rate(cost)}</dd>
             {(headStart > ONE / 200n || headStart < -ONE / 200n) && (
               <>

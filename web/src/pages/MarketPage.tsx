@@ -7,7 +7,7 @@ import type { Market } from "../lib/trading";
 import { Line, TopBar } from "../parts/bits";
 import { FollowedTrade, FollowLine } from "../parts/FollowLine";
 import { MarketIcon } from "../parts/MarketIcon";
-import { Practice } from "../parts/Practice";
+import { Practice, Practiced } from "../parts/Practice";
 import { PriceChart } from "../parts/PriceChart";
 import { useSmooth } from "../parts/useSmooth";
 import { Gain } from "../parts/TradeLine";
@@ -52,6 +52,7 @@ export function MarketPage({ market }: { market: Market }) {
               </>
             )}
           </p>
+          <Practiced quote={quote} />
         </header>
         <PriceChart
           past={past}
@@ -100,8 +101,9 @@ export function MarketPage({ market }: { market: Market }) {
         </div>
         <p className="small">
           Here you follow the price. You don't own the real thing. Nothing is borrowed, so the most you can lose is what you
-          put in, and the most you can win is as much again. Getting in costs {fee}%, and so does getting out. Reflector
-          posts the price every five minutes, and the contract checks it itself.
+          put in, and the most you can win is as much again. Getting in costs {fee}%, and so does getting out. A trade can stay
+          open for a week. After that anyone may close it, and you get what it is worth. The prices come from Reflector
+          every five minutes, and the contract reads them itself.
         </p>
       </main>
     </>

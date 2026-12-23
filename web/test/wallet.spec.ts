@@ -38,7 +38,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await expect(page.getByRole("alert")).toContainText("Your wallet didn't sign it");
     wallet.says = "yes";
     await freighter.click();
-    await expect(page.getByText("You can pay up to")).toBeVisible();
+    await expect(page.locator(".most")).toBeVisible();
     await picture("home");
     for (const name of ["Try another price", "A practice shop"]) await expect(page.getByText(name)).toBeHidden();
 
@@ -63,7 +63,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     wallet.says = "yes";
     const before = wallet.asked;
     await slide("Slide to pay");
-    await expect(page.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
     expect(wallet.asked).toBe(before + 1);
     await picture("paid");
     await page.reload(); // The account and its history are still there.
@@ -85,7 +85,7 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await page.getByRole("button", { name: /delete/i }).click();
     await page.getByRole("button", { name: "Review" }).click();
     await slide("Slide to pay");
-    await expect(page.getByRole("heading", { name: /^Paid to/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
 
     await page.goto("/#/account");
     await picture("account");

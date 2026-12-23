@@ -13,17 +13,17 @@ import { readHistory, useHistory } from "../lib/history";
 import { ONE } from "../lib/chain";
 import { hasInbox } from "../lib/inbox";
 import { isPractice, network, NOTICE } from "../lib/network";
-import { mostDollars } from "../lib/terms";
-import { profitOn, useTrades } from "../lib/trades";
-import { MARKETS } from "../lib/trading";
+import { useTrades } from "../lib/trades";
+import { MARKETS, worthOf } from "../lib/trading";
 import { Amount, Avatar, Coin, Line } from "../parts/bits";
 import { EarnLine } from "../parts/EarnLine";
 import { EntryLine } from "../parts/EntryLine";
 import { FollowedTrade } from "../parts/FollowLine";
+import { Guide } from "../parts/Guide";
 import { Lines, Wordmark } from "../parts/Mark";
 import { useSmooth } from "../parts/useSmooth";
 import { PriceRange } from "../parts/PriceRange";
-import { PracticeShop, STANDARD } from "./PayPage";
+import { payLink, PracticeShop } from "./PayPage";
 
 /** The people paid most recently, each once. */
 export function recentPeople(): format.Person[] {
@@ -36,20 +36,31 @@ export function recentPeople(): format.Person[] {
 }
 
 export function HomePage() {
-  const { balances, price, lending, payments, openTrades } = useAccount();
+  const { balances, price, earning, board, payments, openTrades } = useAccount();
   const history = useHistory();
   const { trades } = useTrades();
   const people = recentPeople().slice(0, 5);
-  const most = format.dollars(useSmooth(mostDollars(balances.xlm, (price * STANDARD.low) / 100n, lending.lends))).split(".");
-  const { held, cost, loans } = usePosition();
-  const profit = profitOn(held, (held * price) / ONE, cost);
+  const { held, loans } = usePosition();
+  const dollars = balances.dollars + earning;
+  const inTrades = openTrades.reduce(
+    (sum, trade) => sum + (board[trade.market] ? worthOf(trade, board[trade.market].price) : trade.dollars),
+    0n,
+  );
+  const owed = loans.reduce((sum, { loan }) => sum + loan.owed, 0n);
+  const all = format.dollars(useSmooth((held * price) / ONE + dollars + inTrades - owed)).split(".");
+  const parts = [
+    format.xlm(held, 0),
+    dollars > 0n && format.dollars(dollars),
+    inTrades > 0n && `${format.dollars(inTrades)} in trades`,
+    owed > 0n && `${format.dollars(owed)} borrowed`,
+  ].filter(Boolean);
   const first = loans[0];
   return (
     <>
-      <div className="hero">
+      <div className="hero" role="region" aria-label="Your money">
         <Lines x={332} y={150} />
         <header>
-          <a className="round" href="#/account" aria-label="Account">
+          <a className="round" href="#/account" aria-label="Me, your account">
             Me
           </a>
           <Wordmark size={27} />
@@ -57,14 +68,15 @@ export function HomePage() {
             <Bell />
           </a>
         </header>
+        <p className="idea narrow-only">Pay straight from a trade, and keep the rest of it open.</p>
         <p className="most">
-          You can pay up to
+          You have
           <strong>
-            {most[0]}
-            <span>.{most[1]}</span>
+            {all[0]}
+            <span>.{all[1]}</span>
           </strong>
-          <a href="#/trade/XLM">
-            {format.xlm(held)} stays yours{format.gain(profit) !== "$0.00" && `, ${format.gain(profit)}`}
+          <a href="#/account">
+            {parts.join(", ")}
             <CaretRight />
           </a>
         </p>
@@ -85,6 +97,7 @@ export function HomePage() {
       </div>
       <main className="home">
         <p className="small narrow-only">{NOTICE}</p>
+        {MARKETS.length > 0 && <Guide />}
         <section>
           <header>
             <h2>People</h2>
@@ -115,7 +128,7 @@ export function HomePage() {
           <a className="panel" href={`#/payment/${first.entry.id}`}>
             <Line
               icon={<Coin of="xlm" />}
-              title={`${format.xlm(first.loan.xlm)} kept`}
+              title={`${format.xlm(first.loan.xlm)} set aside`}
               detail={`For ${format.dollars(BigInt(first.entry.amount))} to ${format.readPerson(first.entry.person)?.name}`}
               end={
                 <Amount value={format.worth(first.loan.xlm, price)} detail={loans.length > 1 && `1 of ${loans.length}`} />
@@ -168,6 +181,3 @@ export function HomePage() {
     </>
   );
 }
-
-export const payLink = (person: format.Person, from?: string) =>
-  `#/pay?to=${encodeURIComponent(person.kind === "handle" ? person.name : person.value)}${from ? `&from=${from}` : ""}`;

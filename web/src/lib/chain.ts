@@ -13,6 +13,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { addresses, aquarius, isPractice, NETWORK, practice, RPC_URL, USDC } from "./network";
+import { mayCountRewards } from "./rewards";
 import type { Wallet } from "./wallet";
 
 /** Who signs: a key that this app made for practice, or the person's own wallet. */
@@ -29,6 +30,7 @@ export const server = new (class extends rpc.Server {
   override simulateTransaction = patient(async (...args: Parameters<rpc.Server["simulateTransaction"]>) => {
     const answer = await super.simulateTransaction(...args);
     if ("transactionData" in answer) {
+      mayCountRewards(answer.transactionData);
       // The SDK can't build a transaction with a fee over 429 XLM. `finish` puts the fee back.
       storageFees.set(answer, BigInt(answer.transactionData.build().resourceFee));
       answer.transactionData.setResourceFee(0);

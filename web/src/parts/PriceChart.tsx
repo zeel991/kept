@@ -100,6 +100,11 @@ export function PriceChart({
           {label} {show(price, isCost)}
         </span>
       ))}
+      {past && past.length > 1 && (
+        <p className="axis" aria-hidden="true">
+          24 hours ago<i>Now</i>
+        </p>
+      )}
     </div>
   );
 }
