@@ -276,7 +276,7 @@ export function inTurn<T>(work: () => Promise<T>): Promise<T> {
 const toHex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 /** The network took the transaction and undid all of it, except for the fee. */
-class FailedOnNetwork extends Error {}
+export class FailedOnNetwork extends Error {}
 
 /** The most that a transaction offers to be taken before others when the network is busy: a thousandth of an XLM. */
 const TO_GET_IN = 10_000n;
