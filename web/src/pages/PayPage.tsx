@@ -309,7 +309,7 @@ function Review({
   note,
   kept,
   quote,
-  picked,
+  picked: open,
   isEarning,
   limits,
   onLimits,
@@ -332,6 +332,9 @@ function Review({
   const account = useAccount();
   const { price, lending } = account;
   const { cost } = usePosition();
+  // The trade shrinks as soon as it has paid. This keeps showing what was agreed until the receipt opens.
+  const [sent, setSent] = useState<typeof open>(null);
+  const picked = sent ?? open;
   const asked = picked ? "trading" : quote ? "market" : "payment";
   const trial = useTask(asked);
   const paying = useTask(asked);
@@ -382,6 +385,7 @@ function Review({
 
   const submit = () =>
     paying.run("Paying", async () => {
+      setSent(open);
       const draft: Draft = {
         payment: {
           isReceived: false,
@@ -394,7 +398,10 @@ function Review({
         follow: picked ? { market: picked.trade.market, isUp: picked.trade.is_up, number: picked.trade.number } : undefined,
         sale: quote?.venue,
       };
-      const { hash, id, sold } = await prepared!.send((hash) => expectPayment(draft, hash));
+      const { hash, id, sold } = await prepared!.send((hash) => expectPayment(draft, hash)).catch((error) => {
+        setSent(null);
+        throw error;
+      });
       recordPayment(draft, hash, { id, sold });
       await account.refresh().catch(() => {});
       location.hash = `#/paid/${id ?? hash}`;
