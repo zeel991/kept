@@ -114,12 +114,15 @@ export function CollectPage({ id, secret: text }: { id: string; secret: string }
     }
   }, [id, view]);
 
+  // Someone may send the email from another device, without pressing a button here. So the page
+  // keeps looking for it while it is open.
   useEffect(() => {
-    if (!isWaitingForMail || task.isBusy || task.problem || done) return;
+    const isReady = view?.isWaiting && view.terms.recipient.tag !== "Address" && (!isForHandle || notice);
+    if (!secret || !isReady || task.isBusy || task.problem || done) return;
     const timer = setInterval(async () => {
       const raw = await find(view!).catch(() => null);
       if (raw) collect(raw);
-    }, 5_000);
+    }, isWaitingForMail ? 5_000 : 10_000);
     return () => clearInterval(timer);
   });
 
