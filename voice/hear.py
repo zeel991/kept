@@ -7,7 +7,7 @@ from torchmetrics.functional.audio.dnsmos import deep_noise_suppression_mean_opi
 import torch
 v = sys.argv[1]; m = WhisperModel("small.en", device="cpu", compute_type="int8"); R = {}
 for p in sorted(glob.glob(f"out/{v}/[0-9]*.wav")):
-    seg, _ = m.transcribe(p, word_timestamps=True, beam_size=5); seg = list(seg); words = [(w.word.strip(), round(w.start, 2), round(w.end, 2), round(w.probability, 2)) for s in seg for w in s.words]
+    seg, _ = m.transcribe(librosa.resample(sf.read(p)[0], orig_sr=sf.info(p).samplerate, target_sr=16000).astype(np.float32), word_timestamps=True, beam_size=5); seg = list(seg); words = [(w.word.strip(), round(w.start, 2), round(w.end, 2), round(w.probability, 2)) for s in seg for w in s.words]
     x, sr = sf.read(p); y = librosa.resample(x, orig_sr=sr, target_sr=16000).astype(np.float32); f0, _, _ = librosa.pyin(y, fmin=65, fmax=400, sr=16000); f0 = f0[~np.isnan(f0)]
     try: mos = [round(float(a), 2) for a in dnsmos(torch.tensor(y), 16000, False)]
     except Exception as e: mos = [str(e)[:80]]

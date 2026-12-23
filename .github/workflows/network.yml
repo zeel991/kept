@@ -279,3 +279,23 @@ jobs:
           git init -q -b voice-${{ matrix.voice }} && git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Recordings of the narration"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" voice-${{ matrix.voice }}
+  hear:
+    if: inputs.step == 'hear'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: ${{ fromJSON(inputs.only) }}
+    defaults:
+      run:
+        working-directory: voice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: 'voice-${{ matrix.voice }}', path: voice/out }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q faster-whisper librosa soundfile "torchmetrics[audio]" onnxruntime requests
+      - run: python hear.py ${{ matrix.voice }}
+      - run: cd out && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "What was heard" && git push -q
