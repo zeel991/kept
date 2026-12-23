@@ -407,7 +407,9 @@ fn an_email_does_only_what_it_says() {
     let edited = SignedMail { headers: from_eve.headers.clone(), ..good.clone() };
     assert!(payment.contract.try_claim(&payment.number, &thief, &edited, &None, &scene.secret()).is_err());
 
-    for bad in ["Re: Claim", "claim", "Claim  ", "Re: Collecting my Pata payment: Claim", "Collecting my payment: Claim"] {
+    for bad in
+        ["Re: Claim", "claim", "Claim  ", "Re: Collecting my Pata payment: Claim", "Collecting my payment: Claim"]
+    {
         let subject = format!("subject:{bad} {} to {}", id(&payment), text(&thief));
         let mail = GMAIL.sign(env, &[&subject, "from:ana@gmail.com"], b"", NOW);
         refused!(payment.contract.try_claim(&payment.number, &thief, &mail, &None, &scene.secret()), Error::Subject);
@@ -710,7 +712,8 @@ fn the_readable_subject_that_the_app_writes_collects_too() {
     let expected = format!("Collecting my Pata payment: Claim {} to {}", id(&payment), text(&scene.shop));
     assert_eq!(readable, soroban_sdk::Bytes::from_slice(env, expected.as_bytes()));
     let subject = format!("subject:{expected}");
-    let mail = GMAIL.sign(env, &["to:claims@example.com", &subject, "from:ana@gmail.com"], b"I'm collecting it.\r\n", NOW);
+    let mail =
+        GMAIL.sign(env, &["to:claims@example.com", &subject, "from:ana@gmail.com"], b"I'm collecting it.\r\n", NOW);
     payment.contract.claim(&payment.number, &scene.shop, &mail, &None, &scene.secret());
     assert_eq!(scene.dollars(&scene.shop), 40 * ONE);
 }
