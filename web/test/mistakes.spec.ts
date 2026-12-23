@@ -94,6 +94,10 @@ test("wrong links and amounts lead nowhere, and say so", async ({ page }) => {
   await says("collect/abc", /missing its end/);
   await says(`collect/abc/${"a".repeat(43)}`, /nothing to collect here/);
   await says("pay?to=garbage", /Type a whole email address/);
+  // An address on another chain is someone to pay, and the money arrives there through Circle.
+  await page.goto("/#/pay");
+  await page.getByLabel("Who to pay").fill("0x000000000000000000000000000000000000dEaD");
+  await expect(page.getByText("Gets USDC on Arc, Base, Ethereum or Arbitrum")).toBeVisible();
   for (const [keys, shown, isRight] of [
     ["0.00", "$0.00", false],
     [".5", "$0.5", true],
