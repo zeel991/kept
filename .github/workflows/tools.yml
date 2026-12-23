@@ -24,7 +24,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: CoinFabrik's Scout for Soroban
         run: |
-          rustup toolchain install nightly-2024-07-11 --profile minimal --component rust-src llvm-tools-preview rustc-dev
           cargo install cargo-dylint dylint-link
           cargo install cargo-scout-audit
           for contract in payment desk mail seller pool-seller; do
