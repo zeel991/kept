@@ -66,6 +66,9 @@ for (const [size, viewport] of Object.entries(sizes)) {
     };
     const slider = page.getByRole("slider", { name: "Practice price of XLM" });
     const move = async (percent: number) => {
+      // Prices are real unless someone opens the demo tool.
+      const tool = page.locator("button:visible", { hasText: "Demo tool: try another price of XLM" });
+      if (await tool.count()) await tool.click();
       await slider.fill(String(percent + 1));
       await slider.press("ArrowLeft");
       await expect(page.getByText(/Moving XLM/)).toBeHidden();
@@ -131,6 +134,8 @@ for (const [size, viewport] of Object.entries(sizes)) {
     };
     const moveMarket = async (name: string, percent: number) => {
       const slider = page.getByRole("slider", { name: `Practice price of ${name}` });
+      const tool = page.locator("button:visible", { hasText: `Demo tool: try another price of ${name}` });
+      if (await tool.count()) await tool.click();
       await slider.fill(String(percent + 1));
       await slider.press("ArrowLeft");
       await expect(page.getByText(`Moving ${name} `)).toBeHidden();
@@ -210,10 +215,18 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await picture("activity");
     await page.goto("/#/receive");
     await picture("receive");
+    // The link that the payer shares ends with the payment's secret, which only this browser has.
+    const link = (id: string | undefined) =>
+      page.evaluate((id) => {
+        const entries: { id: string; isReceived: boolean; secret: string }[] = JSON.parse(localStorage["pata.payments"]);
+        return `/#/collect/${id}/${entries.find((entry) => entry.id === id && !entry.isReceived)!.secret}`;
+      }, id);
     await page.goto(`/#/collect/${inbox}`);
+    await expect(page.getByText("This link is missing its end")).toBeVisible();
+    await page.goto(await link(inbox));
     await expect(page.getByText("is waiting for your email address")).toBeVisible();
     await picture("collect");
-    await page.goto(`/#/collect/${handle}`);
+    await page.goto(await link(handle));
     await expect(page.getByText("Show that the handle is yours")).toBeVisible();
     await picture("collect-handle");
     await page.goto("/#/scan");

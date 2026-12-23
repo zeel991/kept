@@ -2,15 +2,21 @@ import { ImageSquare } from "@phosphor-icons/react";
 import jsQR from "jsqr";
 import { useEffect, useRef, useState } from "react";
 import { readPerson } from "../lib/format";
+import { readHistory } from "../lib/history";
 import { TopBar } from "../parts/bits";
 import { payLink } from "./PayPage";
 
 /** Where a code or a pasted link leads in this app, or `null` if it's for something else. */
 export function followText(text: string): string | null {
   const value = text.trim();
-  const own = value.match(/#\/(?:pay\?\S+|(?:collect|paid|payment)\/C[A-Z2-7]{55}-\d+)$/)?.[0];
-  // Whoever paid may have copied the address of their own page.
-  if (own) return own.replace(/^#\/(paid|payment)\//, "#/collect/");
+  const own = value.match(/#\/(?:pay\?\S+|collect\/C[A-Z2-7]{55}-\d+(?:\/[\w-]{43})?|(?:paid|payment)\/C[A-Z2-7]{55}-\d+)$/)?.[0];
+  // Whoever paid may have copied the address of their own page. The secret is in this browser.
+  const paid = own?.match(/^#\/(?:paid|payment)\/(.+)$/)?.[1];
+  if (paid) {
+    const secret = readHistory().find((entry) => entry.id === paid && !entry.isReceived)?.secret;
+    return `#/collect/${paid}${secret ? `/${secret}` : ""}`;
+  }
+  if (own) return own;
   // Stellar wallets show codes in this form, which SEP-7 describes.
   const wallet = value.startsWith("web+stellar:pay?") && new URLSearchParams(value.split("?")[1]);
   const person = readPerson(wallet ? (wallet.get("destination") ?? "") : value);

@@ -17,7 +17,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
-import { signedMail, subjectFor } from "../src/lib/claim";
+import { newSecret, signedMail, subjectFor } from "../src/lib/claim";
 import { NETWORK, practice } from "../src/lib/network";
 import { giveDollars, newAccount } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
@@ -126,9 +126,10 @@ test("leaves contracts that can be used again", async () => {
   const limits = { low: (price * 75n) / 100n, high: (price * 130n) / 100n };
   const keep = { xlm: xlmToKeep(ONE, limits.low, lends), limits };
   const provider = new Provider("example.com");
+  const secret = newSecret();
   const recipient: chain.Recipient = {
     tag: "Email",
-    values: [{ owner: await sha256("ana@example.com"), keys: [(await provider.key()).id] }],
+    values: [{ owner: await sha256("ana@example.com"), keys: [(await provider.key()).id], code: await sha256(secret) }],
   };
   const expires = BigInt(Math.floor(Date.now() / 1000) + 86_400);
   const before = await chain.countFree();
@@ -142,7 +143,7 @@ test("leaves contracts that can be used again", async () => {
   } finally {
     for (const id of ids) {
       const email = provider.send("ana@example.com", "claims@example.org", subjectFor(id, payer.publicKey()), "");
-      await chain.claim(id, payer, payer.publicKey(), await signedMail(readMessage(email), () => provider.key()));
+      await chain.claim(id, secret, payer, payer.publicKey(), await signedMail(readMessage(email), () => provider.key()));
       await chain.close(id, payer, ONE);
     }
   }

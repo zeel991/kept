@@ -151,7 +151,7 @@ export function PaymentPage({ id }: { id: string }) {
           {isWaiting && !isLate && (
             <button
               className="button quiet"
-              onClick={() => share.run(collectLink(id), `${format.dollars(BigInt(entry.amount))} is waiting for you`)}
+              onClick={() => share.run(collectLink(id, entry.secret), `${format.dollars(BigInt(entry.amount))} is waiting for you`)}
             >
               {share.done || "Share the link"}
             </button>

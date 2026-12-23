@@ -1,7 +1,9 @@
 # From the test network to the real one
 
 Nothing of Pata is on Stellar's real network, and it has never held real money. This page says what is
-ready for that, how we know, and what is left. Read on December 22, 2026.
+ready for that, how we know, and what is left. Read on December 23, 2026. [readiness.md](readiness.md)
+has the same as a list, with the evidence for each line, and [security.md](security.md) every attack that
+we tried.
 
 ## What is there to build on
 
@@ -33,8 +35,15 @@ same build shows no practice prices, no free dollars and no practice shop, and p
 
 **The launch is one script, and it has been rehearsed.** `scripts/launch.sh rehearsal` did every step on
 the test network, and the wallet test uses what it made. `scripts/launch.sh mainnet --dry-run` asks the
-real network what storing the code would cost: 86 XLM. No contract has an owner, so the key that pays for
-it can do nothing afterwards.
+real network what storing the code would cost: 86 XLM. No contract can be upgraded, and the key that pays
+for it can do nothing afterwards.
+
+**A guardian can stop new payments, and nothing else.** The desk has one: it can stop new payments and set
+how large they may be. At launch that is $500 for one payment and $5,000 for all of them together. It
+can't touch a payment that is open, or any money, so every payment can still be collected, taken back,
+settled and closed while new ones are stopped. Its key should be a Ledger, or an account with several
+signers, and not the key that pays for the launch. The rehearsal stops new payments and starts them
+again.
 
 **A keeper sells at the limits.** The contract lets anyone do it, but on the real network someone has to.
 `npm --prefix web run keeper` finds every open payment and does it, and
@@ -69,10 +78,13 @@ These need a person, not code. None of them should be skipped.
    where the app is offered.
 3. **Someone to run it:** a paid RPC provider in place of the public server (`VITE_RPC`), a domain and an
    inbox for claims (`VITE_INBOX`), and at least two keepers with alarms.
-4. **A small start.** The app allows $500 for one payment or one sale. We would start with a few people we know, and look
-   at every payment. The app says that nobody outside has checked the contracts yet.
+4. **A small start.** The desk allows $500 for one payment and $5,000 for all of them, and the app $500 for
+   one sale. We would start with a few people we know, and look at every payment. The app says that nobody
+   outside has checked the contracts yet.
 5. **Money for the launch:** about 100 XLM for the code, and some for the keepers' fees.
-6. **A real email from X.** Paying a handle has only been tried with emails that the test signs itself.
+6. **A whole claim with a real email from X.** A real account email from X passes the mail contract, on
+   our own machine. A payment to a real handle, collected on the test network, would put that person's
+   handle and address on chain, so it waits for someone who agrees to that.
 7. **Albedo.** It is built in, and hasn't been tried. Freighter has been tried with a stand-in that
    answers as it does, not with the extension itself.
 

@@ -90,7 +90,7 @@ export function PaidPage({ id }: { id: string }) {
       }
     >
       {view?.isWaiting && (
-        <button className="button light" onClick={() => share.run(collectLink(id), `${amount} is waiting for you`)}>
+        <button className="button light" onClick={() => share.run(collectLink(id, entry.secret), `${amount} is waiting for you`)}>
           {share.done || `Share the link with ${first}`}
         </button>
       )}
@@ -102,4 +102,5 @@ export function PaidPage({ id }: { id: string }) {
   );
 }
 
-export const collectLink = (id: string) => `${location.href.split("#")[0]}#/collect/${id}`;
+export const collectLink = (id: string, secret = "") =>
+  `${location.href.split("#")[0]}#/collect/${id}${secret && `/${secret}`}`;

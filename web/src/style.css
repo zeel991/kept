@@ -1801,3 +1801,41 @@ section > a:active,
     transition: none !important;
   }
 }
+.practice.closed {
+  padding: 0;
+  background: transparent;
+}
+.practice .tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px dashed #ffffff4d;
+  border-radius: 18px;
+  background: var(--green-3);
+  color: #fff;
+  text-align: left;
+}
+.practice .tool svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.practice .tool span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.practice .tool small {
+  font-size: 13px;
+  color: #ffffffb8;
+}
+.beside .practice .tool {
+  background: #ffffff12;
+}
+.practiced .link {
+  font: inherit;
+  text-decoration: underline;
+  color: inherit;
+}

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Deploys the contracts to Stellar's test network with new throwaway keys, and prints their
-# addresses as JSON. No contract has an owner, so nothing needs the keys afterwards.
+# addresses as JSON. `scripts/deploy.sh desk` replaces only the desk, the payment code and the mail
+# reader.
+# Only the desk's guardian has a say afterwards, and only over new payments: it
+# can stop them and set how large they may be. On the test network it is a throwaway key too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,16 +23,26 @@ deploy() {
   stellar contract deploy --source "$name" --wasm "target/wasm32v1-none/release/$name.wasm" "$@"
 }
 
-MAIL=$(deploy mail)
-FEED=$(deploy practice_price -- --feed "$REFLECTOR" --asset '{"Other":"XLM"}')
-SELLER=$(deploy seller -- --router "$SOROSWAP" --xlm "$XLM" --dollars "$DOLLARS")
-MARKET=$(deploy practice_market -- --dollars "$DOLLARS" --xlm "$XLM" --feed "$FEED")
+if [ "${1:-}" = desk ]; then
+  # Only a new desk and payment code. The practice price, market and seller stay, with their money.
+  known() { jq -er ".$1" deployments/testnet.json; }
+  MAIL=$(deploy mail) FEED=$(known feed) SELLER=$(known seller) MARKET=$(known market)
+else
+  MAIL=$(deploy mail)
+  FEED=$(deploy practice_price -- --feed "$REFLECTOR" --asset '{"Other":"XLM"}')
+  SELLER=$(deploy seller -- --router "$SOROSWAP" --xlm "$XLM" --dollars "$DOLLARS")
+  MARKET=$(deploy practice_market -- --dollars "$DOLLARS" --xlm "$XLM" --feed "$FEED")
+fi
 PAYMENT_CODE=$(code payment)
-DESK=$(deploy desk -- --payment "$PAYMENT_CODE" --setup "{
+new_account guardian
+GUARDIAN=$(stellar keys address guardian)
+# $1,000 a payment, and practice money without end.
+RULES="{\"guardian\": \"$GUARDIAN\", \"paused\": false, \"most_each\": \"10000000000\", \"most_total\": \"100000000000000000\"}"
+DESK=$(deploy desk -- --payment "$PAYMENT_CODE" --rules "$RULES" --setup "{
   \"pool\": \"$POOL\", \"dollars\": \"$DOLLARS\", \"xlm\": \"$XLM\",
   \"feed\": \"$FEED\", \"price_of\": \"Payer\", \"mail\": \"$MAIL\",
   \"seller\": \"$SELLER\" }")
 
-jq -n --arg desk "$DESK" --arg mail "$MAIL" --arg feed "$FEED" --arg soroswap "$SOROSWAP" --arg seller "$SELLER" --arg market "$MARKET" --arg paymentCode "$PAYMENT_CODE" \
+jq -n --arg desk "$DESK" --arg mail "$MAIL" --arg feed "$FEED" --arg soroswap "$SOROSWAP" --arg seller "$SELLER" --arg market "$MARKET" --arg paymentCode "$PAYMENT_CODE" --arg guardian "$GUARDIAN" \
   --arg pool "$POOL" --arg dollars "$DOLLARS" --arg xlm "$XLM" --arg reflector "$REFLECTOR" \
-  '{$desk, $mail, $feed, $soroswap, $seller, $market, $paymentCode, $pool, $dollars, $xlm, $reflector}'
+  '{$desk, $mail, $feed, $soroswap, $seller, $market, $paymentCode, $guardian, $pool, $dollars, $xlm, $reflector}'

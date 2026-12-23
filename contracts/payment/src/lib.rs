@@ -26,8 +26,11 @@ use soroban_sdk::{
 /// Whoever brings the dollars for a loan gets XLM worth this much more, in thousandths.
 const REWARD: i128 = 5;
 /// How much worse than the live price an exchange may be, in thousandths, when the payer isn't there
-/// to agree to it.
-const MOST_SLIP: i128 = 50;
+/// to agree to it. Whoever sells can't take more than this from the payer by moving the market first.
+const MOST_SLIP: i128 = 20;
+/// Stored data lives this many ledgers, about 30 days, and is renewed whenever a payment is used.
+const KEEP_FOR: u32 = 518_400;
+const RENEW_BELOW: u32 = 432_000;
 
 #[contracttype]
 enum Key {
@@ -100,6 +103,10 @@ pub enum Error {
     InUse = 16,
     /// The exchange wants more XLM than `most`, or its price is too far from the live one.
     MoreXlm = 17,
+    /// The payment's link has another secret.
+    Secret = 18,
+    /// Blend still has a loan here.
+    LoanOpen = 19,
 }
 
 #[contractevent]
@@ -149,14 +156,19 @@ impl Payment {
         storage.set(&Key::Waiting, &false);
     }
 
-    /// Takes the payer's money or opens their loan, and pays. Only the desk can call this, and only
-    /// while no other payment is open here. Returns the payment's number.
+    /// Opens the payer's loan with XLM, or keeps their dollars, that the desk has just sent here, and
+    /// pays. Only the desk can call this, and only while no other payment is open here. Returns the
+    /// payment's number.
+    ///
+    /// The desk takes the money from the payer, not this contract. So what the payer signs doesn't
+    /// depend on which free contract their payment gets, and nobody can spoil it by paying first.
     ///
     /// Later, a payment asks its desk for the setup, which can't change. A copy of its own would
     /// double what the payment costs to store.
     pub fn open(env: Env, setup: Setup, terms: Terms, keep: Option<Keep>) -> u32 {
         let storage = env.storage().instance();
         storage.get::<_, Address>(&Key::Desk).unwrap().require_auth();
+        storage.extend_ttl(RENEW_BELOW, KEEP_FOR);
         require(&env, is_over(&env), Error::InUse);
         let is_waiting = !matches!(terms.recipient, Recipient::Address(_));
         require(&env, terms.amount > 0, Error::Amount);
@@ -171,8 +183,6 @@ impl Payment {
             let loan = or_panic(&env, loan::read(&env, &setup).ok_or(Error::NoLoan));
             check_limits(&env, &loan, &keep.limits, loan::price(&env, &setup, &terms.payer));
             storage.set(&Key::Limits, &keep.limits);
-        } else {
-            TokenClient::new(&env, &setup.dollars).transfer(&terms.payer, &to, &terms.amount);
         }
         let number = storage.get::<_, u32>(&Key::Number).unwrap() + 1;
         storage.set(&Key::Number, &number);
@@ -200,7 +210,7 @@ impl Payment {
         let sold = reward(&env, &setup, &helper, loan.owed, price, xlm);
         give_xlm(&env, &setup, &terms.payer, xlm - sold);
         Settled { number, price, owed: loan.owed, sold, returned: xlm - sold }.publish(&env);
-        end_loan(&env);
+        end_loan(&env, &setup, &terms);
     }
 
     /// Pays off the loan by selling just enough of the XLM on an exchange, for at most `most`. This
@@ -220,7 +230,7 @@ impl Payment {
         require(&env, sold <= most, Error::MoreXlm);
         give_xlm(&env, &setup, &terms.payer, returned);
         Settled { number, price, owed: loan.owed, sold, returned }.publish(&env);
-        end_loan(&env);
+        end_loan(&env, &setup, &terms);
     }
 
     /// The payer pays off the loan with their own dollars and gets all the XLM back.
@@ -232,7 +242,7 @@ impl Payment {
         let xlm = loan::pay_off(&env, &setup, &loan);
         give_xlm(&env, &setup, &terms.payer, xlm);
         Closed { number, owed: loan.owed, returned: xlm }.publish(&env);
-        end_loan(&env);
+        end_loan(&env, &setup, &terms);
     }
 
     /// The payer moves the two prices at which the loan pays itself off.
@@ -243,14 +253,23 @@ impl Payment {
         env.storage().instance().set(&Key::Limits, &limits);
     }
 
-    /// Sends the waiting dollars to the address in the recipient's signed email. Anyone can
-    /// deliver the email, because it can only do what it says. To a handle on X, `notice` is an
-    /// account email that X sent to the same inbox after this payment opened.
-    pub fn claim(env: Env, number: u32, to: Address, mail: SignedMail, notice: Option<(SignedMail, Ending)>) {
+    /// Sends the waiting dollars to the address in the recipient's signed email. Anyone with the
+    /// payment's link can deliver the email, because it can only do what it says. `secret` is the
+    /// one in the link. To a handle on X, `notice` is an account email that X sent to the same inbox
+    /// after this payment opened.
+    pub fn claim(
+        env: Env,
+        number: u32,
+        to: Address,
+        mail: SignedMail,
+        notice: Option<(SignedMail, Ending)>,
+        secret: BytesN<32>,
+    ) {
         let (setup, terms) = agreed(&env, number);
         take_waiting(&env);
         let opened = env.storage().instance().get(&Key::Opened).unwrap();
-        or_panic(&env, claim::check(&env, &setup.mail, &terms.recipient, number, opened, &to, mail, notice));
+        let check = claim::check(&env, &setup.mail, &terms.recipient, number, opened, &to, mail, notice, &secret);
+        or_panic(&env, check);
         TokenClient::new(&env, &setup.dollars).transfer(&env.current_contract_address(), &to, &terms.amount);
         Claimed { number, to, amount: terms.amount }.publish(&env);
         make_free(&env);
@@ -289,6 +308,17 @@ impl Payment {
         make_free(&env);
     }
 
+    /// Frees the contract when Blend has ended the loan by itself, by selling all of the XLM kept.
+    /// That only happens if the price falls through both the low limit and Blend's own line before
+    /// anyone settles. Nothing is left to pay or to return then. Anyone can call this.
+    pub fn release(env: Env, number: u32) {
+        let (setup, _) = agreed(&env, number);
+        require(&env, env.storage().instance().has(&Key::Limits), Error::NoLoan);
+        require(&env, loan::read(&env, &setup).is_none(), Error::LoanOpen);
+        env.storage().instance().remove(&Key::Limits);
+        make_free(&env);
+    }
+
     /// How a payment stands, or `None` once this contract has moved on to another.
     pub fn status(env: Env, number: u32) -> Option<Status> {
         let storage = env.storage().instance();
@@ -310,6 +340,7 @@ impl Payment {
 fn agreed(env: &Env, number: u32) -> (Setup, Terms) {
     let storage = env.storage().instance();
     require(env, number > 0 && storage.get(&Key::Number) == Some(number), Error::Over);
+    storage.extend_ttl(RENEW_BELOW, KEEP_FOR);
     let desk = DeskClient::new(env, &storage.get(&Key::Desk).unwrap());
     (desk.setup(), storage.get(&Key::Terms).unwrap())
 }
@@ -320,8 +351,17 @@ fn is_over(env: &Env) -> bool {
     !storage.get::<_, bool>(&Key::Waiting).unwrap() && !storage.has(&Key::Limits)
 }
 
-fn end_loan(env: &Env) {
-    env.storage().instance().remove(&Key::Limits);
+/// Blend can hand back a few stroops more than a repayment needed. They are the payer's, so they
+/// don't stay for the next payment here.
+fn end_loan(env: &Env, setup: &Setup, terms: &Terms) {
+    let storage = env.storage().instance();
+    storage.remove(&Key::Limits);
+    let (dollars, this) = (TokenClient::new(env, &setup.dollars), env.current_contract_address());
+    let waiting = if storage.get(&Key::Waiting).unwrap() { terms.amount } else { 0 };
+    let extra = dollars.balance(&this) - waiting;
+    if extra > 0 {
+        dollars.transfer(&this, &terms.payer, &extra);
+    }
     make_free(env);
 }
 

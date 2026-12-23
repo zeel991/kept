@@ -1,5 +1,5 @@
 import { CaretUpDown, MagnifyingGlass, Scan, SlidersHorizontal, Storefront } from "@phosphor-icons/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { topUp, useAccount, usePosition } from "../account";
 import {
   atMost,
@@ -12,7 +12,7 @@ import {
   type Prepared,
   type Recipient,
 } from "../lib/chain";
-import { toEmail, toHandle, UnsignedError } from "../lib/claim";
+import { newSecret, secretText, toEmail, toHandle, UnsignedError } from "../lib/claim";
 import * as format from "../lib/format";
 import { paySelling, type Quote } from "../lib/market";
 import { hasInbox } from "../lib/inbox";
@@ -208,7 +208,7 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
   useEffect(() => {
     if (person.kind !== "email") return;
     let isStale = false;
-    toEmail(person.value).catch((error: Error) => {
+    toEmail(person.value, newSecret()).catch((error: Error) => {
       if (!isStale && error instanceof UnsignedError) setUnsigned(error.message);
     });
     return () => void (isStale = true);
@@ -326,12 +326,12 @@ function AmountStep({ person, start, from }: { person: format.Person; start: str
   );
 }
 
-const recipientFor = (person: format.Person): Recipient | Promise<Recipient> =>
+const recipientFor = (person: format.Person, secret: Uint8Array): Recipient | Promise<Recipient> =>
   person.kind === "address"
     ? { tag: "Address", values: [person.value] }
     : person.kind === "email"
-      ? toEmail(person.value)
-      : toHandle(person.value);
+      ? toEmail(person.value, secret)
+      : toHandle(person.value, secret);
 
 function Review({
   person,
@@ -369,6 +369,8 @@ function Review({
   const trial = useTask(asked);
   const paying = useTask(asked);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
+  // The secret in the link of the payment that is prepared.
+  const secret = useRef<Uint8Array | null>(null);
   const [wait, setWait] = useState<Wait>("7 days");
   const [isEditing, setIsEditing] = useState(false);
   const isWaiting = person.kind !== "address";
@@ -398,17 +400,21 @@ function Review({
         return;
       }
       if (kept === null) await topUp(account, amount);
+      const made = newSecret();
       const expires = BigInt(Math.floor(Date.now() / 1000) + WAITS[wait]);
       const next =
         kept === null && person.kind === "address"
           ? await prepareTransfer(account.key, person.value, amount)
           : await preparePayment(account.key, {
-              recipient: await recipientFor(person),
+              recipient: await recipientFor(person, made),
               amount,
               keep: kept === null ? undefined : { xlm: kept, limits },
               expires,
             });
-      if (!isStale) setPrepared(next);
+      if (!isStale) {
+        secret.current = person.kind === "address" ? null : made;
+        setPrepared(next);
+      }
     });
     return () => void (isStale = true);
   }, [isEditing, wait, quote]);
@@ -424,6 +430,7 @@ function Review({
           note: note.trim(),
           amount: amount.toString(),
           keptXlm: kept?.toString() ?? null,
+          secret: picked || quote || !secret.current ? undefined : secretText(secret.current),
         },
         follow: picked ? { market: picked.trade.market, isUp: picked.trade.is_up, number: picked.trade.number } : undefined,
         sale: quote?.venue,

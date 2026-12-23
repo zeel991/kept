@@ -4,7 +4,7 @@
 import { Keypair } from "@stellar/stellar-sdk";
 import { beforeAll, expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
-import { readNotice, signedMail, subjectFor } from "../src/lib/claim";
+import { newSecret, readNotice, signedMail, subjectFor } from "../src/lib/claim";
 import { paySelling, percentOf, readQuote, swap, type Venue } from "../src/lib/market";
 import { practice } from "../src/lib/network";
 import { giveDollars, newAccount, newHelper } from "../src/lib/practice";
@@ -72,7 +72,8 @@ test("pays a shop, keeps the XLM, and settles at the low limit", async () => {
 });
 
 test("borrows for an inbox, which collects with one signed email", async () => {
-  const inbox = { owner: await sha256("ana@example.com"), keys: [(await mailer.key()).id] };
+  const secret = newSecret();
+  const inbox = { owner: await sha256("ana@example.com"), keys: [(await mailer.key()).id], code: await sha256(secret) };
   const paid = await pay({ recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(3600) });
   await note("paid the inbox", paid);
   const { id } = paid;
@@ -82,8 +83,10 @@ test("borrows for an inbox, which collects with one signed email", async () => {
     readMessage(mailer.send("Ana <ana@example.com>", "claims@example.org", subjectFor(id, to.publicKey()), "")),
     () => mailer.key(),
   );
-  await expect(chain.claim(id, stranger, stranger.publicKey(), mail)).rejects.toThrow();
-  await note("collected", await chain.claim(id, stranger, to.publicKey(), mail));
+  await expect(chain.claim(id, secret, stranger, stranger.publicKey(), mail)).rejects.toThrow();
+  // The right email, without the link's secret.
+  await expect(chain.claim(id, newSecret(), stranger, to.publicKey(), mail)).rejects.toThrow("#18");
+  await note("collected", await chain.claim(id, secret, stranger, to.publicKey(), mail));
   expect((await chain.readBalances(to.publicKey())).dollars).toBe(40n * ONE);
 
   await giveDollars(payer.publicKey(), 41n * ONE);
@@ -93,7 +96,13 @@ test("borrows for an inbox, which collects with one signed email", async () => {
 
 test("pays a handle on X, whose owner collects with two signed emails", async () => {
   await giveDollars(payer.publicKey(), 10n * ONE);
-  const handle = { name: await sha256("ana_01"), x_keys: [(await x.key()).id], mail_keys: [(await mailer.key()).id] };
+  const secret = newSecret();
+  const handle = {
+    name: await sha256("ana_01"),
+    x_keys: [(await x.key()).id],
+    mail_keys: [(await mailer.key()).id],
+    code: await sha256(secret),
+  };
   const paid = await pay({ recipient: { tag: "Handle", values: [handle] }, amount: 10n * ONE, expires: later(3600) });
   await note("paid the handle", paid);
   const to = await newAccount();
@@ -103,7 +112,7 @@ test("pays a handle on X, whose owner collects with two signed emails", async ()
     readMessage(mailer.send("ana@example.com", "claims@example.org", subjectFor(paid.id, to.publicKey()), "")),
     () => mailer.key(),
   );
-  await note("collected", await chain.claim(paid.id, to, to.publicKey(), mail, notice));
+  await note("collected", await chain.claim(paid.id, secret, to, to.publicKey(), mail, notice));
   expect((await chain.readBalances(to.publicKey())).dollars).toBe(10n * ONE);
 });
 
@@ -235,7 +244,7 @@ test("earns at Blend, and pays a shop straight from there", async () => {
 });
 
 test("takes back what nobody collected", async () => {
-  const inbox = { owner: await sha256("nobody@example.com"), keys: [(await mailer.key()).id] };
+  const inbox = { owner: await sha256("nobody@example.com"), keys: [(await mailer.key()).id], code: new Uint8Array(32) };
   const paid = await pay({ recipient: { tag: "Email", values: [inbox] }, amount: 40n * ONE, keep, expires: later(25) });
   await note("paid an inbox that never answers", paid);
   await expect(chain.takeBack(paid.id, helper, 0n)).rejects.toThrow();

@@ -95,11 +95,13 @@ export interface Loan {
 export interface Inbox {
   owner: Uint8Array;
   keys: Uint8Array[];
+  code: Uint8Array;
 }
 export interface Handle {
   name: Uint8Array;
   x_keys: Uint8Array[];
   mail_keys: Uint8Array[];
+  code: Uint8Array;
 }
 export type Recipient = Enum<"Address", string> | Enum<"Email", Inbox> | Enum<"Handle", Handle>;
 export interface Terms {
@@ -147,6 +149,7 @@ interface Payment {
     to: string;
     mail: SignedMail;
     notice: readonly [SignedMail, Ending] | undefined;
+    secret: Uint8Array;
   }): Call<void>;
   take_back(args: { number: number; helper: string; most: bigint }): Call<void>;
 }
@@ -532,9 +535,16 @@ export const takeBack = async (id: string, helper: Signer, missing: bigint) => {
   const { client, number } = await payment(id, helper);
   return send(() => client.take_back({ number, helper: helper.publicKey(), most: withRoom(missing) }));
 };
-export const claim = async (id: string, sender: Signer, to: string, mail: SignedMail, notice?: [SignedMail, Ending]) => {
+export const claim = async (
+  id: string,
+  secret: Uint8Array,
+  sender: Signer,
+  to: string,
+  mail: SignedMail,
+  notice?: [SignedMail, Ending],
+) => {
   const { client, number } = await payment(id, sender);
-  return send(() => client.claim({ number, to, mail, notice }));
+  return send(() => client.claim({ number, to, mail, notice, secret }));
 };
 
 // Prices and balances.

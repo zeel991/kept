@@ -68,6 +68,8 @@ pub struct Inbox {
     pub owner: BytesN<32>,
     /// The keys that the provider signs with.
     pub keys: Vec<KeyId>,
+    /// SHA-256 of a secret that only the payment's link carries. See `Handle::code`.
+    pub code: BytesN<32>,
 }
 
 #[contracttype]
@@ -79,6 +81,10 @@ pub struct Handle {
     pub x_keys: Vec<KeyId>,
     /// The keys of the email providers that the owner can answer from.
     pub mail_keys: Vec<KeyId>,
+    /// SHA-256 of a secret that only the payment's link carries. Collecting needs the secret too,
+    /// so nobody can collect with an email that they tricked out of the inbox, such as an automatic
+    /// answer that repeats the subject.
+    pub code: BytesN<32>,
 }
 
 /// The XLM that stays behind a payment in place of being sold.
