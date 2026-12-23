@@ -1,6 +1,6 @@
 # Pata
 
-Trade 20 markets, and pay any address from an open position. *Pata* (पता) is Hindi for address.
+Pay straight from a trade, and keep the rest of it open. *Pata* (पता) is Hindi for address.
 
 **Try it: [pata-mu.vercel.app](https://pata-mu.vercel.app)**, on Stellar's test network, with nothing to sign up for.
 
@@ -41,18 +41,19 @@ npm start
 ```
 
 The app opens in your browser and makes a practice account with 10,000 test XLM. There is nothing to
-sign up for, and no key or wallet to add. You can connect your own under **Account**. Then:
+sign up for, and no key or wallet to add. You can connect your own under **Account**. **Try it in a
+minute**, on the first screen, takes you through the first two of these steps:
 
-1. Open **Trade**, pick **Gold**, press **Up**, take the free test dollars and put $50 in. Press
-   **Watch it**, then drag **Try another price** up. It stands beside the app, or further down on a
-   phone, and moves gold for your account only. Your profit follows it.
+1. Open **Trade**, pick **Gold**, press **Up** and put $50 in. The test dollars are free, and come by
+   themselves. Press **Watch it**, then drag **Try another price** up. It stands beside the app, or
+   further down on a phone, and moves gold for your account only. Your profit follows it.
 2. Press **Pay from it**, pick **A practice shop**, type 20 and slide to pay. The shop has its dollars,
    and the rest of your trade is still open. **Close it** brings that back.
 3. Pay the shop another $40. Tap the line above the keys to pick **Keep my XLM**: the shop has its
    dollars, and your XLM is set aside, not sold. Now open **Trade**, then **XLM**, and drag the price
    down past the one that sells. Just enough XLM is sold to pay off the loan, and the rest comes back.
-4. Open **Earn on your dollars**, under XLM, and put your test dollars to work. The next time you
-   pay the shop, tap the line above the keys and pick the dollars that earn.
+4. Open **Earn on your dollars**, under XLM, and lend out your test dollars. The next time you
+   pay the shop, tap the line above the keys and pick **Dollars in Earn**.
 5. Pay your own Gmail address, open the link that you get, and send the email that it shows. The
    dollars arrive once it reaches the test inbox, which takes from one to ten minutes.
 
