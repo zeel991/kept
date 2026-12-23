@@ -35,7 +35,7 @@ test("two tabs keep one history, and two taps pay once", async ({ page, context 
   await slide(page).evaluate((button: HTMLElement) => (button.click(), button.click()));
   await isPaid(page);
   await review(other, "bo@gmail.com", "4");
-  await slide(other).press("Enter");
+  await slide(other).click(); // With a mouse, one click is enough.
   await isPaid(other);
   for (const tab of [page, other]) {
     await tab.goto("/#/history");
