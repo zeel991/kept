@@ -122,12 +122,14 @@ fn what_the_payer_signs_works_whichever_free_contract_they_get() {
     payment::Client::new(env, &first).close(&1, &(50 * ONE));
     assert_eq!(desk.pay(&ben, &to, &(40 * ONE), &Some(KEEP), &0, &salt(env)).0, first);
 
-    let args = (&ana, &to, 40 * ONE, Some(KEEP), 0u64, salt(env)).into_val(env);
+    // No contract is free now, so Ana's payment makes one, with another salt than her first.
+    let other = BytesN::from_array(env, &[2; 32]);
+    let args = (&ana, &to, 40 * ONE, Some(KEEP), 0u64, &other).into_val(env);
     let send = (&ana, &desk.address, KEEP.xlm).into_val(env);
     let transfer = MockAuthInvoke { contract: &market.xlm.address, fn_name: "transfer", args: send, sub_invokes: &[] };
     let pay = MockAuthInvoke { contract: &desk.address, fn_name: "pay", args, sub_invokes: &[transfer] };
     env.mock_auths(&[MockAuth { address: &ana, invoke: &pay }]);
-    let (second, _) = desk.pay(&ana, &to, &(40 * ONE), &Some(KEEP), &0, &salt(env));
+    let (second, _) = desk.pay(&ana, &to, &(40 * ONE), &Some(KEEP), &0, &other);
     assert_ne!(second, first);
     assert_eq!(market.dollars.balance(&shop), 120 * ONE);
 }
@@ -136,25 +138,29 @@ fn what_the_payer_signs_works_whichever_free_contract_they_get() {
 fn the_guardian_can_stop_new_payments_but_not_the_ones_that_are_open() {
     let market = Market::open(ONE / 4);
     let guardian = Address::generate(&market.env);
-    let rules = Rules { guardian: guardian.clone(), paused: false, most_each: 50 * ONE, most_total: 100 * ONE };
+    let rules = Rules { guardian: guardian.clone(), paused: false, most_each: 40 * ONE, most_total: 100 * ONE };
     let (env, desk) = (&market.env, open_desk_with(&market, rules));
     let (payer, shop) = (market.person(1_000, 100), market.person(0, 0));
     let to = Recipient::Address(shop.clone());
     let (open, _) = desk.pay(&payer, &to, &(40 * ONE), &Some(KEEP), &0, &salt(env));
     desk.pause(&true);
     assert_eq!(env.auths()[0].0, guardian);
-    let pay = |amount: i128| desk.try_pay(&payer, &to, &amount, &Some(KEEP), &0, &salt(env)).map(|_| ());
-    assert_eq!(pay(10 * ONE), Err(Ok(Error::Paused.into())));
+    // Each new contract needs its own salt.
+    let pay = |amount: i128, seed: u8| {
+        let salt = BytesN::from_array(env, &[seed; 32]);
+        desk.try_pay(&payer, &to, &amount, &Some(KEEP), &0, &salt).map(|_| ())
+    };
+    assert_eq!(pay(10 * ONE, 3), Err(Ok(Error::Paused.into())));
     // The payment that was open before still ends as it should.
     payment::Client::new(env, &open).close(&1, &(50 * ONE));
     assert!(market.xlm.balance(&payer) >= 1_000 * ONE - 2);
     desk.pause(&false);
-    assert_eq!(pay(51 * ONE), Err(Ok(Error::TooLarge.into())));
-    pay(50 * ONE).unwrap();
-    // $90 so far, so $11 more is over the total.
-    assert_eq!(pay(11 * ONE), Err(Ok(Error::TooLarge.into())));
-    desk.set_most(&(50 * ONE), &(200 * ONE));
-    pay(11 * ONE).unwrap();
+    assert_eq!(pay(41 * ONE, 4), Err(Ok(Error::TooLarge.into())));
+    pay(40 * ONE, 5).unwrap();
+    // $80 so far, so $21 more is over the total.
+    assert_eq!(pay(21 * ONE, 6), Err(Ok(Error::TooLarge.into())));
+    desk.set_most(&(40 * ONE), &(200 * ONE));
+    pay(21 * ONE, 7).unwrap();
     assert_eq!(desk.total(), 101 * ONE);
 }
 
