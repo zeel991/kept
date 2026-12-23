@@ -44,7 +44,7 @@ async function slide(page: Page, name: string, halfway?: string) {
   if (cdp) await touch("touchEnd", to);
   else await page.mouse.up();
 }
-const PAID = /^(Paid|Sent) to/;
+const PAID = /^(Paid to|Sent to|Ready for) /;
 
 test("the 8 steps", async ({ page }) => {
   const began = Date.now();
@@ -182,6 +182,10 @@ test("the guide on the first screen", async ({ page }) => {
   await slide(page, "Slide to open");
   await expect(page.getByRole("heading", { name: /goes up$/ })).toBeVisible();
   await shot(page, "g1-opened");
+  await page.getByRole("button", { name: /^Next: move its price/ }).tap();
+  await expect(page.locator(".ticker strong")).toBeVisible();
+  await page.waitForTimeout(900);
+  await shot(page, "g2-moved");
   await page.getByRole("button", { name: /^Next: pay a shop/ }).tap();
   await expect(page.locator(".source")).toBeVisible();
   await shot(page, "g2-pay");
@@ -190,9 +194,8 @@ test("the guide on the first screen", async ({ page }) => {
   await slide(page, "Slide to pay");
   await expect(page.getByRole("heading", { name: PAID })).toBeVisible();
   await shot(page, "g2-paid");
-  await page.getByRole("link", { name: "Done" }).tap();
-  await shot(page, "g3-home");
-  await guide.getByRole("button", { name: /See the rest/ }).tap();
+  say("guide paid", await text(page.locator(".finished")));
+  await page.getByRole("button", { name: /^Next: see the rest/ }).tap();
   await expect(page.locator(".ticker strong")).toBeVisible();
   await shot(page, "g3-trade");
   say("guide took", Date.now() - began, "ms;", await text(page.locator(".ticker")));

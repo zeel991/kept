@@ -18,7 +18,7 @@ test("links, reloads and the camera", async ({ browser, baseURL }) => {
   const slide = payer.getByRole("button", { name: "Slide to pay" });
   await expect(slide).toBeEnabled();
   await slide.press("Enter");
-  await expect(payer.getByRole("heading", { name: /^(Paid|Sent) to/ })).toBeVisible();
+  await expect(payer.getByRole("heading", { name: /^(Paid to|Ready for) / })).toBeVisible();
   const link = payer.url().replace("#/paid/", "#/collect/");
   const owner = await (await browser.newContext(phone)).newPage();
   await owner.goto(link);
