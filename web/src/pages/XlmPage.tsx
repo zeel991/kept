@@ -155,7 +155,7 @@ export function XlmPage() {
           Trades go to {network.exchange}, an exchange on {network.name}. Its price can differ from the live one above, which
           is Reflector's and follows many exchanges.
           {isPractice &&
-            " When you try another price, or Soroswap can't fill a trade, our own practice market takes the other side."}
+            " When you try another price, or Soroswap can't fill a trade or is over 12% from the live price, our own practice market takes the other side."}
         </p>
       </main>
     </>
