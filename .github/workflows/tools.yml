@@ -32,7 +32,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           command -v cargo-scout-audit || cargo +stable install cargo-dylint dylint-link cargo-scout-audit
-          for contract in payment desk mail seller pool-seller; do
+          for contract in payment desk mail seller pool-seller trading trading-next crossing; do
             echo "::group::$contract"
             (cd contracts/$contract && cargo scout-audit --output-format md --output-path ../../scout-$contract.md) || echo "scout failed on $contract"
             cat scout-$contract.md 2>/dev/null | head -200
