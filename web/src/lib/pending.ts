@@ -14,6 +14,8 @@ export interface Draft {
   follow?: Pick<Follow, "market" | "isUp" | "number">;
   /** Where XLM is sold to pay, if it is. */
   sale?: Venue;
+  /** What the trade gives up or the XLM that is sold, when the network's answer doesn't say. */
+  sold?: string;
 }
 interface Pending extends Draft {
   hash: string;
@@ -35,7 +37,11 @@ export function expectPayment(draft: Draft, hash: string) {
 
 const forget = (hash: string) => pending.change((old) => old.filter((one) => one.hash !== hash));
 
-export function recordPayment({ payment, follow, sale }: Draft, hash: string, { id, sold }: Outcome) {
+export function recordPayment({ payment, follow, sale, sold: expected }: Draft, hash: string, outcome: Outcome) {
+  const { id } = outcome;
+  // A payment to another chain answers with what it burnt, so its part of the trade or its XLM comes from
+  // the review screen.
+  const sold = expected === undefined ? outcome.sold : BigInt(expected);
   // Another tab may have been faster.
   if (!readHistory().some(({ events }) => events.some((event) => event.hash === hash))) {
     remember({ ...payment, id: id ?? hash, isTransfer: id === null }, hash);

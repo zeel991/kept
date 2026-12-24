@@ -20,7 +20,7 @@ export function MarketPage({ market }: { market: Market }) {
   const price = useSmooth(quote?.price ?? null);
   const open = openTrades.filter((trade) => trade.market === symbol);
   const done = useFollows().filter((follow) => follow.market === symbol && follow.what !== "opened");
-  const taken = done.reduce((sum, follow) => sum + profitOf(follow)!, 0n);
+  const taken = done.reduce((sum, follow) => sum + (profitOf(follow) ?? 0n), 0n);
   const title = <Line icon={<MarketIcon symbol={symbol} size={36} />} title={name} detail={`${symbol} in dollars`} />;
   if (!quote) {
     return (

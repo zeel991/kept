@@ -73,7 +73,11 @@ export function PaidPage({ id }: { id: string }) {
                 detail={
                   <>
                     {rest !== null && `${sideOf(follow.market, follow.isUp)}. `}
-                    <Gain value={profitOf(follow)!} /> {profitOf(follow)! < 0n ? "loss" : "profit"} taken
+                    {profitOf(follow) !== null && (
+                      <>
+                        <Gain value={profitOf(follow)!} /> {profitOf(follow)! < 0n ? "loss" : "profit"} taken
+                      </>
+                    )}
                   </>
                 }
                 end={<CaretRight />}

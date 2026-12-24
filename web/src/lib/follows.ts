@@ -22,4 +22,6 @@ export const rememberFollow = (follow: Omit<Follow, "time">) =>
   follows.change((old) => [{ ...follow, time: Math.floor(Date.now() / 1000) }, ...old]);
 
 /** What a trade brought over what was put in, or `null` if it only opened. */
-export const profitOf = ({ dollars, brought }: Follow) => (brought === null ? null : BigInt(brought) - BigInt(dollars));
+export const profitOf = ({ dollars, brought }: Follow) =>
+  // An older version could save a part that it didn't know as "undefined". That trade's profit is unknown.
+  brought === null || !/^-?\d+$/.test(dollars) || !/^-?\d+$/.test(brought) ? null : BigInt(brought) - BigInt(dollars);

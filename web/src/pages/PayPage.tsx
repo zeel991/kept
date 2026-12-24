@@ -477,6 +477,7 @@ function Review({
         },
         follow: picked ? { market: picked.trade.market, isUp: picked.trade.is_up, number: picked.trade.number } : undefined,
         sale: quote?.venue,
+        sold: isOtherChain ? (picked ? partFor(picked.trade, picked.worth, amount) : quote?.xlm)?.toString() : undefined,
       };
       const { hash, id, sold } = await prepared!.send((hash) => expectPayment(draft, hash)).catch((error) => {
         setSent(null);
