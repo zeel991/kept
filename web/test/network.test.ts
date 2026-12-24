@@ -5,7 +5,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { beforeAll, expect, test } from "vitest";
 import * as chain from "../src/lib/chain";
 import { newSecret, readNotice, signedMail, subjectFor } from "../src/lib/claim";
-import { paySelling, percentOf, readQuote, swap, type Venue } from "../src/lib/market";
+import { paySelling, percentOf, readQuote, swap, type Quote, type Venue } from "../src/lib/market";
 import { practice } from "../src/lib/network";
 import { giveDollars, newAccount, newHelper } from "../src/lib/practice";
 import { xlmToKeep } from "../src/lib/terms";
@@ -145,19 +145,31 @@ async function trade(venue: Venue) {
   const [own, real] = await Promise.all([chain.readPrice(id), chain.readPrice(practice.desk)]);
   await giveDollars(id, 20n * ONE);
   const before = await readBalances(id);
-  const buying = await readQuote(true, 20n * ONE, own, real);
+  // Soroswap's pool on the test network is small and drifts. Past 12% from the live price the app sends
+  // XLM to the practice market and says why. Then this checks that reason, and still trades on Soroswap
+  // itself, at Soroswap's own price, so that the way there is tried either way.
+  const quoteFor = async (isBuy: boolean, dollars: bigint): Promise<Quote> => {
+    const quote = await readQuote(isBuy, dollars, own, real);
+    if (venue !== "Soroswap" || quote.venue === venue) return quote;
+    expect(quote.reason).toBe("Soroswap's price is too far from the live one right now.");
+    const xlm = await chain.askExchange(isBuy, dollars);
+    const rate = (dollars * ONE) / xlm;
+    console.log(`Soroswap is ${Math.round((Number(rate) / Number(own) - 1) * 1000) / 10}% from the live price`);
+    return { ...quote, venue, reason: "", xlm, rate, gap: Number(rate) / Number(own) - 1 };
+  };
+  const buying = await quoteFor(true, 20n * ONE);
   expect(buying.venue).toBe(venue);
   const bought = await swap(payer, buying);
   await note(`bought on: ${venue}`, bought);
   const between = await readBalances(id);
   expect([between.dollars, between.xlm]).toEqual([before.dollars - 20n * ONE, before.xlm + bought.xlm]);
 
-  const sold = await swap(payer, await readQuote(false, 10n * ONE, own, real));
+  const sold = await swap(payer, await quoteFor(false, 10n * ONE));
   await note(`sold on: ${venue}`, sold);
   expect(near(sold.dollars, 10n * ONE)).toBe(true);
 
   const had = (await readBalances(shop.publicKey())).dollars;
-  const sale = await paySelling(payer, shop.publicKey(), await readQuote(false, 10n * ONE, own, real));
+  const sale = await paySelling(payer, shop.publicKey(), await quoteFor(false, 10n * ONE));
   await note(`paid the shop by selling on: ${venue}`, await sale.send());
   expect((await readBalances(shop.publicKey())).dollars - had).toBe(10n * ONE);
   console.log(`${venue}: live ${Number(own) / 1e7}, buys at ${Number(buying.rate) / 1e7}`);

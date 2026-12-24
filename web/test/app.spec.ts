@@ -57,7 +57,12 @@ for (const [size, viewport] of Object.entries(sizes)) {
       for (const key of keys) await page.getByRole("button", { name: key, exact: true }).click();
       const slide = page.getByRole("button", { name: `Slide to ${verb.toLowerCase()}` });
       await expect(slide).toBeEnabled();
-      await expect(page.getByText(on, { exact: true })).toBeVisible();
+      // Soroswap's small test pool can drift over 12% from the live price. The app then trades in the
+      // practice market and says why, which is what a person would meet too.
+      const venue = page.getByText(on, { exact: true });
+      await expect(
+        on === "Soroswap" ? venue.or(page.getByText("too far from the live one", { exact: false })).first() : venue,
+      ).toBeVisible();
       await picture(verb.toLowerCase());
       await slide.press("Enter");
       await expect(page.getByRole("heading", { name: verb === "Buy" ? /^Bought for/ : /^Sold/ })).toBeVisible();
