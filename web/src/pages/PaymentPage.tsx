@@ -228,9 +228,12 @@ function PayOff({
   onDollars: () => void;
   onSell: (xlm: bigint) => void;
 }) {
-  const { balances } = useAccount();
+  const { balances, price } = useAccount();
   const { cost } = usePosition();
   const quote = useSale(loan.owed);
+  // The payment's contract refuses a sale that needs far more XLM than the live price says. Soroswap's
+  // small test pool can drift that far, and then only dollars can pay it off.
+  const isTooFar = !!quote && Number((loan.owed * ONE) / quote) < Number(price) * (1 - network.widestGap);
   return (
     <Sheet label="Pay it off" onClose={onClose}>
       <h2>Pay off {format.dollars(loan.owed)}</h2>
@@ -247,12 +250,14 @@ function PayOff({
           }
         />
       </button>
-      <button className="option" disabled={!quote} onClick={() => quote && onSell(quote)}>
+      <button className="option" disabled={!quote || isTooFar} onClick={() => quote && !isTooFar && onSell(quote)}>
         <Line
           icon={<Coin of="xlm" />}
           title={quote ? `By selling ${format.xlm(quote)}` : "By selling just enough XLM"}
           detail={
-            quote ? (
+            isTooFar ? (
+              `${network.exchange}'s price is too far from the live one right now, so it would sell too much XLM. Pay with dollars, or try later`
+            ) : quote ? (
               <>
                 On {network.exchange}, <Gain value={profitOn(quote, loan.owed, cost)} />. {format.xlm(loan.xlm - quote)}{" "}
                 comes back

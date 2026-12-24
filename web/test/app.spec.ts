@@ -187,10 +187,18 @@ for (const [size, viewport] of Object.entries(sizes)) {
     await pay("8");
     await page.getByRole("link", { name: /set aside/ }).click();
     await page.getByRole("button", { name: "Pay it off" }).click();
-    await expect(page.getByRole("button", { name: /By selling \d/ })).toBeEnabled();
+    // When Soroswap's test pool is too far from the live price, the app says so and dollars pay it off.
+    const selling = page.getByRole("button", { name: /By selling \d/ });
+    const tooFar = page.getByText(/too far from the live one right now, so it would sell too much/);
+    await expect(selling.or(tooFar).first()).toBeVisible({ timeout: 30_000 });
     await picture("pay-off");
-    await page.getByRole("button", { name: /By selling \d/ }).click();
-    await expect(page.getByText("Paid off by selling XLM")).toBeVisible();
+    if (await tooFar.isVisible()) {
+      await page.getByRole("button", { name: /^With dollars/ }).click();
+      await expect(page.getByText("Paid off", { exact: true }).first()).toBeVisible();
+    } else {
+      await selling.click();
+      await expect(page.getByText("Paid off by selling XLM")).toBeVisible();
+    }
     await picture("sold-off");
 
     // An inbox, and a handle on X.
