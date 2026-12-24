@@ -29,7 +29,7 @@ auditor would decide whether that is so.
 
 ## What the tools found
 
-**Cargo audit** (December 23) flags five crates. None of them is in the contracts that would run on the
+**Cargo audit** (December 23, and again on December 24 with the same result) flags five crates. None of them is in the contracts that would run on the
 network: `cargo tree --target wasm32v1-none` finds none of them there. They come with the tools that run
 the tests on our own machines.
 
@@ -64,3 +64,6 @@ mistake. What it marks, and what we make of it:
 
 None of these changed a test's result. An auditor should look again at the arithmetic in `loan.rs`,
 where most of them are.
+
+Scout hasn't read `trading`, `trading-next` and `crossing` yet. They were added to its list on December 24,
+but that run couldn't start.
