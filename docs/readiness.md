@@ -29,9 +29,10 @@ auditor would decide whether that is so.
 
 ## What the tools found
 
-**Cargo audit** (December 23, and again on December 24 with the same result) flags five crates. None of them is in the contracts that would run on the
-network: `cargo tree --target wasm32v1-none` finds none of them there. They come with the tools that run
-the tests on our own machines.
+**Cargo audit** (December 23, and again on December 24 with the same result) flags five crates. None of
+them is in the contracts that would run on the network: `cargo tree --target wasm32v1-none` finds none of
+them there. They come with the tools that run the tests on our own machines. The checking run names the
+three security notices below so that it fails only on a new one.
 
 | Crate | What it says | Where it comes from |
 | --- | --- | --- |
@@ -42,7 +43,7 @@ the tests on our own machines.
 
 **Cargo deny** found nothing more about where the crates come from or which are banned.
 
-**Scout** (CoinFabrik's checks for Soroban, December 23) reads each contract's code for known kinds of
+**Scout** (CoinFabrik's checks for Soroban, December 23, and December 24 for the last three) reads each contract's code for known kinds of
 mistake. What it marks, and what we make of it:
 
 | Contract | Critical | Medium | What they are |
@@ -52,6 +53,9 @@ mistake. What it marks, and what we make of it:
 | `mail` | 0 | 2 | Two `expect`s in reading X's line |
 | `seller` | 2 | 1 | Arithmetic, one `unwrap` |
 | `pool-seller` | 1 | 2 | Arithmetic, two `unwrap`s |
+| `trading` | 19 | 5 | Arithmetic on prices and amounts, reading the list of markets, one `unwrap` on the setup, the list of markets kept as one stored value |
+| `trading-next` | 27 | 7 | The same as `trading`, and turning a price's sign around |
+| `crossing` | 3 | 1 | Rounding the amount down to what Circle burns, the check that exactly that amount arrived, one `unwrap` on the setup |
 
 - **Arithmetic.** Every contract is built with `overflow-checks = true`, so an overflow stops the call
   and changes nothing; it can't wrap around to a wrong amount. With payments capped at $500, the largest
@@ -61,9 +65,11 @@ mistake. What it marks, and what we make of it:
   writes, so they can only fail if the storage has expired. Every use now renews it.
 - **Imported contracts.** Blend's pool is imported from its own compiled code, as Blend publishes it.
 - **Recursion over storage** in `claim.rs` is the writing of a payment's number, ten digits at most.
+- **Reading the list of markets.** `trading` and `trading-next` look a market up with `get`, which gives
+  nothing for a market that isn't on the list, and the call then stops. The list has 19 markets, set when
+  the contract is made, so keeping it as one stored value stays small.
+- **Turning a price's sign around** in `trading-next` would only overflow at the smallest `i128`, which
+  no price or amount comes near.
 
 None of these changed a test's result. An auditor should look again at the arithmetic in `loan.rs`,
 where most of them are.
-
-Scout hasn't read `trading`, `trading-next` and `crossing` yet. They were added to its list on December 24,
-but that run couldn't start.
